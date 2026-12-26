@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Пепел чертогов</title>
+<meta name="claude:search" content="Пиксельная игра в жанре соулслайк на русском: 2D-бой с видом сбоку, парирование, кувырки, выносливость, очаги-костры, потеря углей при смерти. Пролог в горящем Чертоге с Рунным королём и шесть земель: Старый тракт с каменным великаном Хрунгниром, Чёрный бор с вепрем Сэхримниром, Усыпальница с ярлом Торгримом, Рудник цвергов с кузнецом Брокком, Топь с хозяином блуждающих огней и сгоревшая деревня Хольм со спящим берсерком Бьярки. Десять видов оружия, одежда и щиты со своими свойствами, обереги, карты, игра в кости. Телефон, клавиатура, геймпад.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="css/font.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" role="img" aria-label="Игровое поле"></canvas>
+
+  <div id="load"><p>Разводим огонь…</p><div><i id="loadbar"></i></div></div>
+
+  <section id="title" class="ui" hidden>
+    <div class="row">
+      <button id="b-continue" class="main" hidden>Продолжить путь</button>
+      <button id="b-start" class="main">Начать путь</button>
+      <button id="b-night" hidden>Ночь падения</button>
+    </div>
+    <p class="keys">A D — шаг, W — прыжок, J — удар, K — тяжёлый, L — щит (нажми в миг удара — отобьёшь клинком), Пробел — кувырок, Q — рог, E — действие, I — снаряжение, M — карта. Геймпад тоже работает.</p>
+  </section>
+
+  <section id="rest" class="ui sheet" hidden>
+    <div class="panel">
+      <h2 id="rest-name">Очаг</h2>
+      <p class="cost"><span>Углей: <b id="rest-embers">0</b></span> <span id="rest-cost"></span></p>
+      <div id="stats"></div>
+      <p id="rune-say" aria-live="polite"></p>
+      <div id="ways" class="ways" hidden></div>
+      <div class="pair">
+        <button id="b-leave" class="main">Встать</button>
+        <button class="open-bag">Снаряжение</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pause" class="ui sheet" hidden>
+    <div class="panel">
+      <h2>Привал</h2>
+      <div class="pair">
+        <button id="b-resume" class="main">Вернуться в бой</button>
+        <button class="open-bag">Снаряжение</button>
+        <button id="b-sound">Звук: включён</button>
+        <button id="b-buzz" hidden>Вибрация: включена</button>
+        <button id="b-reset">Начать путь заново</button>
+        <button id="b-skip">Пропустить пролог</button>
+      </div>
+      <div class="note"><div id="lore"></div><dl id="help"></dl></div>
+    </div>
+  </section>
+
+  <section id="bag" class="ui sheet" hidden>
+    <div class="panel">
+      <h2>Снаряжение</h2>
+      <div class="tabs" role="tablist" aria-label="Снаряжение">
+        <button id="tab-arms" role="tab" aria-controls="pack-arms" aria-selected="true">Оружие</button>
+        <button id="tab-wear" role="tab" aria-controls="pack-wear" aria-selected="false">Одежда</button>
+        <button id="tab-map" role="tab" aria-controls="pack-map" aria-selected="false">Карта</button>
+      </div>
+      <div id="pack-arms" class="packs" role="tabpanel" aria-labelledby="tab-arms"></div>
+      <div id="pack-wear" class="packs" role="tabpanel" aria-labelledby="tab-wear" hidden></div>
+      <div id="pack-map" class="atlas" role="tabpanel" aria-labelledby="tab-map" hidden>
+        <div class="leaf"><canvas id="chart" role="img" aria-label="Карта пройденных мест"></canvas></div>
+        <div id="lands" role="group" aria-label="Земли"></div>
+        <div id="where" aria-live="polite"></div>
+      </div>
+      <div class="show">
+        <canvas id="doll" role="img" aria-label="Герой в этом снаряжении"></canvas>
+        <div id="about" aria-live="polite"></div>
+        <p id="sum"></p>
+      </div>
+      <button id="b-bag" class="main">Вернуться</button>
+    </div>
+  </section>
+
+  <section id="end" class="ui sheet" hidden>
+    <div class="panel">
+      <h2>Чертог открыт</h2>
+      <p>Хрунгнир пал, и в глубине снова горит огонь. Дальше путь идёт вниз, под гору.</p>
+      <dl id="end-stats"></dl>
+      <button id="b-stay" class="main">Вернуться на тракт</button>
+      <button id="b-again">Пройти заново</button>
+    </div>
+  </section>
+
+  <div id="touch" hidden>
+    <div id="pad"><i id="ring"></i><i id="knob"></i></div>
+    <div id="acts"><button id="t-alt" hidden>Наверх</button><button id="t-use" hidden>Действие</button></div>
+    <div id="btns">
+      <button data-a="light" aria-label="Удар"><span>Удар</span></button>
+      <button data-a="heavy" aria-label="Тяжёлый удар"><span>Сильный</span></button>
+      <button data-a="roll" aria-label="Кувырок"><span>Кувырок</span></button>
+      <button data-a="block" aria-label="Щит"><span>Щит</span></button>
+      <button data-a="heal" aria-label="Выпить из рога"><span>Рог</span></button>
+      <button id="t-item" aria-label="Припас" hidden><b id="t-count"></b></button>
+    </div>
+  </div>
+  <button id="b-gear" aria-label="Снаряжение" hidden></button>
+  <button id="b-pause" aria-label="Пауза" hidden></button>
+</main>
+<script src="js/px.js"></script>
+<script src="js/font.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/decor.js"></script>
+<script src="js/chasm.js"></script>
+<script src="js/under.js"></script>
+<script src="js/wares.js"></script>
+<script src="js/zones.js"></script>
+<script src="js/puppet.js"></script>
+<script src="js/moves.js"></script>
+<script src="js/body.js"></script>
+<script src="js/mood.js"></script>
+<script src="js/solid.js"></script>
+<script src="js/statues.js"></script>
+<script src="js/strokes.js"></script>
+<script src="js/actors.js"></script>
+<script src="js/cast.js"></script>
+<script src="js/acts.js"></script>
+<script src="js/beast.js"></script>
+<script src="js/giant.js"></script>
+<script src="js/hrungnir.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/foes.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/items.js"></script>
+<script src="js/wardrobe.js"></script>
+<script src="js/outfit.js"></script>
+<script src="js/road.js"></script>
+<script src="js/barrow.js"></script>
+<script src="js/torgrim.js"></script>
+<script src="js/trolls.js"></script>
+<script src="js/swine.js"></script>
+<script src="js/sehrimnir.js"></script>
+<script src="js/whitewolf.js"></script>
+<script src="js/wyrm.js"></script>
+<script src="js/deeds.js"></script>
+<script src="js/twins.js"></script>
+<script src="js/omens.js"></script>
+<script src="js/jarl.js"></script>
+<script src="js/wilds.js"></script>
+<script src="js/champs.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/props.js"></script>
+<script src="js/air.js"></script>
+<script src="js/life.js"></script>
+<script src="js/folk.js"></script>
+<script src="js/passage.js"></script>
+<script src="js/lands.js"></script>
+<script src="js/deep.js"></script>
+<script src="js/bor.js"></script>
+<script src="js/forest.js"></script>
+<script src="js/drakkar.js"></script>
+<script src="js/tomb.js"></script>
+<script src="js/halls.js"></script>
+<script src="js/murals.js"></script>
+<script src="js/strata.js"></script>
+<script src="js/grave.js"></script>
+<script src="js/mere.js"></script>
+<script src="js/orm.js"></script>
+<script src="js/guests.js"></script>
+<script src="js/dwell.js"></script>
+<script src="js/critters.js"></script>
+<script src="js/howe.js"></script>
+<script src="js/spoils.js"></script>
+<script src="js/blades.js"></script>
+<script src="js/smith.js"></script>
+<script src="js/mine.js"></script>
+<script src="js/lode.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/pits.js"></script>
+<script src="js/fafnir.js"></script>
+<script src="js/gems.js"></script>
+<script src="js/works.js"></script>
+<script src="js/forgehall.js"></script>
+<script src="js/seams.js"></script>
+<script src="js/gears.js"></script>
+<script src="js/cart.js"></script>
+<script src="js/stamps.js"></script>
+<script src="js/casting.js"></script>
+<script src="js/song.js"></script>
+<script src="js/dvergar.js"></script>
+<script src="js/delving.js"></script>
+<script src="js/brood.js"></script>
+<script src="js/shift.js"></script>
+<script src="js/kinsfolk.js"></script>
+<script src="js/plunder.js"></script>
+<script src="js/brokk.js"></script>
+<script src="js/anvil.js"></script>
+<script src="js/sundoor.js"></script>
+<script src="js/maul.js"></script>
+<script src="js/legacy.js"></script>
+<script src="js/porch.js"></script>
+<script src="js/delve.js"></script>
+<script src="js/kith.js"></script>
+<script src="js/bog.js"></script>
+<script src="js/feast.js"></script>
+<script src="js/fen.js"></script>
+<script src="js/lure.js"></script>
+<script src="js/wake.js"></script>
+<script src="js/steed.js"></script>
+<script src="js/helga.js"></script>
+<script src="js/tackle.js"></script>
+<script src="js/nokk.js"></script>
+<script src="js/omut.js"></script>
+
+<script src="js/bogland.js"></script>
+<script src="js/ways.js"></script>
+<script src="js/steads.js"></script>
+<script src="js/holm.js"></script>
+<script src="js/cellar.js"></script>
+<script src="js/ash.js"></script>
+<script src="js/holmlife.js"></script>
+<script src="js/dice.js"></script>
+<script src="js/pyre.js"></script>
+<script src="js/hoard.js"></script>
+<script src="js/cinders.js"></script>
+<script src="js/bruin.js"></script>
+<script src="js/bjarki.js"></script>
+<script src="js/dream.js"></script>
+<script src="js/prowl.js"></script>
+<script src="js/hearth.js"></script>
+<script src="js/holmland.js"></script>
+<script src="js/gods.js"></script>
+<script src="js/dawn.js"></script>
+<script src="js/fallhall.js"></script>
+<script src="js/fall.js"></script>
+<script src="js/thrall.js"></script>
+<script src="js/fallrun.js"></script>
+<script src="js/king.js"></script>
+<script src="js/kingmoves.js"></script>
+<script src="js/kingrunes.js"></script>
+<script src="js/kingfight.js"></script>
+<script src="js/kingend.js"></script>
+<script src="js/feel.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/pitmap.js"></script>
+<script src="js/bogmap.js"></script>
+<script src="js/holmmap.js"></script>
+<script src="js/render.js"></script>
+<script src="js/bag.js"></script>
+<script src="js/runes.js"></script>
+<script src="js/keys.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

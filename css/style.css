@@ -1,0 +1,216 @@
+:root{--sr:env(safe-area-inset-right,0px);color-scheme:dark;--ink:#f3e9c2;--dim:#a9a78d;--ground:#0d0f08;--stone:#3e3f37;--stone2:#5a5b51;--ember:#ffb04a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);overflow:hidden;overscroll-behavior:none}
+body{font:var(--f,20px)/1.3 Chertog,"Pixelify Sans",ui-monospace,monospace;-webkit-font-smoothing:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#stage{position:relative;height:100%;overflow:hidden;touch-action:none}
+canvas{display:block;position:absolute;image-rendering:crisp-edges;image-rendering:pixelated}
+#game{left:50%;top:0;transform:translateX(-50%)}
+button canvas,#pad canvas{inset:0;width:100%;height:100%;pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:var(--ground)}
+#load p{margin:0}
+#load div{width:200px;height:8px;background:#2a1310;outline:2px solid #000}
+#load i{display:block;height:100%;width:0;background:#d8692a}
+
+/* плашки рисует keys.js: --slab… — картинки, --s8 и другие — сколько точек картинки занимает край */
+button{font:inherit;color:var(--ink);background:none;border:1px solid transparent;border-image:var(--slab) var(--s8) var(--s8) var(--s10) fill/calc(8px*var(--k)) calc(8px*var(--k)) calc(10px*var(--k)) stretch;image-rendering:pixelated;min-height:50px;padding:8px 18px 10px;cursor:pointer;text-shadow:0 2px 0 #12120c;touch-action:manipulation}
+button.main{border-image-source:var(--slab-main)}
+@media (hover:hover){button:hover{filter:brightness(1.15)}}
+button:active{transform:translateY(2px);filter:brightness(1.2)}
+button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+button:disabled{color:#8a8874;border-image-source:var(--slab-off);cursor:default;filter:none;transform:none}
+:is(.tabs button,#lands button,.chips button,.slot){border-image:var(--tab) var(--s6) var(--s6) var(--s8) fill/calc(6px*var(--k)) calc(6px*var(--k)) calc(8px*var(--k)) stretch}
+:is(.tabs button[aria-selected=true],#lands button[aria-pressed=true],.chips button[aria-pressed=true],.slot[aria-pressed=true]){border-image-source:var(--tab-on)}
+.slot.empty{border-image-source:var(--tab-off)}
+
+.ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center}
+#title{justify-content:flex-end;padding:0 16px max(5vh,20px);gap:16px;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.row button{min-width:220px;min-height:54px}
+.keys{margin:0;max-width:640px;color:var(--dim);text-shadow:0 2px 0 #0b0c08}
+.sheet{justify-content:center;padding:14px;background:#060704b0;overflow:auto;touch-action:pan-y}
+.panel{width:min(100%,430px);max-height:100%;overflow:auto;display:grid;gap:12px;padding:20px 18px;background:#1b1c16 padding-box;border:calc(13px*var(--k)) solid transparent;border-image:var(--frame) var(--s13)/calc(13px*var(--k)) repeat;image-rendering:pixelated;touch-action:pan-y}
+.panel h2{margin:0;font-size:1.5em;font-weight:400;line-height:1.1;color:#ffd975;text-wrap:balance}
+.panel p{margin:0}
+.pair{display:grid;gap:12px}
+b{font-weight:400;color:var(--ember)}
+.cost{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+#rest-cost{color:var(--dim)}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px}
+/* камень с руной — сам себе кнопка */
+.rune{border:0;border-image:none;display:grid;justify-items:center;gap:2px;min-height:0;padding:2px 0 4px;line-height:1.15;white-space:nowrap}
+.rune canvas{position:static;width:calc(60px*var(--rk));height:calc(70px*var(--rk));transition:filter .15s}
+.rune b{font-weight:400}.rune small{font-size:1em;color:var(--dim)}
+.rune:active{transform:none;filter:none}.rune:active canvas{filter:brightness(1.25);margin-top:2px;margin-bottom:-2px}
+.rune[aria-disabled=true] canvas{filter:brightness(.8)}
+#rune-say{min-height:2.3em;line-height:1.15;color:var(--ember);text-align:center;text-wrap:balance}
+.fly{position:fixed;left:0;top:0;z-index:9;pointer-events:none}
+.ways{display:grid;gap:8px}
+.ways p{color:var(--dim)}
+.ways button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 12px;text-align:left;padding:8px 14px}
+.ways small{font-size:1em;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.ways .chips button{display:block;flex:1 1 auto;min-height:44px;padding:6px 3px;text-align:center;color:var(--dim)}.ways .chips button[aria-pressed=true]{color:var(--ink)}
+/* «Встать» всегда на виду: список уходит под кнопки */
+#rest .pair{grid-template-columns:1fr 1fr;position:sticky;bottom:-20px;margin-bottom:-20px;padding:6px 0 20px;background:#1b1c16;z-index:1}#rest .pair button{padding-inline:6px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px}
+dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
+/* привал: слева кнопки, справа руны и приёмы */
+.note{display:grid;gap:12px;align-content:start;min-width:0}
+#lore{display:grid;gap:8px}#lore>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;color:var(--dim)}#lore canvas{position:static;width:calc(25px*var(--rk));height:calc(30px*var(--rk))}#lore p{line-height:1.15}
+#help{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;line-height:1.15}#help div{display:block}#help :is(dt,dd){display:inline}#help dt::after{content:":"}
+@media (min-width:900px) and (min-height:461px){
+  #pause .panel{width:min(100%,980px);grid-template-columns:300px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px 28px}#pause .pair{align-content:start}.note{grid-column:2;grid-row:1/3}
+  #help{gap:5px}#help div{display:grid;grid-template-columns:7.6em minmax(0,1fr);gap:0 14px}#help dt::after{content:none}
+}
+.panel h3{margin:0;font-size:1em;font-weight:400;line-height:1.1}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tabs button{position:relative;min-height:46px;padding:6px 8px;color:var(--dim)}
+.tabs button[aria-selected=true]{color:var(--ink)}
+.packs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start}
+.packs h3{color:var(--dim);padding-top:.7em}
+.packs h3 small{display:block;font-size:1em;color:var(--ember)}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,56px));gap:8px}
+.slot{position:relative;display:grid;place-items:center;min-height:0;aspect-ratio:1;padding:0}
+.slot canvas{position:static;inset:auto;width:var(--ic,48px);height:var(--ic,48px)}
+.slot i{position:absolute;right:5px;bottom:1px;font-style:normal;text-shadow:0 2px 0 #0b0c08,2px 0 0 #0b0c08,-2px 0 0 #0b0c08}
+.slot:focus-visible{outline-offset:2px}
+.slot.empty{color:#6d6e60;text-shadow:none}
+.new::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;background:var(--ember);box-shadow:0 0 0 2px #0b0c08}
+.show{display:grid;grid-template-columns:116px minmax(0,1fr);grid-template-rows:auto 1fr;gap:10px 14px;padding-top:10px;border-top:2px solid #35362e}
+#doll{position:static;width:116px;height:132px;box-shadow:0 0 0 2px #0b0c08,0 0 0 4px #35362e}
+#sum{display:flex;flex-wrap:wrap;align-content:start;gap:0 16px;color:var(--dim)}#sum:empty{display:none}
+#about{grid-column:2;grid-row:1/3;display:grid;gap:4px;align-content:start;min-height:176px}
+#about h3{color:#ffd975}
+#about dl{gap:0 14px}
+#about dd{display:flex;gap:3px;align-items:center}
+#about dd i{width:14px;height:8px;background:#35362e}#about dd i.on{background:var(--ember)}
+#b-bag{position:sticky;bottom:0;background:#1b1c16;box-shadow:0 0 0 6px #1b1c16,0 14px 0 8px #1b1c16}
+#about .state{color:var(--dim)}#about .state.on{color:var(--ember)}
+#about .nums{display:flex;flex-wrap:wrap;gap:0 14px;color:var(--dim)}#about .nums span{white-space:nowrap}#about .nums i{font-style:normal}#about .nums .up{color:#a9c84a}#about .nums .dn{color:#e0764f}
+
+/* карта: лист, земли, слова */
+.atlas{display:grid;gap:10px;align-content:start}
+.leaf{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pan-y;scrollbar-width:none;overscroll-behavior-x:contain}.leaf::-webkit-scrollbar{display:none}
+#chart{position:static;margin:0 auto;cursor:grab}#chart:active{cursor:grabbing}
+#lands{display:flex;flex-wrap:wrap;gap:6px}#lands button{flex:1 1 auto;min-height:44px;padding:6px 3px;color:var(--dim)}#lands button[aria-pressed=true]{color:var(--ink)}
+#where{display:grid;gap:4px;align-content:start;color:var(--dim)}#where .at{color:var(--ink)}#where .nums{display:flex;flex-wrap:wrap;gap:0 16px}#where .nums span{white-space:nowrap}#where .foe{color:#e0764f}#where .foe.on{color:#a9c84a}
+
+/* бляхи: --k — точка рисунка, --n — поперечник бляхи в точках, --x и --y — отступ от правого нижнего угла */
+#b-pause,#b-gear,#btns button{position:absolute;border:0;border-image:none;width:calc(var(--n,36)*var(--k,1.333)*1px);height:calc((var(--n,36) + 2)*var(--k,1.333)*1px);min-height:0;padding:0;background:none;box-shadow:none;text-shadow:none;border-radius:50%}
+#b-pause,#b-gear{right:max(8px,env(safe-area-inset-right));top:6px}
+#b-gear{right:calc(max(8px,env(safe-area-inset-right)) + 41px*var(--k,1.333))}
+:is(#b-pause,#b-gear,#btns button)::before{content:"";position:absolute;inset:calc(-4px*var(--k,1.333))}
+.base{transition:transform .12s,filter .15s}.lit{opacity:0;transition:opacity .3s}
+:is(#b-pause,#b-gear,#btns button).on .base,:is(#b-pause,#b-gear,#btns button):active .base{transform:translateY(calc(1px*var(--k,1.333)));filter:brightness(1.14);transition:none}
+:is(#b-pause,#b-gear,#btns button).on .lit,:is(#b-pause,#b-gear,#btns button):active .lit{opacity:1;transition:none}
+#b-pause:active,#b-gear:active{transform:none}
+#touch{position:absolute;inset:0;pointer-events:none}
+#pad{position:absolute;left:0;bottom:0;width:46%;height:max(214px,calc(160px*var(--k,1.333)));pointer-events:auto;touch-action:none}
+#ring,#knob{position:absolute;pointer-events:none}
+#ring{width:calc(84px*var(--k,1.333));height:calc(84px*var(--k,1.333));left:20px;bottom:34px;opacity:.86}
+#knob{width:calc(42px*var(--k,1.333));height:calc(44px*var(--k,1.333));left:calc(20px + 21px*var(--k,1.333));bottom:calc(34px + 19px*var(--k,1.333))}
+#ring :is(.l,.r,.u,.d){opacity:0;transition:opacity .2s}#ring[data-h=l] .l,#ring[data-h=r] .r,#ring[data-v=u] .u,#ring[data-v=d] .d{opacity:1;transition:none}
+#btns{position:absolute;right:env(safe-area-inset-right);bottom:0;width:calc(136px*var(--k,1.333));height:calc(200px*var(--k,1.333));pointer-events:none}
+#btns button{right:calc(var(--x)*var(--k,1.333)*1px);bottom:calc((var(--y) - 2)*var(--k,1.333)*1px);pointer-events:auto;touch-action:none;transform:none;filter:none}
+#btns button.no .base{filter:saturate(.3) brightness(.62)}
+#btns button.now .lit{animation:now .5s steps(2) infinite}#btns button.now .base{filter:brightness(1.2)}
+@keyframes now{from{opacity:.25}to{opacity:1}}
+/* руна силы полна: сильный удар тлеет */
+#btns button.hot .lit{animation:glow 1.5s ease-in-out infinite}@keyframes glow{0%,100%{opacity:.35}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#btns button:is(.now,.hot) .lit{animation:none;opacity:1}}
+#btns span{position:absolute;left:50%;top:100%;transform:translate(-50%,-4px);font-size:var(--cap,16px);line-height:1;color:var(--ink);text-shadow:0 2px 0 #0b0c08,0 -2px 0 #0b0c08,2px 0 0 #0b0c08,-2px 0 0 #0b0c08;transition:opacity 1s;pointer-events:none}
+#btns .known span{opacity:0}#btns .known.now span{opacity:1}
+#btns [data-a=light]{--n:62;--x:10;--y:24}
+#btns [data-a=heavy]{--n:50;--x:14;--y:96}
+#btns [data-a=roll]{--n:50;--x:80;--y:16}
+#btns [data-a=block]{--n:50;--x:67;--y:73}
+#btns [data-a=heal]{--n:50;--x:68;--y:135}
+#btns #t-item{--n:42;--x:16;--y:153}
+#t-count{position:absolute;left:calc(33.5px*var(--k,1.333));top:calc(34px*var(--k,1.333));transform:translate(-50%,-50%);line-height:1;color:var(--ink);text-shadow:0 2px 0 #0b0c08,0 -2px 0 #0b0c08,2px 0 0 #0b0c08,-2px 0 0 #0b0c08}
+/* действия рядом с героем: над джойстиком, длинная надпись переносится и не заходит под кнопки боя */
+#acts{position:absolute;left:14px;bottom:calc(62px + 94px*var(--k,1.333));max-width:calc(100% - 26px - 118px*var(--k,1.333));display:grid;gap:8px;justify-items:start;pointer-events:none}
+#t-use,#t-alt{min-height:50px;line-height:1.05;text-align:left;text-wrap:balance;pointer-events:auto;border-image-source:var(--slab-main)}
+@media (min-aspect-ratio:9/8){
+  #touch #btns{opacity:.92}
+  #touch #btns span{display:none}
+  #pad{height:70%;width:40%}#ring{opacity:.62}
+  #acts{left:50%;bottom:44px;transform:translateX(-50%);max-width:44%;justify-items:center}#t-use,#t-alt{text-align:center}
+  #title{padding-bottom:14px;gap:10px}
+}
+@media (max-height:720px){.panel{padding-block:12px}}
+@media (max-width:359px){#acts{left:8px}#t-use,#t-alt{padding:8px}}
+@media (max-height:720px) and (max-aspect-ratio:9/8){
+  .sheet{padding:6px}#bag .panel{padding:10px 12px;gap:8px;grid-template-columns:minmax(0,1fr) auto}#bag h2{font-size:1.2em;align-self:center}#bag .panel>*{grid-column:1/3}#bag .panel>h2{grid-column:1;grid-row:1}
+  #bag .panel>#b-bag{grid-row:1;grid-column:2;bottom:auto;top:0;z-index:1;min-height:44px;padding:6px 14px;box-shadow:none}
+  .tabs button{min-height:44px;padding:4px 8px}.packs{gap:6px 10px}.packs h3{padding-top:.4em}.slots{gap:6px}#about{min-height:auto;gap:1px}.show{padding-top:8px}#doll{height:116px}#sum{line-height:1.2}
+}
+@media (max-height:460px){
+  #end .panel{grid-template-columns:1fr 1fr}#end :is(h2,p,dl){grid-column:1/-1}#end dl{grid-template-columns:auto 1fr auto 1fr}
+  .sheet{padding:5px}.panel{padding:6px 14px 8px;gap:6px;width:min(100%,560px)}.panel h2{font-size:1em}
+  .panel button{min-height:44px;padding:4px 14px}.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.panel .slot{min-height:0;padding:0}
+  .panel .rune{min-height:0;padding:0}#rune-say{min-height:1.15em}
+}
+@media (max-height:460px) and (min-width:560px){
+  #pause .panel{width:min(100%,760px);overflow:hidden;grid-template-columns:minmax(0,250px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:4px 18px}#pause .pair{grid-template-columns:minmax(0,1fr);gap:4px;align-content:start}
+  .note{grid-column:2;grid-row:1/3;overflow:auto;padding:4px 6px 4px 0;scrollbar-width:thin;touch-action:pan-y}
+}
+/* телефон стоя: ячейки прокручиваются сами, а герой, подпись и кнопка всегда на виду */
+@media (max-width:539px),(max-width:639px) and (min-height:461px){
+  #bag:not(.map) .panel{overflow:hidden;grid-template-rows:auto auto minmax(0,1fr) auto auto}#bag .packs{min-height:0;overflow:auto;margin:-4px;padding:4px 4px 16px;scrollbar-width:none;touch-action:pan-y;-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),#0000);mask-image:linear-gradient(#000 calc(100% - 18px),#0000)}
+  #about{min-height:158px}.show{padding-top:8px;gap:6px 14px;grid-template-rows:auto max-content auto}#sum{grid-column:1/3;grid-row:3}
+  /* название ряда — над ячейками: им нужна вся ширина */
+  .packs{grid-template-columns:minmax(0,1fr);gap:6px}.packs h3{display:flex;gap:0 14px;padding-top:0}.packs h3:not(:first-child){padding-top:6px}.slots{grid-template-columns:repeat(5,minmax(0,58px));gap:6px}
+}
+@media (max-width:639px) and (max-height:720px) and (max-aspect-ratio:9/8){#bag:not(.map) .panel{grid-template-rows:auto auto minmax(168px,1fr) minmax(0,auto)}.show{min-height:0;overflow:auto;scrollbar-width:none;touch-action:pan-y;padding-inline:4px;margin-inline:-4px}#about{min-height:132px}}
+/* широкий экран: слева ячейки, справа герой и подпись */
+@media (min-width:640px){
+  #bag .panel{width:min(100%,760px);grid-template-columns:minmax(0,356px) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;gap:14px 24px}
+  #bag h2{grid-column:1/3}#bag .tabs{grid-column:1;grid-row:2}#bag .packs{grid-column:1;grid-row:3/5;align-content:start}
+  .show{grid-column:2;grid-row:2/4;grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-content:start;padding:0;border:0}#about{grid-column:1;grid-row:auto}#sum{grid-row:2}
+  #doll{width:100%;height:210px}#b-bag{grid-column:2;grid-row:4;position:static;box-shadow:none}
+}
+@media (min-width:740px) and (min-height:461px){#bag:not(.map) .panel{width:min(100%,780px);grid-template-columns:minmax(0,392px) minmax(0,1fr)}.slots{grid-template-columns:repeat(5,minmax(0,56px))}}
+@media (min-width:900px) and (min-height:461px){#bag:not(.map) .panel{width:min(100%,880px);grid-template-columns:minmax(0,456px) minmax(0,1fr)}.slots{grid-template-columns:repeat(6,minmax(0,56px))}#doll{height:232px}}
+@media (min-width:640px) and (max-height:460px),(min-width:540px) and (max-height:360px){
+  #bag .panel{width:min(100%,780px);grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:6px 18px;padding:8px 14px}#bag h2{position:absolute;clip-path:inset(50%)}
+  #bag .tabs{grid-row:1}#bag .packs{grid-row:2/4;gap:5px 10px}#bag .packs h3{padding-top:.35em}#bag .slots{gap:5px 7px;grid-template-columns:repeat(4,minmax(0,50px))}
+  .show{grid-row:1/3;grid-template-columns:150px minmax(0,1fr);gap:8px 16px}#doll{width:150px;height:180px}#about{grid-column:2;grid-row:1;min-height:0;gap:2px}#sum{grid-column:1/3}#b-bag{grid-row:3}
+}
+/* телефон лёжа: ряды задают высоту, подпись прокручивается сама и не заходит под кнопку */
+@media (min-width:540px) and (max-height:460px){
+  #bag .panel{grid-template-rows:auto minmax(0,1fr) auto}.show{min-height:0;overflow:auto;padding:4px;scrollbar-width:thin}
+}
+@media (min-width:760px) and (max-height:460px){
+  #bag .panel{grid-template-columns:minmax(0,350px) minmax(0,1fr)}#bag .slots{gap:5px 4px;grid-template-columns:repeat(6,minmax(0,41px))}
+}
+@media (min-width:540px) and (max-width:759px) and (max-height:460px){
+  #bag .panel{grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:6px 12px;padding:8px 10px}.show{grid-template-columns:104px minmax(0,1fr);grid-template-rows:auto 1fr;gap:6px 14px;border:0}
+  #doll{width:104px;height:124px}#about{grid-row:1/3}#sum{grid-column:1;grid-row:2}#bag .slots{gap:4px;grid-template-columns:repeat(5,minmax(0,41px))}
+}
+@media (min-width:540px) and (max-height:372px){
+  #bag .panel{grid-template-columns:minmax(0,284px) minmax(0,1fr)}#bag .packs{gap:4px 8px}#bag .slots{gap:3px 4px;grid-template-columns:repeat(5,minmax(0,40px))}#doll{height:116px}
+}
+@media (min-width:540px) and (max-width:600px) and (max-height:372px){.show{grid-template-columns:84px minmax(0,1fr);gap:6px 10px}#doll{width:84px;height:104px}}
+/* очаг на лежачем телефоне: слева ступени, справа дорога к другим очагам и кнопки */
+@media (min-width:540px) and (max-height:460px),(min-width:820px){
+  #rest.wide .panel{width:min(100%,780px);grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:6px 24px}#rest.wide .pair{position:static;margin:0;padding:0;align-self:end}
+  #rest.wide :is(h2,.cost,#stats,#rune-say){grid-column:1}#rest.wide #stats{grid-row:3;align-content:center}#rest.wide #rune-say{grid-row:4;align-self:center}#rest.wide .ways{grid-column:2;grid-row:1/4;align-content:start;min-height:0;overflow:auto;padding:2px;scrollbar-width:thin}#rest.wide .pair{grid-column:2;grid-row:4}
+}
+@media (min-width:820px) and (min-height:461px){#rest.wide .panel{width:min(100%,872px)}}
+/* карта на широком экране: лист слева, земли и счёт справа, «Вернуться» в одном ряду с вкладками */
+@media (min-width:640px),(min-width:540px) and (max-height:460px){
+  #bag.map .panel{width:min(100%,780px);grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#bag.map h2{position:absolute;clip-path:inset(50%)}
+  #bag.map .tabs{grid-column:1;grid-row:1}#bag.map #b-bag{grid-column:2;grid-row:1;position:static;min-height:44px;justify-self:end;padding:6px 20px;box-shadow:none}
+  #bag.map .atlas{grid-column:1/3;grid-row:2;grid-template-columns:minmax(0,1fr) 194px;grid-template-rows:auto minmax(0,1fr);gap:8px 12px;min-height:0}
+  #bag.map .leaf{grid-row:1/3;align-self:center}#bag.map #lands{flex-direction:column;flex-wrap:nowrap;gap:6px}#bag.map #lands button{flex:none}#bag.map #where{min-height:0;overflow:auto;scrollbar-width:thin}#bag.map #where .nums{flex-direction:column}
+}
+/* телефон лёжа: земли в ряд под листом, счёт справа */
+@media (min-width:540px) and (max-height:460px){
+  #bag.map .atlas{grid-template-rows:auto auto;align-content:center;gap:8px 14px}#bag.map .leaf{grid-column:1;grid-row:1}#bag.map #lands{grid-column:1;grid-row:2;flex-direction:row;flex-wrap:wrap}#bag.map #lands button{flex:1 1 auto}#bag.map #where{grid-column:2;grid-row:1/3;align-self:center;max-height:100%}
+}
+@media (max-width:339px){#lands button{font-size:.9em;padding:6px 1px}}
+@media (min-width:540px) and (max-height:340px){#bag.map .atlas{grid-template-rows:minmax(0,1fr) auto;gap:5px 12px}#bag.map #lands{gap:4px}#bag.map .leaf{min-height:0;align-self:stretch;overflow-y:hidden;display:flex;align-items:flex-end}#bag.map #chart{flex:none}}
+@media (min-width:1000px) and (min-height:560px){#bag.map .panel{width:min(100%,1160px)}#bag.map .atlas{grid-template-columns:minmax(0,1fr) 194px}}
+/* ночь падения: сумки, рога и припасов ещё нет */
+#b-skip{display:none}.night #b-skip{display:block}.night :is(#b-gear,#t-item,#btns [data-a=heal],#b-reset,#pause .open-bag){display:none!important}
+.scene #touch{opacity:0;pointer-events:none}.scene #b-pause{opacity:.4}
