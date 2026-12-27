@@ -128,8 +128,9 @@ const SAWHOLD = [{ idle: { ln: 2, hy: .6, tw: .1, ax: 9, ay: 9, ab: 5, wa: -30, 
 /* упор сброшен, полотно вертится на шарнире так быстро, что становится диском. Герой ведёт его перед собой; каждое нажатие подкручивает */
 const MILLSAW = { on: .26, base: .8, add: .2, max: 2.5, tick: .092, R: 21 };
 /* диск рисуется каждый раз заново: зубья, вороная сталь, латунная ступица, руны, смазанные в кольцо */
-function sawDisc(b, H, wa, s, k, phase, p) {
-  const q = SAW; if (phase !== 1 || q.spin < .02 || !p) return; const L = (SAWP.H - SAWP.px) * s, cx = H[0] + .5 + Math.cos(wa) * L, cy = H[1] + .5 + Math.sin(wa) * L, R = MILLSAW.R * (.55 + .45 * Math.min(1, q.spin)), { st, br, ru } = SAWP, N = 12, B = q.ink || C.blood, w = Math.min(.42, q.wet * .5);
+const sawDisc = (...a) => sawDiscOf(SAW, ...a);
+function sawDiscOf(q, b, H, wa, s, k, phase, p) {
+  if (phase !== 1 || q.spin < .02 || !p) return; const L = (SAWP.H - SAWP.px) * s, cx = H[0] + .5 + Math.cos(wa) * L, cy = H[1] + .5 + Math.sin(wa) * L, R = MILLSAW.R * (.55 + .45 * Math.min(1, q.spin)), { st, br, ru } = SAWP, N = 12, B = q.ink || C.blood, w = Math.min(.42, q.wet * .5);
   for (let y = Math.max(0, Math.floor(cy - R - 1)); y <= Math.min(b.h - 1, cy + R + 1); y++) for (let x = Math.max(0, Math.floor(cx - R - 1)); x <= Math.min(b.w - 1, cx + R + 1); x++) {
     const dx = x + .5 - cx, dy = y + .5 - cy, r = Math.hypot(dx, dy); if (r > R) continue; const a = Math.atan2(dy, dx) / TAU, T = ((a * N - q.a * N) % 1 + 1) % 1, edge = R - 3.6 * T; if (r > edge) continue; const u = r / R; let c;
     if (u < .1) c = br[0]; else if (u < .19) c = br[(a + q.a * .5 + 9) % 1 < .5 ? 4 : 2]; else if (u < .23) c = st[0];

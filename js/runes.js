@@ -144,7 +144,7 @@ function drawShelf(x, y, dt) {
 }
 
 /* ---------- камень владыки: его имя рунами, под ним — трещина равновесия от середины к краям ---------- */
-const LORDSAY = [['Хрунгнир', 'hruqnir'], ['Торгрим', 'turgrim'], ['Сэхримнир', 'ebur'], ['Белый волк', 'ulf'], ['Тролль', 'hrim'], ['Брокк', 'brukk'], ['Нёкк', 'nikr'], ['Хозяин топи', 'nikr'], ['Бьярки', 'biarki'], ['Рунный король', 'kunukr']];
+const LORDSAY = [['Хрунгнир', 'hruqnir'], ['Торгрим', 'turgrim'], ['Сэхримнир', 'ebur'], ['Белый волк', 'ulf'], ['Тролль', 'hrim'], ['Брокк', 'brukk'], ['Нёкк', 'nikr'], ['Хозяин топи', 'nikr'], ['Бьярки', 'biarki'], ['Рунный король', 'kunukr'], ['Бильд', 'biltr']];
 const BS = { key: '', S: null, cracks: [], sparks: [], hp: 0, was: 1, pk: 0, t: 0, b: null, out: 0 }, LORDH = 20;
 function lordSlab(len, name) {
   const w = len + 28, S = new Slab(w, LORDH), x0 = 14, B = KEYMETAL.bronze;
@@ -165,9 +165,9 @@ function splinter3(S, seed) {
 function drawLordStone(b, dt) {
   const side = !V.touch && hasCells() && V.land ? 82 : V.barL, bw = Math.min(V.barR - side - 28, 246), H = BS, who = LORDSAY.find(q => (b.title || 'Хрунгнир').startsWith(q[0]))?.[1] || 'alulatu', key = bw + who;
   if (H.b !== b || H.key !== key) { const S = lordSlab(bw, who); slabView(H, S, seams3(S, 14, bw, 4, 31, 34)); if (H.b !== b) { H.hp = 0; H.was = 1; H.out = 0; H.sparks = []; } H.b = b; H.key = key; H.bits = null; }
-  const S = H.S, t = H.t += dt, x = clamp((V.w - S.w) / 2 | 0, side, Math.max(side, V.barR - S.w)), y = V.land ? V.h - LORDH - 3 : Math.max(58, HS.low + (G.shelf ? 28 : 14)), hp = clamp(b.hp / b.hpMax, 0, 1); H.at = G.t; H.low = y + S.h; const pk = b.dead ? 0 : b.state === 'kneel' ? 1 : clamp(1 - b.poise / b.poiseMax, 0, 1);
+  const S = H.S, t = H.t += dt, x = clamp((V.w - S.w) / 2 | 0, side, Math.max(side, V.barR - S.w)), y = V.land ? V.h - LORDH - 3 : Math.max(58, HS.low + (G.shelf ? 28 : 14)), hp = clamp(b.hp / b.hpMax, 0, 1); H.at = G.t; H.low = y + S.h; const down = b.state === 'kneel' || b.mini && b.state === 'stun', pk = b.dead ? 0 : down ? 1 : b.mini ? leanOf(b) : clamp(1 - b.poise / b.poiseMax, 0, 1);
   if (hp < H.was - .0015) { const n = clamp((H.was - hp) * 160, 2, 14); for (let i = 0; i < n; i++) spark3(H, 14 + lerp(hp, H.was, Math.random()) * bw, 4 + rnd(1, 7), rnd(-26, 26), rnd(-52, -6), RUNELIT.hp, rnd(.3, .7), { g: 190 }); } H.was = hp;
-  H.hp = pour(H.hp, hp, dt, 190, bw); H.pk += clamp(pk - H.pk, -3 * dt, 5 * dt); const hot = b.state === 'kneel' ? 1.4 + Math.sin(t * 9) : H.pk > .72 ? .5 + Math.sin(t * 16) * .9 : 0;
+  H.hp = pour(H.hp, hp, dt, 190, bw); H.pk += clamp(pk - H.pk, -3 * dt, 5 * dt); const hot = down ? 1.4 + Math.sin(t * 9) : H.pk > .72 ? .5 + Math.sin(t * 16) * .9 : 0;
   const dl = relit(H, 0, dt); if (dl) { S.live([null, { L: H.hp, C: clamp(b.barHp / b.hpMax, 0, 1), T: RUNELIT.hp, E: RUNELIT.ember, len: bw, flow: 9, glow: 0, warm: 0 }, { L: H.pk > .02 ? H.pk : 0, C: 0, T: RUNELIT.str, E: RUNELIT.str, len: bw * .31, flow: 24, glow: hot, warm: 0, rune: true }], dl, t); seep(H, H.hp, dl, { all: b.dead }); }
   if (b.dead) { /* хозяин пал: камень раскалывается по трещинам и осыпается */
     H.out += dt; if (!H.bits && H.out > .34) H.bits = splinter3(S, 7); if (!H.bits) g.drawImage(H.cv, x + rn(Math.sin(t * 80) * .7), y);

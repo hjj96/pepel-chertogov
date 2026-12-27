@@ -146,7 +146,7 @@ function smDisc(q) {
   const b = smDiscBuf, R = SMR0, c = 25, { st, br, ru } = SAWP, N = 20, W = q.w, B = C.blood; b.clear(); for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) {
     const dx = x + .5 - c, dy = y + .5 - c, r = Math.hypot(dx, dy); if (r > R + .3) continue; const a = Math.atan2(dy, dx) / TAU, T = (((a - q.a) * N) % 1 + 1) % 1, edge = R - lerp(4 * T, 1.4 + Math.sin((a * 7 + q.a * 23) * TAU) * .7, clamp(W * 1.4 - .3, 0, 1)); if (r > edge) continue; let v;
     if (r < 2) { b.set(x, y, br[0]); continue; } if (r < 5.4) { b.set(x, y, br[r > 4.4 ? 1 : dx - dy > 1 ? 4 : dx - dy > -2 ? 3 : 2]); continue; } if (r < 6.6) { b.set(x, y, st[0]); continue; }
-    const g0 = Math.cos((a - q.a * (W > .3 ? .31 : 1)) * TAU * 2), n = vnoise(((a - q.a) % 1 + 2) * 22, r / 3.4, 831); v = 2 + (g0 > .86 ? 2 : g0 > .6 ? 1 : 0) + (n > .7 ? 1 : n < .3 ? -1 : 0) - (dy > R * .3 ? 1 : 0); if (Math.abs(r - 13) < .6) v = 0; let k = st[clamp(v, 0, 5)]; if (r > 14.5 && r < 17.5 && n > .55) k = ru[n > .72 ? 2 : 1]; if (r > edge - 1.4) k = q.hot > .15 && r > edge - 1 + (1 - q.hot) ? HEATS[clamp(rn(1 + q.hot * 3), 0, HEATS.length - 1)] : st[T < .34 ? 5 : 4]; if (q.ink > .06 && r > 12 && vnoise(((a - q.a) % 1 + 2) * 12, r / 4, 7) < q.ink * .5) k = B[clamp(rn(n * 2), 0, B.length - 1)]; b.set(x, y, k);
+    const g0 = Math.cos((a - q.a * (W > .3 ? .31 : 1)) * TAU * 2), n = vnoise(((a - q.a) % 1 + 2) * 22, r / 3.4, 831); v = 2 + (g0 > .86 ? 2 : g0 > .6 ? 1 : 0) + (n > .7 ? 1 : n < .3 ? -1 : 0) - (dy > R * .3 ? 1 : 0); if (Math.abs(r - 13) < .6) v = 0; let k = st[clamp(v, 0, 5)]; if (r > 14.5 && r < 17.5 && n > .55) k = ru[n > .72 ? 2 : 1]; if (r > edge - 1.4) k = q.hot > .15 && r > edge - 1 + (1 - q.hot) ? HEATS[clamp(rn(1 + q.hot * 3), 0, HEATS.length - 1)] : st[T < .34 ? 5 : 4]; if (q.ink > .06 && r > 15.5 - q.ink * 2 && vnoise(((a - q.a) % 1 + 2) * 12, r / 4, 7) < q.ink * .42) k = B[clamp(rn(n * 2), 0, B.length - 1)]; b.set(x, y, k);
   }
   return b.canvas();
 }
@@ -170,7 +170,30 @@ function smLever(X, Y) {
 /* ---------- бревно на каретке ---------- */
 /* до боя большая пила стоит в недопиленном бревне; рычаг дёрнут — она допиливает его до конца */
 const SML = { cut: 0, fall: 0, v: 0 };
-const smLogArt = k => forged('smlog' + k, () => { const b = new Buf(96, 34); if (k === 2) { smTrunk(b, 6, 86, 20, 9, 843, { half: 1, end: 0 }); return b.canvas(); } smTrunk(b, 6, 86, 18, 11, 841, { half: k === 1, kerf: 1 }); return b.canvas(); });
+const smLogArt = k => forged('smlog' + k, () => { const b = new Buf(96, 34); if (k) smFace(b, 6, 86, 18, 11, 841); else smTrunk(b, 6, 86, 18, 11, 841, { kerf: 1 }); return b.canvas(); });
+/* дальняя половина после распила: ровный срез лицом к нам. Сердцевина, годовые линии, два сучка, дуги от зубьев; на торце — полкруга */
+function smFace(b, x0, x1, y, R, seed) {
+  const N = [[30, -4, 3], [66, 3, 2.4]];
+  for (let q = -R; q <= R; q++) { const w = 4.4 * Math.sqrt(Math.max(0, 1 - q * q / (R + .5) / (R + .5)));
+    for (let x = x0; x < x1; x++) { let s = q + (vnoise(x / 24, 3, seed) - .5) * 3, c; for (const [kx, kq, kr] of N) { const u = (x - x0 - kx) / (kr * 2.6); s += Math.sign(q - kq || 1) * kr * 1.1 * Math.exp(-u * u) * Math.exp(-Math.abs(q - kq) / 7); }
+      const r = Math.abs(s), ring = [.6, 3.4, 5.9, 8, 9.7].findIndex(v => Math.abs(r - v) < .5), gap = vnoise(x / 9, ring * 3 + (s > 0 ? 40 : 0), seed + 2), arc = ((x - Math.sqrt(500 - (q + 6) * (q + 6))) % 13 + 13) % 13 < 1 && vnoise(x / 6, q / 3, seed + 4) > .52;
+      let v = q < -R + 2 ? 3 : q > R * .5 ? 1.9 : 2.3; if (ring >= 0 && gap > .3) v -= ring ? .9 : 1.2; if (arc) v -= .7; c = SMFRESH[clamp(rn(v), 0, 4)];
+      for (const [kx, kq, kr] of N) { const d = Math.hypot((x - x0 - kx) / 1.35, q - kq); if (d < kr) c = d > kr - 1 ? SMFRESH[0] : d < 1.3 ? SMBARK[2] : SMFRESH[1]; }
+      if (q === -R) c = SMBARK[4]; if (q >= R - 1) c = SMBARK[1]; b.set(x, y + q, c); }
+    for (let i = 0; i <= rn(w); i++) { const d = Math.hypot(i / 4.4, q / R); b.set(x1 + i, y + q, i > w - 1.2 ? SMBARK[q < 0 ? 3 : 1] : SMFRESH[clamp(rn(1.9 - (d * 4.4 % 1 < .36 ? 1 : 0) - (d < .16 ? 1 : 0)), 0, 4)]); } }
+}
+/* ближняя половина: отваливается, перекатывается и ложится срезом кверху. i — четверть оборота в восьмых долях */
+const smNearArt = i => forged('smnear' + i, () => {
+  const b = new Buf(96, 36), R = 11, th = i / 8 * Math.PI / 2, c = Math.cos(th), s = Math.sin(th), x0 = 6, x1 = 86, y = 20, seed = 841, up = i < 7 ? 0 : i === 7 ? 1.4 : 3;
+  for (let q = -rn(R * c); q <= R; q++) { const w = 4.4 * Math.sqrt(Math.max(0, 1 - q * q / (R + .5) / (R + .5))), T = (Math.asin(clamp(q / R, -1, 1)) + th) * R, v = (q + R) / (2 * R);
+    for (let x = x0; x < x1 - w; x++) { const e = vnoise(x / 19 + 5, T / 3.4, seed + 8), k = vnoise(x / 3.1, T / 4, seed + 3), crack = Math.abs(e - .5) < .035 || (x + rn(e * 26)) % 23 < 1 && k > .4; b.set(x, y + q, SMBARK[clamp(rn((v < .05 ? 3 : v < .2 ? 4.9 : v < .36 ? 4 : v < .58 ? 3.1 : v < .8 ? 2 : .7) + (k > .7 ? .6 : k < .28 ? -.7 : 0) - (crack ? 2 : 0)), 0, 5)]); }
+    /* торец: кольца, а по ним ровная линия распила */
+    for (let x = Math.ceil(x1 - w); x <= x1 + w; x++) { const dx = x - x1; if (-dx * (R / 4.4) * c + q * s < -.6) continue; const d = Math.hypot(dx / 4.4, q / R), rim = d > .84; b.set(x, y + q, rim ? SMBARK[q > 5 ? 1 : 3] : SMFRESH[clamp(rn(2.9 - (d * 4.4 % 1 < .36 ? 1 : 0) - (d < .16 ? 1 : 0) - (q > 6 ? .7 : 0)), 0, 4)]); } }
+  /* срез сверху */
+  if (up) for (let j = 0; j < rn(up); j++) { const sh = lerp(-4.4, 4.4, (j + .5) / 3); for (let x = rn(x0 + sh + 4); x < x1 + sh; x++) { const n = vnoise(x / 13, j * 5, seed + 21); b.set(x, y - 1 - j, SMFRESH[j === 0 ? 3 : n > .64 ? 2 : 3]); } }
+  if (up > 2) for (let x = x0 + 8; x < x1 + 5; x++) b.set(x, y - 4, SMBARK[1]);
+  return b.canvas();
+});
 function smCart(X, Y) {
   const m = HUE.iron, x = X(94), y = Y(-MS); g.fillStyle = css(TIMB[1]); g.fillRect(x, y - 9, 90, 6); g.fillStyle = css(TIMB[4]); g.fillRect(x, y - 9, 90, 1); g.fillStyle = css(TIMB[3]); g.fillRect(x, y - 8, 90, 3); for (const q of [6, 40, 78]) { g.fillStyle = css(m[1]); g.fillRect(x + q, y - 5, 7, 5); g.fillStyle = css(m[4]); g.fillRect(x + q + 1, y - 5, 5, 1); g.fillStyle = css(m[3]); g.fillRect(x + q - 1, y - 14, 2, 6); g.fillRect(x + q + 7, y - 14, 2, 6); }
 }

@@ -277,7 +277,7 @@ function drawLabels(X, Y, vis) {
 }
 const NAMES = { draugr: 'Драугр', archer: 'Лучник', warg: 'Варг', huscarl: 'Хускарл', mimic: 'Мимик', levy: 'Копейщик', bog: 'Болотник', torcher: 'Факельщик', berserk: 'Берсерк', wail: 'Плакальщица', mosstroll: 'Тролль моста', boar: 'Вепрь', corbie: 'Ворон', wisp: 'Огонёк', cling: 'Утопленник', miner: 'Рудокоп', dvergr: 'Щитоносец', sapper: 'Подрывник', warden: 'Надсмотрщик', copper: 'Медный страж', cinder: 'Уголёк', coat: 'Рослый цверг', ashen: 'Зольник', dreambear: 'Медведь из пепла', denbear: 'Медведь' }, nameOf = f => f.title || NAMES[f.type] || 'Мертвец';
 /* каким светом горят глаза */
-const EYES = { warg: '#d8a830', mimic: '#d8a830', boar: '#d8a830', levy: '#58c8e0', bog: '#a8d860', torcher: '#8a3a12', berserk: '#e8e0c8', wail: '#b8a8e8', mosstroll: '#ffe28c', corbie: '#ff6a42', wisp: '#8ff0c8', cling: '#a8d860', miner: '#ffb347', dvergr: '#ffb347', sapper: '#ffb347', warden: '#ffb347', copper: '#ff9a3c', cinder: '#ffd070', coat: '#ffb347', ashen: '#ffcf70', dreambear: '#ffb24a', denbear: '#ffd98a', thrall: '#b684ff' };
+const EYES = { warg: '#d8a830', mimic: '#d8a830', boar: '#d8a830', levy: '#58c8e0', bog: '#a8d860', torcher: '#8a3a12', berserk: '#e8e0c8', wail: '#b8a8e8', mosstroll: '#ffe28c', corbie: '#ff6a42', wisp: '#8ff0c8', cling: '#a8d860', miner: '#ffb347', dvergr: '#ffb347', sapper: '#ffb347', warden: '#ffb347', copper: '#ff9a3c', cinder: '#ffd070', coat: '#ffb347', sawyer: '#ffb347', ashen: '#ffcf70', dreambear: '#ffb24a', denbear: '#ffd98a', thrall: '#b684ff' };
 
 /* ---------- значки снаряжения, 22×22 ---------- */
 /* шкура, растянутая лапами в стороны */
@@ -337,8 +337,8 @@ function drawHud(dt) {
   drawCells(); drawCard(dt);
   /* счёт углей: рядом с сумкой, а на узком экране под ней */
   if (V.land) drawPurse(V.w - 5 - V.padR, 8, dt); else drawPurse(V.w - 8, Math.ceil((12 + 38 * V.k) / V.css), dt); }
-  const b = G.foes.find(f => f.boss); if (b && G.inBoss && (b.shownBar ? b.shownBar() : !['statue', 'wake'].includes(b.state) && !(b.dead && b.t > 2.4))) drawLordStone(b, dt); else BS.b = null;
-  if (G.hint > 0 && !V.touch && !G.inBoss) { G.hint -= 1 / 60; const ls = hintLines(V.w - (hasCells() ? 150 : 30)); g.globalAlpha = clamp(G.hint, 0, 1); ls.forEach((l, i) => drawText(g, l, V.w / 2, V.h - 6 - (ls.length - i) * 12, CREAM, .5)); g.globalAlpha = 1; }
+  /* хозяин места — или тот, кто хозяином себя считает */ const b = G.foes.find(f => f.boss && G.inBoss || f.mini && f.shownBar()); if (b && (b.shownBar ? b.shownBar() : !['statue', 'wake'].includes(b.state) && !(b.dead && b.t > 2.4))) drawLordStone(b, dt); else BS.b = null;
+  if (G.hint > 0 && !V.touch && !G.inBoss && !BS.b) { G.hint -= 1 / 60; const ls = hintLines(V.w - (hasCells() ? 150 : 30)); g.globalAlpha = clamp(G.hint, 0, 1); ls.forEach((l, i) => drawText(g, l, V.w / 2, V.h - 6 - (ls.length - i) * 12, CREAM, .5)); g.globalAlpha = 1; }
 }
 function drawBanner(dt) {
   const b = G.banner; b.t += dt; const a = clamp(Math.min(b.t * 2.2, (b.dur - b.t) * 1.6), 0, 1); if (b.t >= b.dur) { G.banner = null; return; }

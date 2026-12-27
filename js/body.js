@@ -222,7 +222,7 @@ function rigOf(X, Y, p, L) {
   /* кисть не уходит в землю, даже когда тело лежит */
   const lowY = p.low || flat, arm = (S, T, q) => { const a = bones(S[0], S[1], T[0], rot && !p.airy ? Math.min(T[1], Y + lowY(T[0] - X) - 1.6 * k) : T[1], bn.up * k, bn.fore * k, q < 0 ? -1 : 1, 5 * k); return [[qz(a[0]), qz(a[1])], [qz(a[2]), qz(a[3])]]; };
   /* бьющая рука ведёт оружие, вторая находит на нём свой хват */
-  const W = L.fx?.tool ? L.fx.tool(p, L) : L.weapon && WEAPON[L.weapon], armed = W && !p.bare, wk = L.wk || 1, fl = p.flat || 0, fa = (p.wa + rot) * RAD, fc = Math.cos(fa), fs = Math.sin(fa) * (1 - fl * .74), wl0 = clamp((p.wl ?? 1) * (fl > .01 ? Math.hypot(fc, fs) : 1), .2, 1), aim = fl > .01 ? Math.atan2(fs, fc) / RAD : p.wa + rot, low = lowY, gk = p.gk || 0, held = (T, x, y) => gk && x !== undefined ? [lerp(T[0], X + x, gk), lerp(T[1], Y + y, gk)] : T, [E1, H1] = arm(S1, held(at(cx + p.ax * k, cy + p.ay * k), p.g1x, p.g1y), p.ab);
+  const W = p.arm9 || (L.fx?.tool ? L.fx.tool(p, L) : L.weapon && WEAPON[L.weapon]), armed = W && !p.bare, wk = L.wk || 1, fl = p.flat || 0, fa = (p.wa + rot) * RAD, fc = Math.cos(fa), fs = Math.sin(fa) * (1 - fl * .74), wl0 = clamp((p.wl ?? 1) * (fl > .01 ? Math.hypot(fc, fs) : 1), .2, 1), aim = fl > .01 ? Math.atan2(fs, fc) / RAD : p.wa + rot, low = lowY, gk = p.gk || 0, held = (T, x, y) => gk && x !== undefined ? [lerp(T[0], X + x, gk), lerp(T[1], Y + y, gk)] : T, [E1, H1] = arm(S1, held(at(cx + p.ax * k, cy + p.ay * k), p.g1x, p.g1y), p.ab);
   /* угол оружия идёт мелкой ступенью: чем оно длиннее, тем мельче */
   const st = fine ? .05 : k > 1.6 ? .75 : 1.5, wa = rn((armed ? laid(aim, H1[1], W.len * wk * wl0, (W.hw || .5) * wk, Y + 1.5 + (p.dig || 0) * k, low, W.hb) : p.wa + rot) / st) * st * RAD, two = armed ? clamp(p.two || 0, 0, 1) : 0;
   let wl = wl0; if (armed && W.squat) { const s = Math.sin(wa), room = Y + 1.5 + low(H1[0] + Math.cos(wa) * W.len * wk - X) - H1[1] - Math.abs(Math.cos(wa)) * W.hw * wk; if (s > .1 && s * W.len * wk * wl > room) wl = clamp(room / (s * W.len * wk), .34, wl); }
@@ -273,7 +273,7 @@ function drawHuman(b, X, Y, p, L, sim) {
   let tip = null;
   const weapon = () => {
     if (armed) {
-      if (p.smear && !p.ring) ribbon(b, p.smear, H1[0] + .5, H1[1] + .5, wa, W.len * wk, wl); if (L.fx?.blade) L.fx.blade(b, H1, wa, wk * wl, k, 0, p); spin(b, bladeOf(L, W), H1[0] + .5, H1[1] + .5, W.px, W.py, wa, wk, null, wl); tip = [H1[0] + Math.cos(wa) * W.len * wk * wl, H1[1] + Math.sin(wa) * W.len * wk * wl]; if (L.fx?.blade) L.fx.blade(b, H1, wa, wk * wl, k, 1, p);
+      if (p.smear && !p.ring) ribbon(b, p.smear, H1[0] + .5, H1[1] + .5, wa, W.len * wk, wl); if (L.fx?.blade && !p.arm9) L.fx.blade(b, H1, wa, wk * wl, k, 0, p); spin(b, p.arm9 ? W.b : bladeOf(L, W), H1[0] + .5, H1[1] + .5, W.px, W.py, wa, wk, null, wl); tip = [H1[0] + Math.cos(wa) * W.len * wk * wl, H1[1] + Math.sin(wa) * W.len * wk * wl]; if (L.fx?.blade && !p.arm9) L.fx.blade(b, H1, wa, wk * wl, k, 1, p);
       under(H1, wa, W.len * wk * wl, (W.hw || 0) * wk);
     }
     if (L.weapon === 'bow' && !p.bare) drawBow(b, H1, H2, wa, wk, p, q => tip = q);
@@ -302,6 +302,7 @@ function drawHuman(b, X, Y, p, L, sim) {
   poly([cx - nx * w * 1.04, cy - ny * w + 1.2 * k, cx - nx * w * .55, cy - ny * w * .5 - 1.5 * k, cx + nx * w * .6, cy + ny * w * .5 - 1.5 * k, cx + nx * w * 1.06, cy + ny * w + 1.4 * k, mx + w * 1.02, my, hx + w * .92, hy + .5, hx - w * .92, hy + .5, mx - w * .98, my], cl);
   if (L.collar) poly([cx - nx * w * .92, cy - ny * w + 2.6 * k, cx - nx * w * .5, cy - 2.1 * k, cx + nx * w * .68, cy - 2.1 * k, cx + nx * w * 1.02, cy + ny * w + 2.6 * k, cx + .5 - tw * 2.4 * k, cy + 4.6 * k], (x, y) => L.collar[(hash2(x - S1[0] >> 1, y - S1[1], 3) > .5 ? 1 : 0) + (y < S1[1] - 2 ? 1 : 0)]);
   { const h = Math.max(2, rn(2 * k)), u = .2 - tw * .8; if (rot) poly([hx - w * .94, hy - k, hx + w * .94, hy - k, hx + w * .94, hy - k + h, hx - w * .94, hy - k + h], L.belt[0]); else { b.rect(hx - w * .94, hy - 1, rn(w * 1.88), h, L.belt[0]); if (!p.rear && u > -.5) b.rect(hx + w * Math.min(u, .62), hy - 1, 2, h, L.belt[1]); } }
+  if (rot && L.fx?.lay) L.fx.lay(b, { cx, cy, hx, hy, w, k, p, J, inv: (x, y) => [X + (x + .5 - X) * cs + (y + .5 - pv - dy) * sn - .5, pv - (x + .5 - X) * sn + (y + .5 - pv - dy) * cs - .5] });
   if (L.fx?.chest && !rot) L.fx.chest(b, { cx, cy, hx, hy, w, k, tw, hem, hf, hb, nx, ny, p, X: X + sub, Y, rear: p.rear });
   wisps('cloth'); if (L.strap) { const a = at(rn(cx - w * .7), cy + 1), c = at(rn(hx + w * .7), hy - 2); b.path([a[0], a[1], c[0], c[1]], L.belt[0], 2); }
   if (p.tuck && !L.ghost) drawLeg(l1, false);

@@ -49,10 +49,12 @@ const SYRED = new Set(SY.red), syBeard = (b, q, t, k) => {
 /* ---------- фартук: низ отрезан по линейке, в кармане складной метр, на коже опилки и старые подпалины ---------- */
 const syApron = (b, q) => {
   const { cx, cy, hx, hy, w, k } = q, r = DV.apron, A = [cx + w * .16, cy + 2.4 * k], low = hy + 5.6 * k, sw = (q.p.sway || 0) * .6, x0 = hx - w * .46, x1 = hx + w * 1.04;
-  b.path([cx - w * .5, cy - .6, A[0] - w * .3, A[1] + 1], r[0], 2); b.path([cx + w * .62, cy - .6, A[0] + w * .52, A[1] + 1], r[1]);
-  b.poly([A[0] - w * .52, A[1], A[0] + w * .66, A[1], hx + w * 1.0, hy, x1 + sw, low, x0 - w * .06 + sw, low, hx - w * .42, hy], (x, y) => { const u = (x + .5 - lerp(cx, hx, clamp((y - cy) / (hy - cy), 0, 1.4))) / w, X = x - rn(hx), Y = y - rn(hy), n = vnoise(X / 3.2, Y / 3.4, 21); if (y > low - 1.6) return r[u > .5 ? 4 : 3]; if (y < A[1] + 1.4) return r[4]; if (hash2(X, Y, 5) > .955) return SY.wood[4]; return r[clamp((u > .74 ? 4 : u > .12 ? 3 : 2) - (n > .7 ? 1 : 0), 0, 4)]; });
-  b.rect(hx - w * .9, hy - 1, rn(w * 1.86), 2, r[0]); b.rect(hx + w * .2, hy - 1, 3, 2, DV.brass[4]);
-  { const x = rn(hx + w * .5 + sw * .5), y = rn(hy + 2); b.rect(x - 1, y, 4, 1, r[1]); b.rect(x - 1, y + 1, 4, 2, r[2]); b.rect(x, y - 2, 1, 2, SY.wood[5]); b.rect(x + 1, y - 2, 1, 2, SY.wood[3]); }
+  /* лёжа тот же фартук повёрнут вместе с телом */
+  const M = q.J ? a => { const o = []; for (let i = 0; i < a.length; i += 2) o.push(...q.J([a[i], a[i + 1]])); return o; } : a => a, I = q.inv ? f => (x, y) => f(...q.inv(x, y).map(rn)) : f => f, box = (x, y, W, H, c) => q.J ? b.poly(M([x, y, x + W, y, x + W, y + H, x, y + H]), c) : b.rect(x, y, W, H, c);
+  b.path(M([cx - w * .5, cy - .6, A[0] - w * .3, A[1] + 1]), r[0], 2); b.path(M([cx + w * .62, cy - .6, A[0] + w * .52, A[1] + 1]), r[1]);
+  b.poly(M([A[0] - w * .52, A[1], A[0] + w * .66, A[1], hx + w * 1.0, hy, x1 + sw, low, x0 - w * .06 + sw, low, hx - w * .42, hy]), I((x, y) => { const u = (x + .5 - lerp(cx, hx, clamp((y - cy) / (hy - cy), 0, 1.4))) / w, X = x - rn(hx), Y = y - rn(hy), n = vnoise(X / 3.2, Y / 3.4, 21); if (y > low - 1.6) return r[u > .5 ? 4 : 3]; if (y < A[1] + 1.4) return r[4]; if (hash2(X, Y, 5) > .955) return SY.wood[4]; return r[clamp((u > .74 ? 4 : u > .12 ? 3 : 2) - (n > .7 ? 1 : 0), 0, 4)]; }));
+  box(hx - w * .9, hy - 1, rn(w * 1.86), 2, r[0]); box(hx + w * .2, hy - 1, 3, 2, DV.brass[4]);
+  { const x = rn(hx + w * .5 + sw * .5), y = rn(hy + 2); box(x - 1, y, 4, 1, r[1]); box(x - 1, y + 1, 4, 2, r[2]); box(x, y - 2, 1, 2, SY.wood[5]); box(x + 1, y - 2, 1, 2, SY.wood[3]); }
 };
 
 /* ---------- фонарь на поясе: живой, качается на ремешке ---------- */
@@ -75,6 +77,6 @@ const syLeg = (b, A, M, E, an, far, k) => {
 const syCape = (c, k, q) => (x, y) => { const [t, s] = alongCape(c, x, y); if (t > .82 && hash2(x >> 1, 4, 9) > .52) return 0; if (hash2(x, y, 8) > .95 && t < .7) return SY.wood[3]; return q[Math.abs(rn(s)) % 5 === 0 ? 0 : t < .28 ? 2 : 1]; };
 LOOK.sawyer = {
   eye: '255,179,71', k: 1.14, w: 7.4, arm: 2.7, thigh: 3.2, head: 'sawyer', headX: 1, headY: 6, neckY: 5, torso: { r: SY.coat, weave: WEAVE.leather }, sleeve: SY.coat.slice(1, 4), cuff: SY.glove.slice(1, 4), legs: ramp('#2a231d #473a2e #695844'), boots: ramp('#1f150d #3a281a #5c4230'), bootTop: .1, belt: [DV.leather[0], DV.brass[4]], skin: SY.glove,
-  weapon: 'saw', saw: { k: 0, to: 0, v: 0, spin: 0, a: 0, wet: 0 }, hem: 4.4, cape: SY.hat.slice(1), capeW: 7.4, hang: { rest: [34, 22, 12], k: [.2, .15, .12] }, fx: { tool: sawTool, leg: syLeg, chest: syApron, cape: syCape },
+  weapon: 'saw', saw: { k: 0, to: 0, v: 0, spin: 0, a: 0, wet: 0 }, hem: 4.4, cape: SY.hat.slice(1), capeW: 7.4, hang: { rest: [34, 22, 12], k: [.2, .15, .12] }, fx: { tool: sawTool, leg: syLeg, chest: syApron, lay: syApron, cape: syCape },
   tails: [{ at: 'head', x: .8, y: 6.4, len: 2.5, c: SY.beard, w: [4, 4], rest: [2, 0, 0], k: [.3, .24, .18], lo: -.5, hi: .9, z: 'over', chin: 1, paint: syBeard }, tress(-7.4, 1, 3, SY.beard.slice(0, 3), { w: [1.9, .7], rest: [30, 14, 4] }), tress(-6.6, 3.4, 2.7, SY.beard.slice(0, 3), { w: [1.6, .6], rest: [18, 8, 0] }), syFlap(-4.6, 2.9, [2.6, 2], SY.coat.slice(0, 3)), syFlap(-1.6, 2.6, [2.6, 2.2], SY.coat.slice(0, 3)), syLamp], seed: 88,
 };
