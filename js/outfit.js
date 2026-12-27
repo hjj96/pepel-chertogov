@@ -38,7 +38,7 @@ const BEASTS = new Set(['warg', 'boar', 'corbie']);
 /* сколько от удара дойдёт до тела */
 const shelter = o => MOD.hurt * (MOD.hide && o.src && (BEASTS.has(o.src.type) || o.src.beast) ? 1 - MOD.hide : 1) * (o.hot ? lerp(1, MOD.fire, +o.hot) * (P.soak > 0 ? .4 : 1) : 1) * (o.it || o.dart ? MOD.dart : 1); /* hot — сколько в ударе огня */
 /* шум: спящий слышит бег, перекат, прыжок и удар. Под капюшоном ворона шагов не слышно */
-const noisy = () => P.sprint || P.state === 'roll' || P.state === 'land' && P.t < .05 || !!ATK[P.state] && P.t > .1;
+const noisy = () => P.sprint || P.state === 'roll' || P.state === 'land' && P.t < .05 || (!!ATK[P.state] || P.state === 'art') && P.t > .1;
 const earshot = r => frozenStill() ? 12 : MOD.hush ? noisy() ? r * .6 : 15 : r;
 /* волчье чутьё: ушёл в последний миг — следующий удар злее */
 function scent() { if (!MOD.keen || P.keen > 0 || P.state !== 'roll' && P.state !== 'hop' || P.t > .34) return; P.keen = 2.6; snd('growl', P.x, .5); FX.text(P.x, P.y - 76, 'Чутьё', C.ember[3]); lamp(P.x, P.y - 30, 60, '#ffb060', .25); }
@@ -71,7 +71,9 @@ const ASK = {
   orm: () => { const q = FORGE.find(([id]) => !hasWear(id)); return BAG.stuff.copper && !hasWear('body:plate') ? ['Двергская медь! Дай сюда. Выйдут латы, каких у людей нет.', 1] : !q ? null : [q[0] === 'feet:iron' ? 'Неси углей, скую сапоги. Спрыгнешь — земля дрогнет.' : 'Ещё углей, и будет тебе щит с шипом.', G.embers >= q[1] ? 1 : 0]; },
   einar: () => { const n = readAll(); return hasWear('body:rune') ? null : n >= STONES ? ['Все камни прочёл? Тогда рубаха мастера твоя.', 1] : n ? [`Читаешь руны? ${['', 'Остался один камень.', 'Осталось два камня.', 'Осталось три камня.'][STONES - n]}`, 1] : ['У тракта стоят четыре рунных камня. Прочти все и вернись.', 0]; },
 };
-const linesOf = n => { const k = G.bossDead ? n.win : n.say, a = ASK[n.who] && LAND.id === 'road' && ASK[n.who](); return !a ? k : a[1] ? [a[0], ...k] : [k[0], a[0], ...k.slice(1)]; };
+/* молва: о чём говорят у костра, пока герой сам этого не нашёл */
+const TALES = [];
+const linesOf = n => { const home = LAND.id === 'road', T = !G.bossDead ? TALES.filter(q => (q.land || 'road') === LAND.id && q.who === n.who && q.on()).map(q => q.s) : [], K = G.bossDead ? n.win : n.say, k = T.length ? [K[0], ...T, ...K.slice(1)] : K, a = ASK[n.who] && home && ASK[n.who](); return !a ? k : a[1] ? [a[0], ...k] : [k[0], a[0], ...k.slice(1)]; };
 const THANKS = { una: 'Держи. Шов двойной, зубам не по силам.', orm: 'Готово. Жарко вышло, зато на века.', einar: 'Все камни прочёл? Тогда рубаха твоя.' };
 /* отдал — мастер отвернулся к делу — вещь в руках */
 function craft(who, q) {

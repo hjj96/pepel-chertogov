@@ -48,7 +48,7 @@ const LEDGES = [
   { id: 'rock1', x0: 647, x1: 698, h: 42 }, { id: 'rock2', x0: 596, x1: 652, h: 82 }, { id: 'arch', x0: 338, x1: 594, h: 122 },
   { id: 'tomb', x0: 958, x1: 1016, h: 32 },
   { id: 'deck1', x0: 1286, x1: 1332, h: 80, wood: true }, { id: 'deck2', x0: 1304, x1: 1386, h: 118, wood: true },
-  { id: 'block', x0: 2110, x1: 2160, h: 76 }, { id: 'stump', x0: 2062, x1: 2114, h: 112 }, { id: 'cradle', x0: 2004, x1: 2052, h: 148, wood: true, hung: true }, { id: 'beam', x0: 1832, x1: 2000, h: 184 },
+  { id: 'block', x0: 2110, x1: 2160, h: 76 }, { id: 'stump', x0: 2062, x1: 2114, h: 112 }, { id: 'cradle', x0: 2004, x1: 2052, h: 148, wood: true, hung: true }, { id: 'beam', x0: 1832, x1: 2000, h: 184 }, { id: 'liege', x0: 1748, x1: 1807, h: 115 },
   { id: 'plinth1', x0: 2602, x1: 2678, h: 72 }, { id: 'plinth2', x0: 2932, x1: 3008, h: 72 },
 ];
 const ledge = id => LEDGES.find(l => l.id === id), LIP = 5;

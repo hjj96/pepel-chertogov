@@ -3,13 +3,13 @@
 
 /* бьют не разом: второй замахивается, когда первый уже на середине своего удара */
 const STRIKES = new Set(['crouch', 'leap', 'paw', 'rush', 'dive', 'dart', 'aim', 'flare']), striking = f => f.state === 'atk' && f.melee || STRIKES.has(f.state);
-const token = me => { let n = 0; for (const f of G.foes) if (f !== me && !f.dead && striking(f) && Math.abs(f.x - P.x) < 140 && (f.t < .4 || ++n > 1)) return false; return true; };
+const token = me => { let n = 0; for (const f of G.foes) if (f !== me && !f.dead && striking(f) && Math.abs(f.x - P.x) < 140 && (f.t < .4 && !(f.trick && f.trick.on) || ++n > 1)) return false; return true; };
 /* как тело отвечает на удар: сверху — кланяется, снизу — запрокидывается, от укола — складывается */
 const reactTo = o => o.thrust ? 'dFold' : (o.cut || 0) > 24 ? 'dBow' : (o.cut || 0) < -24 ? 'dReel' : 'dHurt';
 class Foe extends Actor {
   constructor(type, x, look, o) {
     super(x, look, ...(o.dims || [])); Object.assign(this, { type, home: x, state: 'idle', hpMax: 50, souls: 40, speed: 36, poiseMax: 10, sight: 160, gore: C.ichor, mid: 22, cool: rnd(.2, .7), callT: 0, melee: true, bar: 0, barHp: 0, aware: false, alt: 0, vz: 0, plan: [] }, o);
-    this.hp = this.barHp = this.hpMax; this.poise = this.poiseMax; this.face = o.face || -1; if (DEEP) onFloor(this); if (this.lo === undefined) this.side(); if (this.ledge && !DEEP) { this.lo = this.ledge.x0 + 8; this.hi = this.ledge.x1 - 8; this.y = -this.ledge.h; }
+    window.hardy?.(this); this.hp = this.barHp = this.hpMax; this.poise = this.poiseMax; this.face = o.face || -1; if (DEEP) onFloor(this); if (this.lo === undefined) this.side(); if (this.ledge && !DEEP) { this.lo = this.ledge.x0 + 8; this.hi = this.ledge.x1 - 8; this.y = -this.ledge.h; }
   }
   set(s) { this.state = s; this.t = 0; this.done = false; this.g1 = false; }
   stunned() { return this.state === 'stun'; }
@@ -74,7 +74,7 @@ class Foe extends Actor {
     this.poise -= o.poise;
     if (this.poise <= 0 && !(wasStun && !o.heavy)) {
       this.poise = this.poiseMax; this.lift = 0; this.plan = []; this.cool = Math.max(this.cool, .25);
-      if (!this.heavyBody && (o.fell || o.heavy && w >= 1.7)) { this.fell(o.dir, 90 + w * 36, 110 + w * 34); return 'hit'; }
+      if ((!this.heavyBody || o.crash && !this.huge) && (o.fell || o.heavy && w >= 1.7)) { this.fell(o.dir, 90 + w * 36, 110 + w * 34); return 'hit'; }
       this.set('hurt'); this.re = reactTo(o); this.hurtDur = o.heavy ? .62 : w >= 1.4 ? .46 : .36; this.vx = o.dir * (o.heavy ? 175 : 100 + w * 32) * (this.heavyBody ? .55 : 1);
     } else { this.jolt(o.dir, .75 + w * .34, o.cut); this.vx += o.dir * (this.heavyBody ? 34 : 80); } /* стойкость цела, но тело удар чувствует */
     return 'hit';
@@ -122,7 +122,7 @@ class Foe extends Actor {
 }
 /* живые не стоят друг в друге */
 function spread(dt) {
-  const L = G.foes.filter(f => !f.dead && !f.boss && !f.fly && !f.under && !still(f) && !['rise', 'leap', 'over', 'down', 'impaled', 'rush'].includes(f.state));
+  const L = G.foes.filter(f => !f.dead && !f.boss && !f.fly && !f.under && !still(f) && !['rise', 'leap', 'over', 'down', 'impaled', 'rush', 'flee'].includes(f.state));
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], m = a.r + b.r + 9, dx = b.x - a.x; if (Math.abs(dx) >= m || DEEP && Math.abs(a.y - b.y) > 40) continue; const k = (m - Math.abs(dx)) * (dx < 0 ? -1 : 1) * Math.min(1, dt * 7), h = a.heavyBody ? .1 : b.heavyBody ? .9 : .5; a.x -= k * h; b.x += k * (1 - h); }
 }
 

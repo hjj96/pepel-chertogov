@@ -44,6 +44,7 @@ function stepFeel(dt) {
   else if (live && F.p > 3) { m = F.m; g = F.g; }
   else if (s === 'charge') m = P.charge > .86 || rage ? 'fury' : 'mad';
   else if (s === 'riposte') m = rage ? 'fury' : 'mad';
+  else if (s === 'art') m = P.art?.mood || (rage ? 'fury' : P.art?.a.mood || 'mad');
   else if (a) m = rage || a.heavy && P.charge > .6 ? 'fury' : a.heavy || a.spin || s === 'atk4' || s === 'atk3' || s === 'plunge' || s === 'counter' ? 'mad' : 'keen';
   else if (['block', 'ward', 'parry', 'rebuff', 'poke'].includes(s)) m = P.st < maxSt() * .17 ? 'pain' : 'keen';
   else if (s === 'roll' || s === 'throw' || s === 'oil' || s === 'enter') m = 'keen';
@@ -77,7 +78,7 @@ const foeFeels = (f, m, d, p = 3) => { const q = f.felt || (f.felt = { m: null, 
 const foesSee = (x, r, fn) => { for (const f of G.foes) if (!f.dead && !f.apart && f.aware && Math.abs(f.x - x) < r) fn(f); };
 function foeMind(f, s) {
   const u = f.hp / f.hpMax, soul = soulOf(f), q = f.felt || (f.felt = { m: null, t0: -9, d: 0, p: 0 }), live = G.ft - q.t0 < q.d;
-  if (f.dead) return f.t < .22 ? 'pain' : f.t < .8 ? 'dim' : 'shut'; if (s === 'stun') return f.t < .16 ? 'wow' : 'dizzy'; if (s === 'impaled') return 'pain'; if (s === 'down') return f.t < .4 ? 'pain' : 'dizzy'; if (s === 'hurt') return 'pain';
+  if (f.dead) return f.t < .22 ? 'pain' : f.t < .8 ? 'dim' : 'shut'; if (s === 'stun') return f.t < (f.broke ? .5 : .16) ? 'wow' : 'dizzy'; if (s === 'flee' || s === 'cringe') return 'fear'; if (s === 'bluff') return 'glad'; if (s === 'atk' && f.trick && f.trick.on) return 'keen'; if (f.stalkT > 0 && s === 'chase') return 'keen'; if (s === 'impaled') return 'pain'; if (s === 'down') return f.t < .4 ? 'pain' : 'dizzy'; if (s === 'hurt') return 'pain';
   if (f.flash > 0 && !(q.m === 'pain' && live)) { foeFeels(f, 'pain', .2, 6); return 'pain'; } if (s === 'atk') { const a = f.atk; if (live && q.p > 5) return q.m; return a.unblock || a.fell ? 'fury' : 'mad'; }
   if (live) return q.m; if (s === 'alert') return f.t < .28 ? 'wow' : soul === 'coward' ? 'fear' : 'mad'; if (s === 'fend' || s === 'crouch') return 'keen'; if (s === 'leap') return 'mad'; if (s === 'foil') return f.t < .22 ? 'mad' : 'glad'; if (s === 'rise') return f.t < .5 ? 'shut' : 'mad';
   if (!f.aware) { if (s === 'back') return 'doubt'; return null; }

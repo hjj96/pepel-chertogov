@@ -13,7 +13,7 @@ const G = {
 for (const [k, box] of [['bossDead', 'won'], ['met', 'known']]) Object.defineProperty(G, k, { get: () => !!G[box][LAND.id], set: v => { G[box][LAND.id] = !!v; } });
 /* очаги всех земель одним списком: номер очага лежит в записи, поэтому новые добавляются только в конец */
 const FIRES = [{ x: 214, name: 'Стоянка у телеги', land: 'road' }, { x: 2352, name: 'Порог Чертога', land: 'road', banner: 'ПОРОГ ЧЕРТОГА' }];
-let FOGX = 2523; const FLASKS = 4;
+let FOGX = 2523; const FLASKS = 3;
 const ground = x => -heightAt(x);
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const pick = a => a[Math.random() * a.length | 0];
@@ -56,7 +56,8 @@ const FX = {
   stone(x, y, n = 14, v = 120) { for (let i = 0; i < n; i++) part(x + rnd(-6, 6), y, rnd(-v, v), rnd(-v * 1.5, -20), rnd(.4, .9), pick(C.stone), { g: 480, s: Math.random() < .35 ? 3 : 2 }); },
   embers(x, y, n = 8, v = 40) { for (let i = 0; i < n; i++) part(x + rnd(-8, 8), y + rnd(-8, 8), rnd(-v, v), rnd(-v * 1.6, -8), rnd(.5, 1.5), pick(C.ember), { g: -26, drag: 1.4, glow: true, floor: false }); },
   glint(x, y, red) { G.glints.push({ x, y, t: 0, red }); snd(red === 'cold' ? 'glintCold' : red ? 'glintRed' : 'glint', x); },
-  text(x, y, s, c) { G.floats.push({ x, y, s, c, t: 0 }); },
+  /* слова рядом не ложатся друг на друга: новое встаёт этажом выше */
+  text(x, y, s, c) { for (let i = 0; i < 3; i++) { const q = G.floats.find(f => f.t < .85 && Math.abs(f.x - x) < 64 && Math.abs(f.y - y) < 10); if (!q) break; y = q.y - 11; } G.floats.push({ x, y, s, c, t: 0 }); },
   /* расходящееся кольцо; рана по ходу клинка: сперва светлая черта, потом из неё брызжет */
   ring(x, y, r, c = '#ffd98a', d = .22, k = 1) { G.rings.push({ x, y, r, c, d, k, t: 0 }); },
   cut(x, y, a, len, c) { G.cuts.push({ x, y, a, len, c, t: 0 }); },
@@ -101,7 +102,7 @@ class Chain {
       { const off = angOf(a[i] - r), m = turn && !this.rigid ? off : clamp(off, this.lo, this.hi); a[i] = r + off + (m - off) * .45; if (m !== off) w[i] *= .5; }
       if (i) { const q = (this.rest[i] - this.rest[i - 1]) * RAD, d = angOf(a[i] - a[i - 1] - q), m = clamp(d, -this.bend, this.bend); a[i] += m - d; }
     }
-    p[0].x = ax; p[0].y = ay; const gy = (LAND.abyss && LAND.abyss(ax) ? 9e4 : floorY(ax, ay, null)) - 1; for (let i = 0; i < n; i++) { p[i + 1].x = p[i].x - Math.sin(a[i]) * this.len * face; p[i + 1].y = Math.min(gy, p[i].y + Math.cos(a[i]) * this.len); }
+    p[0].x = ax; p[0].y = ay; const gy = (LAND.abyss && LAND.abyss(ax) ? 9e4 : floorY(ax, ay, null)) - 1 - (this.drop || 0); for (let i = 0; i < n; i++) { p[i + 1].x = p[i].x - Math.sin(a[i]) * this.len * face; p[i + 1].y = Math.min(gy, p[i].y + Math.cos(a[i]) * this.len); }
   }
 }
 const CAPE = { rest: [14, 12, 9, 7, 5], k: [.2, .15, .12, .1, .085], air: .66, lead: .5, bend: .62, lo: -.3, hi: 1.6 };

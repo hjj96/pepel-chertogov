@@ -11,11 +11,11 @@ const BOGSIGNS = [
 ];
 const BOGLOOT = {
   CHESTS: [{ id: 'bc1', x: 1118, h: 132, loot: 'heart' }, { id: 'bc2', x: 1636, h: FEAST.loft[2], loot: 'head:spect' }],
-  FINDS: [{ id: 'bf1', x: 640, h: 13, loot: 'oil', n: 2 }, { id: 'bf2', x: 1268, h: 152, loot: 'cape:raven' }, { id: 'bf3', x: 1800, h: 0, loot: 'embers', n: 140 }, { id: 'bf4', x: 2850, h: 12, loot: 'cake', n: 2 }],
+  FINDS: [{ id: 'bf1', x: 640, h: 13, loot: 'bile', n: 2 }, { id: 'bf2', x: 1268, h: 152, loot: 'cape:raven' }, { id: 'bf3', x: 1800, h: 0, loot: 'embers', n: 140 }, { id: 'bf4', x: 2850, h: 12, loot: 'cake', n: 2 }],
 };
 /* кто здесь ждёт. У избушки и на гатях перед ней — никого */
 function bogFoes() {
-  resetOmut(); return [...((G.taken.ang | 0) > 2 && !BAG.arms.includes('harpoon') ? [speared(484)] : []), new Bog(560), new Draugr(706), new Wail(872), new Corbie(962, { high: 92 }), new Bog(1846), new Wisp(1900), new Bog(2560), new Wail(2800), new Draugr(2908, { helm: 1 }), new Levy(2966), ...(G.bossDead ? [] : [new Nokk(SEATX, { prize: [['shield:moon', 1], ['wick', 1]] })])];
+  resetOmut(); return [...((G.taken.ang | 0) > 2 && !BAG.arms.includes('harpoon') ? [speared(484)] : []), new Bog(560), new Draugr(706), new Wail(872), new Corbie(962, { high: 92 }), new Bog(1846), new Wisp(1900), new Bog(2560), new Wail(2800), new Draugr(2908, { helm: 1 }), new Levy(2950), new Archer(2984), ...(G.bossDead ? [] : [new Nokk(SEATX, { prize: [['shield:moon', 1], ['wick', 1]] })])];
 }
 addLand({
   id: 'bog', name: 'Топь', title: 'ТОПЬ', music: 'calm', lays: [[.08, -30], [.17, -28], [.33, -26], [.6, -22]], water: [330, 3600], hush: () => .5,

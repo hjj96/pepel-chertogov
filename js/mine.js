@@ -2,7 +2,7 @@
 /* Рудник цвергов: карта. Штольня у поверхности; под ней Великий раскоп — пещера в четыре яруса с водяным колесом; слева забои и казарма,
    справа самоцветный грот, откатка, толчея и плавильня, в глубине — кузня Брокка. Порода в разрезе слоистая: пласты, сбросы, жилы руды. */
 
-const M0 = 760, M1 = 560, M2 = 360, M3 = 150, M4 = 40, MINEW = 3770, MINEUP = 1110, MINELOW = 110;
+const M0 = 760, M1 = 560, M2 = 360, MS = 196, M3 = 150, M4 = 40, MINEW = 3770, MINEUP = 1110, MINELOW = 110;
 const MINE = {
   rock: ramp('#120d0b #1f1612 #30231b #453327 #5d4735 #785e48 #957a5e #b69c7c'),
   stone: ramp('#14100f #231c19 #362b26 #4d3e36 #67554a #827062 #a08d7a #c4b298'),
@@ -31,15 +31,17 @@ const MINEROOMS = [
   HALL('melt', 2216, 2860, M3, x => 548 + 74 * smooth((x - 2540) / 230), { skin: 'hall', open: 'lr', name: 'ПЛАВИЛЬНЯ', cam: -6, air: AIRT('#b08a70', .8) }),
   HALL('fore', 2874, 3140, M3, M3 + 158, { skin: 'hall', open: 'lr', name: 'ДВОР КУЗНИ', short: ['ДВОР', 'КУЗНИ'], air: AIRT('#a28c78', .82) }),
   HALL('forge', 3140, 3716, M3, x => 276 + 164 * Math.sqrt(Math.max(0, 1 - ((x - 3428) / 296) ** 2)), { skin: 'hall', open: 'l', air: AIRT('#b48f78', .8) }),
+  /* новые палаты дописываются в конец: места прежних не сдвигаются */
+  HALL('saws', 60, 572, MS, x => MS + 126 + (fbm(x / 40, 8, 912, 2) - .5) * 9, { skin: 'lode', open: 'r', name: 'ЛЕСОПИЛКА', air: AIRT('#ac946c', .82) }),
 ];
 const mineRoom = id => MINEROOMS.find(r => r.id === id);
 /* уступы ярусов в раскопе: x0, x1, верх, толщина слева и справа */
-const TERRACE = [[590, 760, M0, 96, 24], [590, 776, M1, 78, 20], [590, 776, M2, 70, 18], [1330, 1490, M0, 24, 96], [1370, 1490, M2, 20, 66]];
+const TERRACE = [[590, 760, M0, 96, 24], [590, 776, M1, 78, 20], [590, 776, M2, 70, 18], [590, 776, MS, 56, 17], [1330, 1490, M0, 24, 96], [1370, 1490, M2, 20, 66]];
 /* проёмы: x0, x1, низ, верх, чей, скошены ли углы */
 const SHAFTX = [334, 386];
-const MINECUTS = [[572, 590, M0, M0 + 82, 'adit', 1], [572, 590, M1, M1 + 74, 'vein', 1], [572, 590, M2, M2 + 74, 'bunk', 1], [572, 590, M4, M4 + 76, 'sump', 1], [184, 200, M1, M1 + 58, 'den', 1], [1490, 1504, M0, M0 + 90, 'grot', 1], [1490, 1504, M2, M2 + 82, 'grot', 1], [1490, 1504, M3, M3 + 80, 'stamp', 1],
+const MINECUTS = [[572, 590, M0, M0 + 82, 'adit', 1], [572, 590, M1, M1 + 74, 'vein', 1], [572, 590, M2, M2 + 74, 'bunk', 1], [572, 590, MS, MS + 74, 'saws', 1], [572, 590, M4, M4 + 76, 'sump', 1], [184, 200, M1, M1 + 58, 'den', 1], [1490, 1504, M0, M0 + 90, 'grot', 1], [1490, 1504, M2, M2 + 82, 'grot', 1], [1490, 1504, M3, M3 + 80, 'stamp', 1],
   [2200, 2216, 687, 772, 'haul', 1], [2200, 2216, M3, M3 + 84, 'melt', 1], [2860, 2874, 549, 628, 'haul', 1], [2860, 2874, M3, M3 + 86, 'fore', 1], [SHAFTX[0], SHAFTX[1], 840, 1070, 'adit', 0], [228, 252, 474, M1, 'vein', 0], [2150, 2174, 286, M2, 'grot', 0],
-  [622, 646, M0 - 104, M0, 'delve', 0], [688, 712, M1 - 86, M1, 'delve', 0], [622, 646, M2 - 78, M2, 'delve', 0], [1424, 1448, M2 - 74, M2, 'delve', 0]];
+  [622, 646, M0 - 104, M0, 'delve', 0], [688, 712, M1 - 86, M1, 'delve', 0], [622, 646, M2 - 78, M2, 'delve', 0], [704, 728, MS - 60, MS, 'delve', 0], [1424, 1448, M2 - 74, M2, 'delve', 0]];
 
 /* ---------- склон над рудником ---------- */
 const CRESTPTS = [[40, M0 + 94], [56, 888], [82, 934], [120, 974], [180, 1006], [270, 1028], [430, 1042], [900, 1052], [1600, 1046], [2400, 1054], [3900, 1046]], ADITX = 40;
@@ -53,7 +55,7 @@ function carveMine() {
   MINEROOMS.forEach((r, i) => { for (let x = r.x0; x < r.x1; x++) air(x, r.id === 'delve' ? LOWWAY.tread(x) : r.lo(x), r.hi(x), i + 1); });
   /* стены раскопа и грота неровные, у выходов на ярусы — ровно край */
   const R = (y, s) => fbm(y / 44, 1, s, 3) * 1.5 + vnoise(y / 8, 2, s) * .3, near = (h, l) => l.some(q => h > q - 6 && h < q + 96) ? 0 : l.some(q => h > q - 26 && h < q + 116) ? .5 : 1;
-  for (const [a, z, s, amp, l, r, low] of [[590, 1489, 941, 34, [M0, M1, M2, M4], [M0, M2, M3], 14], [1504, 2199, 951, 26, [M0, M2], [M2, 686], M2]]) for (let y = 0; y < WORLD_UP - low; y++) { const h = WORLD_UP - y, n = Math.round(R(y, s) * amp * near(h, l)), m = Math.round(R(y, s + 5) * amp * near(h, r)); for (let i = 0; i < n; i++) solid(a + i, y); for (let i = 0; i < m; i++) solid(z - i, y); }
+  for (const [a, z, s, amp, l, r, low] of [[590, 1489, 941, 34, [M0, M1, M2, MS, M4], [M0, M2, M3], 14], [1504, 2199, 951, 26, [M0, M2], [M2, 686], M2]]) for (let y = 0; y < WORLD_UP - low; y++) { const h = WORLD_UP - y, n = Math.round(R(y, s) * amp * near(h, l)), m = Math.round(R(y, s + 5) * amp * near(h, r)); for (let i = 0; i < n; i++) solid(a + i, y); for (let i = 0; i < m; i++) solid(z - i, y); }
   for (const [a, z, h, t0, t1] of TERRACE) for (let x = a; x < z; x++) { const u = (x - a) / (z - a), t = lerp(t0, t1, t0 > t1 ? Math.pow(u, .7) : Math.pow(u, 1.5)) + (vnoise(x / 7, 1, 77) - .5) * 9; for (let j = 0; j < t; j++) solid(x, WORLD_UP - h + j); }
   for (const [a, z, h0, h1, id, cut] of MINECUTS) for (let x = a; x < z; x++) air(x, h0, h1, idx(id));
   /* промоина в откаточном ходе: пол провалился до золота Фафнира */

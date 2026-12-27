@@ -180,7 +180,7 @@ for (const [k, w] of Object.entries({ sword: 3, spear: 3, axe: 5, brand: 3 })) O
 function dressed(o, base = LOOK.hero) {
   const L = { ...base, fx: {} };
   for (const s of ['body', 'feet', 'cape', 'shield', 'head']) { const it = WEAR[s][o[s]]; if (it) { const { fx, ...r } = it.look; Object.assign(L, r); if (fx) Object.assign(L.fx, fx); } }
-  if (o.arm) { L.weapon = ARMS[o.arm].look; L.off = ARMS[o.arm].off || null; if (L.weapon === 'flail' && typeof heroChain !== 'undefined') { L.fx.blade = heroChain; L.chain = { n: 4, k: .9 }; } } return L;
+  if (o.arm) { L.weapon = ARMS[o.arm].look; L.off = ARMS[o.arm].off || null; if (L.weapon === 'flail' && typeof heroChain !== 'undefined') { L.fx.blade = heroChain; L.chain = { n: 4, k: .9 }; } ARMS[o.arm].gear?.(L); } return L;
 }
 
 /* плащ виден и в покое: полотно отходит от спины и шире книзу */

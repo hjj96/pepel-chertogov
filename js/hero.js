@@ -24,11 +24,14 @@ const ATK = {
   air: { anim: 'airCut', from: .132, to: .25, reach: 46, dmg: 24, poise: 22, st: 14, chain: 9, roll: 9, dash: [9, 9, 0], next: 'atk1', cut: 58, w: 1.5, gap: 24, airy: true, smear: { t0: .07, t1: .22 } },
   plunge: { from: 9, to: 9, reach: 44, back: 26, dmg: 38, poise: 46, st: 20, cut: 78, w: 2.2, gap: 20, heavy: true, airy: true },
 };
-const P = new Actor(FIRES[0].x, 'hero');
+/* холст шире и выше прежнего: на нём помещается самое длинное копьё, вытянутое вперёд и поднятое к небу */
+const P = new Actor(FIRES[0].x, 'hero', 172, 132, 76, 108);
+/* что оружие делает само каждый шаг и что рисует в мире, в чьих бы руках ни был миг */
+const HEROSTEP = [], HEROSHOW = [];
 Object.assign(P, { state: 'move', hp: 100, st: 100, stLock: 0, inv: 0, flasks: FLASKS, wardT: 9, wardW: .2, guarded: 9, drag: 0, hits: null, charge: 0, chip: 100, rally: 0, lastHit: 9, sprint: false, ranT: 9, rollT: 9, burn: 0, fed: 0, air: false, vy: 0, skip: null, left: null, coyote: 0, lag: 0, safe: 232 });
 P.floor = x => floorY(x);
-function pSet(s) { if (P.nine > 0) nineWas(); P.act = null; P.state = s; P.t = 0; P.hits = null; P.did = false; P.drag = 0; if (s !== 'climb') P.lag = 0; }
-const busyRegen = { atk1: 1, atk2: 1, atk3: 1, atk4: 1, lunge: 1, rise: 1, counter: 1, poke: 1, smash: 1, charge: 1, roll: 1, hop: 1, broken: 1, riposte: 1, downed: 1 };
+function pSet(s) { if (P.nine > 0) nineWas(); if (P.art) leaveArt(); if (P.leave) { const f = P.leave; P.leave = null; f(); } P.act = null; P.state = s; P.t = 0; P.hits = null; P.did = false; P.drag = 0; if (s !== 'climb') P.lag = 0; }
+const busyRegen = { atk1: 1, atk2: 1, atk3: 1, atk4: 1, lunge: 1, rise: 1, counter: 1, poke: 1, smash: 1, charge: 1, roll: 1, hop: 1, broken: 1, riposte: 1, downed: 1, art: 1 };
 /* сколько места между телами: ближе они закрывают друг друга, и удара не видно */
 const BODY = 15, GAP = 24;
 /* на что можно встать: земля или самый высокий уступ, который не выше ступней */
@@ -56,6 +59,7 @@ function strike(dir, n) {
 }
 /* щит навстречу удару. Частые нажатия наугад окно сокращают */
 function ward(dir) {
+  if (gunOn()) { gunPull(dir); return; }
   const f = threat(); if (f) P.face = Math.sign(f.x - P.x) || P.face; else if (Math.abs(dir) > .5 && !nearFoe(150)) P.face = Math.sign(dir);
   pSet('ward'); P.wardW = P.wardT < .5 ? MOD.parry * .5 : MOD.parry; P.wardT = 0; { const a = f && f.state === 'atk' && f.atk; P.line = a ? lineOf(a.cut, a.thrust, a.low) : 'md'; P.vs = f; } if (schoolOf(arm())) snd('wardB'); snd('ward', undefined, schoolOf(arm()) ? .5 : 1); const L = G.lesson; if (L && L.stage === 'wait') { L.stage = 'go'; P.wardW = .6; P.face = Math.sign(L.f.x - P.x) || P.face; }
 }
@@ -67,6 +71,7 @@ function pAct(dir) { /* новые действия из свободного с
   if (I.take('drop')) { const l = ledgeAt(P.x, P.y); if (l && !l.solid) { P.skip = P.left = l; P.air = true; P.vy = 60; pSet('jump'); P.t = .3; return true; } if (LADDERS.length && G.prompt && G.prompt.down) { G.prompt.run(-1); return true; } if (DEEP) P.peek = 1.4; }
   if (I.take('block')) { ward(dir); return true; }
   if (I.take('light') && P.st > 0) { strike(dir, P.guarded < .75 && ATK.counter ? 'counter' : P.ranT < .28 && Math.sign(dir) === P.face && Math.abs(dir) > .3 ? 'lunge' : P.rollT < .14 ? 'rise' : P.state === 'block' && ATK.poke ? 'poke' : 'atk1'); return true; }
+  if (P.st > 0 && I.has('heavy') && tryArt(dir)) return true;
   if (I.take('heavy') && P.st > 0) { aim(dir); pSet('charge'); P.charge = 0; return true; }
   if (I.take('heal')) { if (P.flasks > 0) { pSet('drink'); return true; } snd('no'); }
   if (I.take('item') && startItem()) return true;
@@ -85,7 +90,7 @@ function leap(dir) {
   P.slashed = P.hopped = false; P.coyote = 0; P.skip = P.left = null; P.sprint = false; P.st -= JUMP.st * MOD.leap; P.stLock = .4; snd('jump'); FX.dust(P.x, 6, 6, 34); if (!G.taken.jump) { G.taken.jump = 1; G.tip = null; saveGame(); }
 }
 function updJump(dt, dir) {
-  const d = Math.abs(dir) > .25 ? Math.sign(dir) : 0; P.vx = lerp(P.vx, d * (P.leapV || JUMP.walk), 1 - Math.exp(-(d ? 6 : 1.6) * dt)); if (d && Math.abs(dir) > .6) P.face = d;
+  const d = Math.abs(dir) > .25 ? Math.sign(dir) : 0; P.vx = lerp(P.vx, d * (P.leapV || JUMP.walk), 1 - Math.exp(-(d ? 6 : 1.6) * dt)); if (d && Math.abs(dir) > .6) P.face = gunLock() || d;
   if (P.coyote > 0) { P.coyote -= dt; if (I.has('jump') && P.st > 0) { I.take('jump'); leap(dir); return; } }
   if (P.st > 0 && P.t > .05) { if (!P.slashed && I.has('light')) { I.take('light'); P.slashed = true; aim(dir); swing('air'); } else if (I.has('heavy')) { I.take('heavy'); aim(dir); if (arm().rope && hookAim(1, true)) castHook(true); else swing('plunge'); } }
   if (P.state === 'jump') glide(dt, d);
@@ -137,17 +142,17 @@ function atEase(dt) {
   P.ease = clamp((P.ease || 0) + (still && P.calm > 3 || quiet && P.x < 330 ? 2.6 : quiet ? -3 : -8) * dt, 0, 1);
 }
 function updPlayer(dt) {
-  atEase(dt); stepHook(dt); stepWings(dt);
+  atEase(dt); stepHook(dt); stepWings(dt); for (const f of HEROSTEP) f(dt); arm().tick?.(dt);
   const dir = I.axis(); if (P.drag > 0) P.drag -= dt; P.t += P.drag > 0 ? dt * .28 : dt; /* клинок вязнет в теле */
   P.inv = Math.max(0, P.inv - dt); P.lastHit += dt; P.wardT += dt; P.guarded += dt; P.ranT += dt; P.rollT += dt; P.burn = Math.max(0, P.burn - dt); P.fed = Math.max(0, P.fed - dt); P.keen = Math.max(0, (P.keen || 0) - dt); coolMight(dt); if (P.warm > 0) { P.warm -= dt; if (Math.random() < dt * 16) part(P.x + rnd(-8, 8), P.y - rnd(14, 34), rnd(-8, 8), rnd(-36, -12), rnd(.3, .7), pick(C.ember), { g: -20, glow: true, floor: false }); }
-  if (P.stLock > 0) P.stLock -= dt; else if (!busyRegen[P.state] && !P.sprint) P.st = Math.min(maxSt(), P.st + (P.state === 'block' ? 20 : 48) * (P.fed > 0 ? 1.6 : 1) * MOD.regen * napping(dt) * dt);
+  if (P.stLock > 0) P.stLock -= dt; else if (!busyRegen[P.state] && !P.sprint) P.st = Math.min(maxSt(), P.st + (P.state === 'block' ? 20 : 48) * (P.fed > 0 ? 1.6 : 1) * MOD.regen * napping(dt) * (elOn(P, 'ice') > 0 ? .5 : 1) * dt);
   P.st = Math.max(-12, P.st); if (P.rally > 0) P.rally -= dt; else P.chip = Math.max(P.hp, P.chip - 60 * dt);
   let want = 0; const s = P.state;
   if (s === 'move' || s === 'block') {
     if (P.sprint) P.ranT = 0; P.sprint = false;
     if (!pAct(dir)) {
       if (I.down.block) { if (s !== 'block') pSet('block'); want = Math.abs(dir) > .25 ? Math.sign(dir) * 38 : 0; if (Math.abs(dir) > .5 && !nearFoe(150)) P.face = Math.sign(dir); }
-      else { if (s === 'block') pSet('move'); if (Math.abs(dir) > .2) { const f0 = P.face; P.face = Math.sign(dir); if (f0 !== P.face && Math.abs(P.vx) > 70) FX.dust(P.x + f0 * 5, 4, 3, 26); P.sprint = I.down.roll && P.st > 0 && Math.abs(dir) > .6; want = Math.sign(dir) * (P.sprint ? 138 * MOD.run : Math.abs(dir) < .6 ? 48 : 90); if (P.sprint) { P.st -= 15 * MOD.roll * dt; P.stLock = .3; } } }
+      else { if (s === 'block') pSet('move'); if (Math.abs(dir) > .2) { const f0 = P.face; P.face = Math.sign(dir); if (f0 !== P.face && Math.abs(P.vx) > 70) FX.dust(P.x + f0 * 5, 4, 3, 26); { const gl = gunLock(); if (gl) { P.face = gl; P.sprint = false; } else P.sprint = I.down.roll && P.st > 0 && Math.abs(dir) > .6; } want = Math.sign(dir) * (P.sprint ? 138 * MOD.run : Math.abs(dir) < .6 || gunLock() ? 48 : 90) * (elOn(P, 'ice') > 0 ? .78 : 1); if (P.sprint) { P.st -= 15 * MOD.roll * dt; P.stLock = .3; } } }
     }
     P.vx = P.guarded < .16 ? P.vx * Math.exp(-7 * dt) : lerp(P.vx, want, 1 - Math.exp(-16 * dt)); /* принятый удар протаскивает по земле */
   } else if (s === 'jump') updJump(dt, dir);
@@ -162,19 +167,20 @@ function updPlayer(dt) {
     const u = P.t / .46; P.vx = P.face * (u < .75 ? 205 : 205 * (1 - u) * 3) * MOD.glide * (P.skim ? 1.42 : 1); P.rollT = 0; if (P.skim && Math.random() < dt * 26) plashAt(P.x, 1.1);
     if (P.t > .37 && P.st > 0 && I.has('light')) { I.take('light'); strike(dir, 'rise'); } else if (P.t > .4 && (I.has('roll') || I.has('block') || I.has('jump'))) P.state = 'move'; else if (P.t >= .46) { pSet('move'); FX.dust(P.x, 3); }
   } else if (s === 'hop') { P.vx = P.t < .2 ? -P.face * 190 : P.vx * Math.exp(-14 * dt); if (P.t >= .34 || P.t > .24 && I.has('block')) pSet('move'); }
+  else if (s === 'art') { updArt(dt, dir); if (P.state === 'art' && P.t > 9) pSet('move'); }
   else if (ATK[s]) {
     const a = ATK[s], hs = a.hits || [a], g = P.y, dashing = P.t > a.dash[0] && P.t < a.dash[1]; if (!a.airy) P.vx = dashing && P.drag <= 0 ? P.face * a.dash[2] : P.vx * Math.exp(-18 * dt); else if (!P.air) P.vx *= Math.exp(-12 * dt);
     if (a.room && !dashing && P.t < a.dash[0]) { const f = nearFoe(60, P.face), lack = f && !f.boss && level(f.y, 36) ? f.r + a.gap - Math.abs(f.x - P.x) : 0; if (lack > 1) P.vx = -P.face * Math.min(190, lack * 15); }
     if (P.whoosh < hs.length && P.t >= hs[P.whoosh].from - .05) { P.whoosh++; snd(a.heavy || a.big ? 'swing2' : a.thrust ? 'thrust' : 'swing', undefined, a.w > 1.4 ? 1.25 : 1); }
     if (s === 'lunge' && dashing || a.spin && P.t < a.to) FX.dust(P.x - P.face * 6, 1, 4, 24);
     if (a.shove && !P.shoved && P.t >= a.shove) { P.shoved = true; for (const f of G.foes) if (foeAlive(f) && !f.boss && slotHit(P, { reach: 26 }, {}, f)) { f.vx = P.face * (f.heavyBody ? 40 : 90); f.jolt(P.face, .9); snd('block', f.x, .7); FX.sparks(P.x + P.face * 18, g - 24, P.face, 5); } }
-    if (a.heavy && P.t >= (a.land || .09) && !P.boom) { P.boom = true; const x = P.x + P.face * (a.at || a.reach - 9); shake(2 + P.charge * 3); kick(P.face * 2, 4 + P.charge * 3); FX.dust(x, 8, 10, 60); if (P.charge > .6) { FX.stone(x, ground(x), 8, 80); FX.embers(x, g - 6, 10, 60); lamp(x, ground(x) - 8, 90, '#ffa04a', .22); FX.ring(x, ground(x) - 2, 34, '#ffd98a', .26, .3); if (MOD.dawn && P.charge > .96 && !G.fall) sendDawn(.5); } snd('stone', undefined, .8); buzz(P.charge > .6 ? 'big' : 'hard'); }
+    if (a.heavy && P.t >= (a.land || .09) && !P.boom) { P.boom = true; const x = P.x + P.face * (a.at || a.reach - 9); shake(2 + P.charge * 3); kick(P.face * 2, 4 + P.charge * 3); FX.dust(x, 8, 10, 60); if (P.charge > .6 && arm().hue) FX.stone(x, ground(x), 10, 90); else if (P.charge > .6) { FX.stone(x, ground(x), 8, 80); FX.embers(x, g - 6, 10, 60); lamp(x, ground(x) - 8, 90, '#ffa04a', .22); FX.ring(x, ground(x) - 2, 34, '#ffd98a', .26, .3); if (MOD.dawn && P.charge > .96 && !G.fall) sendDawn(.5); } snd('stone', undefined, .8); buzz(P.charge > .6 ? 'big' : 'hard'); }
     if (a.thud && P.t >= a.thud && !P.boom) { P.boom = true; const x = P.x + P.face * (a.at || a.reach - 8); shake(2.2); kick(P.face * 2, 4); snd('stone', x, .8); FX.dust(x, 7, 10, 52, g); FX.stone(x, g, 4, 80); buzz('hard'); }
     hs.forEach((h, i) => { if (P.state !== s || P.t < h.from || P.t > h.to) return; reap(a, h, P.hits[i]); for (const f of G.foes) if (P.state === s && foeAlive(f) && !P.hits[i].has(f) && slotHit(P, a, h, f)) { P.hits[i].add(f); if (crossed(f, a, h)) clashWith(f, a); else land(f, a, h); } });
     if (P.state !== s) return;
     if (a.wave && !P.wave && P.t >= a.from) { P.wave = true; a.wave(); }
     if (P.t >= a.chain && P.st > 0 && I.has('light')) { I.take('light'); if (Math.abs(dir) > .3) P.face = Math.sign(dir); strike(0, a.next); }
-    else if (P.t >= a.chain - .04 && P.st > 0 && I.has('heavy')) { I.take('heavy'); if (Math.abs(dir) > .3) P.face = Math.sign(dir); pSet('charge'); P.t = .1; P.charge = 0; } /* сильный удар серии замахивается с хода */
+    else if (P.t >= a.chain - .04 && P.st > 0 && I.has('heavy')) { if (tryArt(dir)) return; I.take('heavy'); if (Math.abs(dir) > .3) P.face = Math.sign(dir); if (ATK.flip) { strike(0, 'flip'); return; } pSet('charge'); P.t = .1; P.charge = 0; } /* сильный удар серии замахивается с хода */
     else if (P.t >= a.roll && I.has('block')) { I.take('block'); ward(dir); }
     else if (P.t >= a.roll && (I.has('roll') || I.has('jump') || I.down.block && s !== 'poke')) { P.state = 'move'; }
     else if (P.t >= (a.spin ? VORTEX[spinOf(a)].end : animLen(a.anim || s)) / (a.rate || 1)) { if (P.air) { pSet('jump'); P.t = .3; } else pSet(s === 'poke' && I.down.block ? 'block' : 'move'); }
@@ -184,7 +190,7 @@ function updPlayer(dt) {
   } else if (s === 'riposte') updRiposte(dt);
   else if (s === 'drink') {
     const g = P.y, q = MOD.sip ? 1.9 : 1; P.vx = Math.abs(dir) > .3 ? Math.sign(dir) * (MOD.sip ? 66 : 24) : 0; if (P.t > .2 / q && !P.gulp) { P.gulp = true; snd('drink'); }
-    if (!P.did && P.t >= .72 / q) { P.did = true; P.flasks--; P.hp = Math.min(maxHp(), P.hp + maxHp() * .45 * Math.max(.2, 1 + (MOD.horn || 0))); P.chip = P.hp; P.rally = 0; snd('heal'); signAt('hp', 0, -62, { who: P, z: .8, d: 1.1 }); lamp(P.x, g - 24, 84, '#ffd975', .4); if (MOD.warm) { P.warm = 6; FX.text(P.x, g - 74, 'Кровь горит', C.ember[3]); } for (let i = 0; i < 16; i++) part(P.x + rnd(-10, 10), g - rnd(36), rnd(-8, 8), rnd(-50, -14), rnd(.4, .9), pick(C.gold), { g: -20, glow: true }); }
+    if (!P.did && P.t >= .72 / q) { P.did = true; P.flasks--; P.hp = Math.min(maxHp(), P.hp + maxHp() * .45 * Math.max(.2, 1 + (MOD.horn || 0))); P.chip = P.hp; P.rally = 0; snd('heal'); if (elOn(P, 'venom') > 0) { FX.text(P.x, g - 74, 'Яд вымыт', C.gold[2]); } healEl(P, 'venom'); signAt('hp', 0, -62, { who: P, z: .8, d: 1.1 }); lamp(P.x, g - 24, 84, '#ffd975', .4); if (MOD.warm) { P.warm = 6; FX.text(P.x, g - 74, 'Кровь горит', C.ember[3]); } for (let i = 0; i < 16; i++) part(P.x + rnd(-10, 10), g - rnd(36), rnd(-8, 8), rnd(-50, -14), rnd(.4, .9), pick(C.gold), { g: -20, glow: true }); }
     if (P.t >= .98 / q || (P.did && (I.has('roll') || I.has('block')))) { P.gulp = false; P.state = 'move'; P.t = 0; }
   } else if (s === 'throw' || s === 'oil') actItem(s, dt, dir);
   else if (s === 'open') actOpen(dt);
@@ -203,9 +209,9 @@ function updPlayer(dt) {
 
   /* движение, стены и тела */
   let nx = P.x + P.vx * dt * (LAND.slog && !P.air ? LAND.slog(P.x) : 1); const lo = G.inBoss ? ARENA.x0 : P.state === 'stroll' ? -40 : LAND.lo || 40, hi = G.inBoss ? ARENA.x1 - 6 : G.bossDead ? (P.state === 'stroll' ? 9e4 : LAND.hi || ARENA.x1 - 6) : P.state === 'enter' ? ARENA.x1 : FOGX - 29;
-  if (!['roll', 'die', 'hop', 'downed', 'riposte'].includes(P.state)) for (const f of G.foes) if (foeAlive(f) && !still(f) && !f.fly && !['leap', 'over', 'down', 'rush'].includes(f.state) && (f.boss || level(f.y, 36))) { const m = f.r + (f.boss ? 8 : BODY), dx = nx - f.x; if (Math.abs(dx) < m) { const k = (m - Math.abs(dx)) * Math.sign(dx || -P.face); nx += k * Math.min(1, dt * 14); if (!f.boss && !f.heavyBody) f.x -= k * Math.min(1, dt * 5); if (Math.sign(P.vx) === -Math.sign(dx)) nx = P.x + (nx - P.x) * .3; } }
+  if (!['roll', 'die', 'hop', 'downed', 'riposte'].includes(P.state) && !artIs('thru')) for (const f of G.foes) if (foeAlive(f) && !still(f) && !f.fly && !['leap', 'over', 'down', 'rush'].includes(f.state) && (f.boss || level(f.y, 36))) { const m = f.r + (f.boss ? 8 : BODY), dx = nx - f.x; if (Math.abs(dx) < m) { const k = (m - Math.abs(dx)) * Math.sign(dx || -P.face); nx += k * Math.min(1, dt * 14); if (!f.boss && !f.heavyBody) f.x -= k * Math.min(1, dt * 5); if (Math.sign(P.vx) === -Math.sign(dx)) nx = P.x + (nx - P.x) * .3; } }
   /* рывок удара кончается на длине клинка, а не внутри врага */
-  const mv = ATK[P.state]; if (mv) for (const f of G.foes) if (foeAlive(f) && !f.boss && f.state !== 'down' && level(f.y, 36) && (f.x - P.x) * P.face > 0) { const lim = f.x - P.face * (f.r + (mv.gap || GAP)); if ((nx - lim) * P.face > 0) nx = (P.x - lim) * P.face > 0 ? P.x : lim; }
+  const mv = ATK[P.state]; if (mv) for (const f of G.foes) if (foeAlive(f) && (!f.boss || mv.room) && f.state !== 'down' && level(f.y, 36) && (f.x - P.x) * P.face > 0) { const lim = f.x - P.face * (f.r + (f.boss ? 16 : mv.gap || GAP)); if ((nx - lim) * P.face > 0) nx = (P.x - lim) * P.face > 0 ? P.x : lim; }
   nx = clamp(nx, lo, hi); if (LAND.hold) nx = LAND.hold(nx); if (DEEP) nx = blocked(P.x, nx, P.y, 8, 38, P.air ? 2 : 13);
   const was = P.x;
   if (P.spiked) { P.vx = 0; return; } P.brink = Math.max(0, P.brink - dt * 5);
@@ -235,12 +241,12 @@ function updRiposte(dt) {
   /* враг висит на острие, а перед пинком герой подшагивает к нему */
   const f = P.target, bulk = f && (f.boss || f.huge), press = arm().press, far = f ? f.r + (press ? bulk ? 36 : 50 : bulk ? 24 : arm().rip === 'pikeRip' ? 48 : arm().over ? 41 : 36) : 0, close = f && !bulk && !press ? f.r + 21 : far, gap = lerp(far, close, smooth((P.t - .4) / .1)), g = P.y;
   P.vx = P.t < .16 && f ? clamp((f.x - P.face * (far + 7) - P.x) * 14, -300, 300) : P.t > .16 && P.t < .22 ? P.face * 120 : P.t > .4 && P.t < .5 ? P.face * (far - close) * 10 : 0;
-  if (P.stage === 0 && P.t >= (arm().sling ? .245 : .2)) {
+  if (P.stage === 0 && P.t >= (arm().ripAt || (arm().sling ? .245 : .2))) {
     P.stage = 1; if (f && !f.dead) {
       const big = bulk ? 105 : 82, hp = f.hp, at = f.boss && f.heartAt, x = at ? f.wx(at[0]) : f.x - P.face * f.r * .4, y = at ? f.wy(at[1]) : g - (f.mid || 22); P.doom = !bulk && f.hp <= Math.round(big * power() * MOD.crit);
       FX.gash(x, y, P.face, 4, f.gore, 3.4); FX.gash(x + P.face * 8, y, P.face, -20, f.gore, 2); FX.spray(x, y, P.face, 0, 3); FX.ring(x, y, 34, '#ffe9b0', .24); FX.ring(x, y, 20, '#fffbe6', .14);
       if (P.doom) { f.bar = 4; f.lastDmg = f.hp; f.dmgT = G.t; f.hp = 1; f.flash = FLASH; } else f.hurt({ dmg: Math.round(big * power() * MOD.crit), poise: 0, dir: P.face, crit: true, w: 2.6 });
-      if (!bulk && !press) f.set('impaled'); regain(hp - (P.doom ? 0 : f.hp), x, y); might(MIGHT.crit); impact(x, y, P.face, 4, 2.6); G.jit = f; freeze(.15); snd('stab', f.x); snd('hitBig', f.x, .9); buzz('crit'); G.slow = .24; shake(4);
+      if (!bulk && !press) f.set('impaled'); regain(hp - (P.doom ? 0 : f.hp), x, y); might(MIGHT.crit); if (gunOn()) xbFeed(.66); impact(x, y, P.face, 4, 2.6); G.jit = f; freeze(.15); snd('stab', f.x); snd('hitBig', f.x, .9); buzz('crit'); G.slow = .24; shake(4);
       if (press) { P.stage = 3; const u = P.x + P.face * 60; press(u, g); if (!bulk) { if (P.doom) f.die({ dir: P.face, w: 2.8, crit: true, fell: true }); else f.fell(P.face, 60, 70); } } /* молот не держит врага на острие: он вбивает его в землю */
     }
   }
@@ -255,17 +261,18 @@ function updDowned(dt, dir) {
   if (u > .3 && u - dt <= .3) P.inv = Math.max(P.inv, .55); if (u >= .8) pSet('move');
 }
 function land(f, a, h = a) {
-  const keen = (P.keen > 0 ? 1.5 : 1) * (P.warm > 0 ? 1.2 : 1), k = (a.heavy ? 1 + P.charge * .9 : 1) * (h.k || 1) * keen, surprise = !f.boss && (f.state === 'idle' || f.state === 'work' || still(f)) && !f.aware, w = (h.w || a.w || 1) + (a.heavy ? P.charge * .4 : 0), hp = f.hp, fire = P.burn > 0 ? 7 : 0, dir = P.face * (h.side || 1), cut = h.cut ?? a.cut, hy = f.y - (f.boss ? 34 : f.state === 'down' ? 7 : f.mid || 22);
+  const keen = (P.keen > 0 ? 1.5 : 1) * (P.warm > 0 ? 1.2 : 1), k = (a.heavy ? 1 + P.charge * .9 : 1) * (h.k || 1) * keen, surprise = !f.boss && (f.state === 'idle' || f.state === 'work' || still(f)) && !f.aware, w = (h.w || a.w || 1) + (a.heavy ? P.charge * .4 : 0), hp = f.hp, fire = P.burn > 0 ? a.art ? 2 : 7 : 0, dir = P.face * (h.side || 1), cut = h.cut ?? a.cut, hy = f.y - (f.boss ? 34 : f.state === 'down' ? 7 : f.mid || 22);
   const rear = arm().rear && !f.boss && !h.side && f.face === dir && !surprise ? arm().rear : 1; /* нож в спину */
-  const nine = nineK() * luckK(), rune = runeBlow(a), r = f.hurt({ dmg: Math.round((a.dmg * k * (surprise ? Math.max(MOD.surprise, arm().rear || 0) : rear) * rushK() + fire) * power() * nine * rune), poise: a.poise * k * rune * (MOD.ram > 0 && P.state === 'lunge' ? 1.5 : 1), dir, heavy: a.heavy || a.breaks, w, cut, thrust: a.thrust, fell: h.fell || nine > 2 || lungeRam(f), blade: !a.airy && !a.over, over: a.over });
+  const nine = nineK() * luckK(), rune = a.art ? 1 : runeBlow(a), r = f.hurt({ dmg: Math.round((a.dmg * k * (surprise ? Math.max(MOD.surprise, arm().rear || 0) : rear) * rushK() + fire) * power() * nine * rune * elBreak(f, a)), poise: a.poise * k * rune * (MOD.ram > 0 && P.state === 'lunge' ? 1.5 : 1), dir, heavy: a.heavy || a.breaks, w, cut, thrust: a.thrust, crash: a.crash, fell: h.fell || nine > 2 || lungeRam(f), blade: !a.airy && !a.over && !a.art, over: a.over });
+  if (r === 'hit' || r === 'guard') pressStance(f, a.poise * k * rune, dir, r === 'guard'); /* каждый удар расшатывает стойку */
   const hx = f.x - dir * f.r * .5; G.jit = f; if (r === 'parry') { if (rune > 1) P.might = .5; rebuffed(f, a, dir); return; } if (rune > 1 && r === 'immune') P.might = 1; else if (rune > 1) runeStruck(hx, hy, dir);
-  if (r === 'guard') { FX.sparks(hx - dir * 8, hy, -dir, 14); FX.ring(hx - dir * 6, hy, 13, '#fff3c4', .12); lamp(hx - dir * 8, hy, 56, '#ffd08a', .1); snd('block', f.x); buzz('block'); freeze(.07); kick(-dir * 3); P.vx = -dir * 130; P.jolt(-dir, .7); P.t = Math.max(P.t, a.to); P.st -= 8; P.stLock = .6; return; }
-  if (r === 'immune') { FX.sparks(hx, hy, -dir, 6); snd('stone', f.x); return; }
-  nineHit(hx, hy); luckHit(hx, hy); if (lungeRam(f)) ramHit(f, hx, hy, dir); if (rune === 1) might(MIGHT.hit * a.dmg * k / 18); const slash = !a.thrust; if (a.blunt) { FX.ring(hx + dir * 3, hy, 9 + w * 6, '#fff0c8', .15); snd('crunch', f.x, .16 + w * .12); } else FX.cut(hx + dir * 3, hy, (slash ? cut : 2) * RAD, dir * (11 + w * 5), f.boss ? '#ffe2a8' : null); FX.gash(hx, hy, dir, cut, f.gore, a.heavy ? w + .6 : w); if (f.boss || f.mail) FX.spray(hx, hy, dir, cut, w); if (f.boss && !f.flesh) { FX.sparks(hx, hy, -dir, 5); FX.stone(hx, hy, Math.round(w * 2), 90); snd('stone', f.x); } if (fire || a.burns) { FX.embers(hx, hy, 8, 70); ignite(f, a.burns || 1.2); }
-  impact(hx + dir * 2, hy, dir, cut, r === 'kill' ? w + .5 : w); if (r !== 'kill') P.drag = .045 + w * .022; snd(w >= 1.9 ? 'hitBig' : a.thrust ? 'stab' : w >= 1.4 ? 'hitHard' : f.mail ? 'hitMail' : 'hit', f.x, w >= 1.2 ? 1 : .9); buzz(w >= 1.9 ? 'big' : w >= 1.4 ? 'hard' : 'hit'); regain(hp - f.hp, hx, hy);
+  if (r === 'guard') { FX.sparks(hx - dir * 8, hy, -dir, 14); FX.ring(hx - dir * 6, hy, 13, '#fff3c4', .12); lamp(hx - dir * 8, hy, 56, '#ffd08a', .1); snd('block', f.x); buzz('block'); freeze(.07); kick(-dir * 3); if (a.art) return r; P.vx = -dir * 130; P.jolt(-dir, .7); P.t = Math.max(P.t, a.to); P.st -= 8; P.stLock = .6; return; }
+  if (r === 'immune') { FX.sparks(hx, hy, -dir, 6); snd('stone', f.x); return r; }
+  nineHit(hx, hy); luckHit(hx, hy); if (lungeRam(f)) ramHit(f, hx, hy, dir); if (rune === 1 && !a.art) might(MIGHT.hit * a.dmg * k / 18); const slash = !a.thrust; if (a.blunt) { FX.ring(hx + dir * 3, hy, 9 + w * 6, '#fff0c8', .15); snd('crunch', f.x, .16 + w * .12); } else if (!h.own) FX.cut(hx + dir * 3, hy, (slash ? cut : 2) * RAD, dir * (11 + w * 5), f.boss ? '#ffe2a8' : null); FX.gash(hx, hy, dir, cut, f.gore, a.heavy ? w + .6 : w); if (f.boss || f.mail) FX.spray(hx, hy, dir, cut, w); if (f.boss && !f.flesh) { FX.sparks(hx, hy, -dir, 5); FX.stone(hx, hy, Math.round(w * 2), 90); snd('stone', f.x); } if (fire || a.burns) { FX.embers(hx, hy, 8, 70); ignite(f, a.burns || 1.2); } elCracked(f, hx, hy); if (r === 'hit') bladeEl(f, a, h, w);
+  if (h.own) { if ((h.vol ?? 1) > .75) lamp(hx, hy, 40 + w * 13, '#e0bc84', .12); } else impact(hx + dir * 2, hy, dir, cut, r === 'kill' ? w + .5 : w); /* own — приём рисует свою рану сам */ if (r !== 'kill' && !a.art) P.drag = .045 + w * .022; snd(w >= 1.9 ? 'hitBig' : a.thrust ? 'stab' : w >= 1.4 ? 'hitHard' : f.mail ? 'hitMail' : 'hit', f.x, h.vol ?? (w >= 1.2 ? 1 : .9)); buzz(w >= 1.9 ? 'big' : w >= 1.4 ? 'hard' : 'hit'); regain(hp - f.hp, hx, hy);
   { const pu = h.push ?? a.push; if (pu && r === 'hit' && !f.boss) f.vx = dir * pu * (f.heavyBody ? .4 : 1); }
   if (r === 'kill' && !f.boss) { G.slow = Math.max(G.slow, .18); lamp(hx, hy, 112, '#ffb060', .28); FX.embers(f.x, f.y - 22, 14, 90); snd('crunch', f.x); buzz('big'); }
-  if (surprise) shout(f, 'Врасплох', C.spark[1]); else if (rear > 1) shout(f, 'В спину', C.spark[1]); if (P.keen > 0) { P.keen = 0; FX.ring(hx, hy, 26, '#ffb060', .2); FX.sparks(hx, hy, dir, 8); }
+  if (surprise) shout(f, 'Врасплох', C.spark[1]); else if (rear > 1) shout(f, 'В спину', C.spark[1]); if (P.keen > 0) { P.keen = 0; FX.ring(hx, hy, 26, '#ffb060', .2); FX.sparks(hx, hy, dir, 8); } if (gunOn()) xbFeed(r === 'kill' ? .5 : a.art ? .2 : .34); return r;
 }
 
 /* ---------- удар по герою ---------- */
@@ -281,24 +288,22 @@ function deflect(o, from) {
   const L = G.lesson; if (L) { L.stage = 'strike'; L.t = 0; L.f = o.src; G.taken.parry = 1; saveGame(); } return 'parry';
 }
 /* возвращает исход */
-/* очаг бережёт того, кто гибнет раз за разом: со второй смерти подряд раны легче, пока не зажжён новый огонь или не пал страж */
-const spare = () => 1 - .06 * clamp((G.mercy | 0) - 1, 0, 5);
 function strikePlayer(o) {
-  if (P.state === 'die' || G.mode !== 'play') return 'none'; if (P.inv > 0 || G.god) { if (P.inv > 0) { scent(); if (o.unblock && P.state === 'roll') feels('glad', .8, 4); } return 'dodge'; }
+  if (P.state === 'die' || G.mode !== 'play') return 'none'; if (P.inv > 0 || G.god) { if (P.inv > 0) { scent(); nick(o); if (o.unblock && P.state === 'roll') feels('glad', .8, 4); } return 'dodge'; }
   /* низкий удар и волну по земле можно перепрыгнуть */
   if (o.low && altOf() > (P.air ? 9 : o.src && o.src.boss ? 30 : 9)) { if (P.air && !P.hopped) { P.hopped = true; FX.dust(P.x, 4, 9, 40); snd('rally'); G.slow = Math.max(G.slow, .1); if (!G.seen.over) { G.seen.over = 1; FX.text(P.x, P.y - 60, 'Перепрыгнул!', C.gold[2]); } } return 'none'; }
-  const from = Math.sign(o.x - P.x) || -P.face, y = P.y, wall = !!(o.unblock && MOD.bulwark && o.src && P.state === 'block'), front = P.face === from && (!o.unblock || wall) && !P.air, hard = wall || o.stam > 32; /* башенный щит держит и то, что щитом не держат */
+  const from = Math.sign(o.x - P.x) || -P.face, y = P.y, wall = !!(o.unblock && MOD.bulwark && o.src && P.state === 'block'), front = P.face === from && (!o.unblock || wall) && !P.air && !gunOn(), hard = wall || o.stam > 32; /* башенный щит держит и то, что щитом не держат */
   if (front && o.parry && (P.state === 'ward' && P.wardT < P.wardW || P.state === 'parry' && P.t < .3)) return deflect(o, from);
   if (front && (P.state === 'block' || P.state === 'ward' || P.state === 'parry' || P.state === 'poke' || P.state === 'counter' && P.t < .1)) {
-    P.st -= (wall ? Math.max(46, o.stam || 0) : o.stam) * MOD.guard; P.stLock = .7; if (wall) { FX.ring(P.x + P.face * 12, y - 26, 40, '#ffcf8a', .24); FX.dust(P.x + from * 6, 8, 12, 60); if (!G.seen.wall) { G.seen.wall = 1; FX.text(P.x, y - 62, 'Щит держит!', C.gold[2]); } } P.vx = -from * (o.push || 80) * 1.15; P.guarded = 0; if (MOD.thorn && o.src && Math.abs(o.x - P.x) < 72) thorn(o.src); P.jolt(-from, hard ? 1.25 : .9); snd(hard ? 'blockBig' : 'block', P.x); buzz(hard ? 'hard' : 'block'); FX.sparks(P.x + P.face * 11, y - 24, P.face, hard ? 18 : 11); FX.ring(P.x + P.face * 9, y - 24, hard ? 22 : 14, '#ffe2a8', .14); lamp(P.x + P.face * 12, y - 24, hard ? 84 : 60, '#ffd08a', .12); freeze(hard ? .085 : .06); kick(-from * (hard ? 6 : 4), hard ? 2 : 0); shake(hard ? 2.6 : 1.5); G.jit = P;
+    P.st -= (wall ? Math.max(46, o.stam || 0) : o.stam) * MOD.guard * (o.ks || 1); P.stLock = .7; if (wall) { FX.ring(P.x + P.face * 12, y - 26, 40, '#ffcf8a', .24); FX.dust(P.x + from * 6, 8, 12, 60); if (!G.seen.wall) { G.seen.wall = 1; FX.text(P.x, y - 62, 'Щит держит!', C.gold[2]); } } P.vx = -from * (o.push || 80) * 1.15; P.guarded = 0; if (MOD.thorn && o.src && Math.abs(o.x - P.x) < 72) thorn(o.src); P.jolt(-from, hard ? 1.25 : .9); snd(hard ? 'blockBig' : 'block', P.x); buzz(hard ? 'hard' : 'block'); FX.sparks(P.x + P.face * 11, y - 24, P.face, hard ? 18 : 11); FX.ring(P.x + P.face * 9, y - 24, hard ? 22 : 14, '#ffe2a8', .14); lamp(P.x + P.face * 12, y - 24, hard ? 84 : 60, '#ffd08a', .12); freeze(hard ? .085 : .06); kick(-from * (hard ? 6 : 4), hard ? 2 : 0); shake(hard ? 2.6 : 1.5); G.jit = P;
     if (P.st <= 0) { P.st = 0; wound(o.dmg * .35 * shelter(o)); P.flash = FLASH; pSet('broken'); snd('hitBig', P.x, .7); AU.muffle?.(.6); buzz('hurt'); FX.text(P.x, y - 58, 'Защита пробита', hex('#e06a4a')); if (P.hp <= 0) killPlayer(from); return 'broken'; }
     return 'block';
   }
   if (plated(o, from)) return 'block';
-  o = { ...o, dmg: o.dmg * shelter(o) * (G.mercy > 1 ? spare() : 1) };
-  const fell = o.fell || P.air || o.dmg > maxHp() * .36, k = clamp(1 + o.dmg / 30, 1, 2.4), firm = P.hp > o.dmg && (raging() && !P.air || !fell && MOD.steady > 0 && (!!ATK[P.state] || P.state === 'charge')); /* в двергских латах замах не сбить */
+  o = { ...o, dmg: o.dmg * shelter(o) * (G.mercy > 1 ? spare() : 1) * (artIs('firm') ? .6 : 1) };
+  const jar = o.dmg / (o.k || 1), fell = o.fell || P.air || o.dmg > maxHp() * .36, k = clamp(1 + jar / 30, 1, 2.4), firm = P.hp > o.dmg && (artIs('firm') || raging() && !P.air || !fell && MOD.steady > 0 && (!!ATK[P.state] || P.state === 'charge')); /* в двергских латах замах не сбить */
   nineLost(); wound(o.dmg); if (o.src && !(o.src.plan && o.src.plan.length)) foeFeels(o.src, 'glad', .95, 6); P.flash = FLASH; if (!firm) { P.vx = -from * (o.push || 90); P.face = from; } P.gulp = false; P.sprint = false; G.jit = P; if (G.lesson) G.lesson = null;
-  const hx = P.x + from * 5, hy = y - 24, cut = o.cut ?? -18; FX.gash(hx, hy, -from, cut, C.blood, 1 + k); FX.cut(hx, hy, cut * RAD, -from * 16, '#ffb0a0'); impact(hx, hy, -from, cut, k, RED, '#ff6a4a'); shake(1.8 + o.dmg / 9); freeze(.05 + o.dmg * .0022); G.redness = .5 + o.dmg * .006; snd('hurt'); if (o.dmg > 22) { snd('hitBig', P.x, .75); AU.muffle?.(.35 + o.dmg / 60); } buzz(fell ? 'fall' : 'hurt');
+  const hx = P.x + from * 5, hy = y - 24, cut = o.cut ?? -18; FX.gash(hx, hy, -from, cut, C.blood, 1 + k); FX.cut(hx, hy, cut * RAD, -from * 16, '#ffb0a0'); impact(hx, hy, -from, cut, k, RED, '#ff6a4a'); shake(1.8 + jar / 9); freeze(.05 + jar * .0022); G.redness = .5 + jar * .006; snd('hurt'); if (jar > 22) { snd('hitBig', P.x, .75); AU.muffle?.(.35 + jar / 60); } buzz(fell ? 'fall' : 'hurt');
   if (P.hp <= 0 && !scaleSaves()) { killPlayer(from, fell); return 'hit'; }
   if (firm) { P.inv = .32; P.jolt(-from, .8); snd('hitMail'); FX.sparks(hx, hy, from, 9); return 'hit'; }
   if (fell) { P.rally += 1.3; pSet('downed'); P.air = true; P.vy = -200; P.vx = -from * Math.max(130, (o.push || 130) * .95); P.inv = 1.25; } else { pSet('hurt'); P.inv = .5; }
@@ -313,7 +318,7 @@ function killPlayer(from, fell) {
 }
 /* первый урок: удар почти долетел, время замирает и ждёт щита, потом — добивания */
 function lesson(f, a) {
-  if (G.taken.parry || G.lesson || G.noLesson || G.mode !== 'play' || G.lessons > 3 || !['move', 'block', 'ward'].includes(P.state)) return;
+  if (G.taken.parry || G.lesson || G.noLesson || gunOn() || G.mode !== 'play' || G.lessons > 3 || !['move', 'block', 'ward'].includes(P.state)) return;
   if (P.state === 'ward' && P.wardT < .1) return; G.lessons = (G.lessons | 0) + 1; G.lesson = { f, t: 0, stage: 'wait', left: a.from - f.t }; I.buf.block = -9; snd('glint', f.x);
 }
 /* во сколько раз сейчас замедлено время */
@@ -375,13 +380,14 @@ function heroPose() {
     const f = P.target; if (f && f.boss && f.heartAt && !A.sling && !A.off) { const q = clamp((P.y - f.wy(f.heartAt[1]) - 14) / 22, 0, 1.3) * smooth((t - .12) / .07) * (1 - smooth((t - .46) / .16)); p.ln -= 6 * q; p.hy -= 2 * q; p.ay -= 8 * q; p.wa -= 22 * q; p.nod = (p.nod || 0) - 12 * q; } }
   else if (s === 'downed') { if (P.air || !P.did) p = sample('flung', t); else { const u = t - P.t1; p = u < .27 ? sample('lie', u) : sample('getup', u - .27); key = u < .27 ? 'lie' : 'getup'; } }
   else if (s === 'die') p = sample(P.dieAnim || 'die', t);
+  else if (s === 'art') { p = artPose(t); key = 'art' + (P.art?.key || ''); }
   else if (a && a.spin) { p = vortexOf(spinOf(a), t * (a.rate || 1)); if (p.ring && (P.burn > 0 || a.tint)) p.ring.c = 'fire'; }
   else { const act = s === 'cast' && P.act; p = sample(act || a && a.anim || s, t * (a && a.rate || 1)); if (act && ANIM[act].free) { p.bare = p.noShield = true; p.slung = !!P.L.shield && !unarmed(); } if (act && ANIM[act].live) ANIM[act].live(p, t); }
-  if ((A.sling || A.back) && !p.bare) p.slung = true; if (A.pull) A.pull(p, s, t); if (A.sway) A.sway(p, s, t);
-  if (a && a.smear) { const m = a.smear; if (t > m.t0 && t < m.t1) p.smear = { floor: P.oy + 1, life: a.heavy || A.sling ? .115 : .095, c: a.heavy && P.charge > .6 || P.burn > 0 ? 'fire' : a.tint || A.look }; }
-  if (s === 'plunge' && !A.over && P.did && t - P.t1 < .1) p.smear = { floor: P.oy + 1, life: .12, c: P.burn > 0 ? 'fire' : A.look };
+  if ((A.sling || A.back) && !p.bare) p.slung = true; if (A.pull) A.pull(p, s, t); if (A.sway) A.sway(p, s, t); if (P.L.shield?.gun) xbPose(p, s);
+  if (a && a.smear) { const m = a.smear; if (t > m.t0 && t < m.t1) p.smear = { floor: P.oy + 1, life: a.heavy || A.sling ? .115 : .095, c: P.burn > 0 ? 'fire' : a.heavy && P.charge > .6 ? A.hue || 'fire' : P.coat ? 'el' + P.coat.k : a.tint || A.look }; }
+  if (s === 'plunge' && !A.over && P.did && t - P.t1 < .1) p.smear = { floor: P.oy + 1, life: .12, c: P.burn > 0 ? 'fire' : P.coat ? 'el' + P.coat.k : A.look };
   /* второй топорик: свой след и свой угол даже там, где поза о нём не знает */
-  if (A.off) { const m = a && a.smear2 || s === 'plunge' && P.did && { t0: P.t1 - .01, t1: P.t1 + .1 } || s === 'riposte' && { t0: .13, t1: .25 } || (s === 'parry' || s === 'rebuff') && { t0: -1, t1: .14 }; if (m && t > m.t0 && t < m.t1) { p.smear2 = { floor: P.oy + 1, life: .1, c: P.burn > 0 ? 'fire' : A.off }; if (s === 'riposte') p.smear = { ...p.smear2, c: P.burn > 0 ? 'fire' : A.look }; } if (p.oa === undefined) p.oa = p.wa + 14; else if (key === 'run' || key === 'sprint' || key === 'walk') p.oa += Math.sin(P.ph) * 5; }
+  if (A.off) { const m = a && a.smear2 || s === 'plunge' && P.did && { t0: P.t1 - .01, t1: P.t1 + .1 } || s === 'riposte' && { t0: .13, t1: .25 } || (s === 'parry' || s === 'rebuff') && { t0: -1, t1: .14 }; if (m && t > m.t0 && t < m.t1) { p.smear2 = { floor: P.oy + 1, life: .1, c: P.burn > 0 ? 'fire' : A.off }; if (s === 'riposte') p.smear = { ...p.smear2, c: P.burn > 0 ? 'fire' : P.coat ? 'el' + P.coat.k : A.look }; } if (p.oa === undefined) p.oa = p.wa + 14; else if (key === 'run' || key === 'sprint' || key === 'walk') p.oa += Math.sin(P.ph) * 5; }
   if (s === 'riposte' && A.sling && t > .19 && t < .27) p.smear = { floor: P.oy + 1, life: .115, c: A.look };
   if (P.wing > 0) p.wing = P.wing; heroMood(p); P.paint(p, key);
   const t0 = s === 'riposte' && !A.sling && !A.off && !A.over ? .185 : a && a.thrust ? a.from - .02 : 1e9; P.streak = t > t0 && t < t0 + .15 && !(s === 'riposte' && P.target && P.target.boss) ? 1 - (t - t0) / .15 : 0;

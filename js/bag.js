@@ -45,7 +45,7 @@ const inUse = k => isWear(k) ? wears(k) : k === BAG.arm || BAG.worn.includes(k) 
 function markBag() {
   for (const b of document.querySelectorAll('#bag .slot')) { const k = b.dataset.id; b.setAttribute('aria-pressed', !b.classList.contains('empty') && inUse(k)); b.classList.toggle('new', fresh.has(k)); }
   document.querySelector('#bag .worn').textContent = `${BAG.worn.length} из ${WORN}`; for (const t of ['arms', 'wear']) $id('tab-' + t).classList.toggle('new', t !== bagTab && [...fresh].some(k => isWear(k) === (t === 'wear')));
-  $id('sum').replaceChildren(...bagTab === 'wear' ? [`Защита ${MOD.def}`, `Вес ${MOD.wt}`, `Кувырок ${heft()}`].map(s => el('span', '', s)) : []);
+  const m = $id('sum'); if (bagTab === 'wear') { m.classList.remove('art'); m.parentElement.classList.remove('arms'); m.replaceChildren(...[`Защита ${MOD.def}`, `Вес ${MOD.wt}`, `Кувырок ${heft()}`].map(s => el('span', '', s))); } else if (!m.classList.contains('art')) m.replaceChildren();
 }
 function choose(k) {
   if (isWear(k)) { if (!wears(k)) { putOn(k); snd('swap'); } }
@@ -65,7 +65,8 @@ function about(k, used) {
   s.textContent = !have ? 'Ещё не найдено' : ARMS[k] ? on ? 'В руке' : 'Нажми, чтобы взять в руку' : isWear(k) ? on ? 'Надето' : 'Нажми, чтобы надеть' : CHARMS[k] ? on ? 'Надет. Нажми, чтобы снять' : 'Нажми, чтобы надеть' : on ? 'Под рукой' : 'Нажми, чтобы держать под рукой';
   box.replaceChildren(el('h3', '', it.name), el('p', '', have ? it.what : HOWTO[k] || 'Где-то ждёт.'));
   if (have && it.pips) { const dl = el('dl'); ['Урон', 'Длина', 'Скорость'].forEach((n, i) => { const d = el('dd'); d.setAttribute('aria-label', `${it.pips[i]} из 5`); for (let q = 0; q < 5; q++) d.append(el('i', q < it.pips[i] ? 'on' : '')); dl.append(el('dt', '', n), d); }); box.append(dl); }
-  if (have && isWear(k)) box.append(figures(k)); box.append(s);
+  if (bagTab !== 'wear') { const R = have && ARTS[k], m = $id('sum'); m.classList.toggle('art', !!R); m.parentElement.classList.toggle('arms', !!R); m.replaceChildren(...(R ? [artSign(k).canvas(), el('span')] : [])); if (R) { m.firstChild.setAttribute('aria-hidden', 'true'); m.lastChild.append(el('b', '', `Приём «${R.name}». `), el('span', 'say', R.what)); } }
+  if (have && isWear(k)) box.append(figures(k)); box.append(s); /* выбранное всегда на виду, даже если рядов много */ [...document.querySelectorAll('#bag .slots [data-id]')].find(e => e.dataset.id === k)?.scrollIntoView({ block: 'nearest' });
 }
 /* ---------- живой герой в сумке ---------- */
 /* act: idle — стоит, swing — показывает удары, run — бежит, guard — закрылся, back — повернулся спиной */
@@ -81,7 +82,7 @@ function dollPose(D, dt) {
     const list = ['atk1', 'atk2', 'atk3']; let q = D.t, n = 0; while (n < 2 && q > mv[list[n]].chain + .07) q -= mv[list[n++]].chain + .07; const a = mv[list[n]], r = a.rate || 1, len = (a.spin ? VORTEX[spinOf(a)].end : animLen(a.anim || list[n])) / r;
     if (q < len) { p = a.spin ? vortexOf(spinOf(a), q * r) : sample(a.anim || list[n], q * r); key = list[n]; const m = a.smear, m2 = a.smear2; if (m && q > m.t0 && q < m.t1) p.smear = { floor: A.oy + 1, life: .1, c: a.tint || W.look }; if (m2 && q > m2.t0 && q < m2.t1) p.smear2 = { floor: A.oy + 1, life: .1, c: W.off }; }
   } else if (act === 'run' && !G.calm && D.t < 2.6) { A.vx = 112; A.x += 112 * dt; A.ph += 112 * dt * TAU / cycOf(112); p = pose({ ln: 5, hdx: .6, ax: -.5, ay: 9.5, ab: 5, wa: -158, bx: 8, by: 9.5, sf: .55 }); if (H) Object.assign(p, H.run); gait(p, A.ph, 112, 1, H ? { sa: 1.6, sb: 3, wa: 2 } : { sa: 4, sb: 5, wa: 5 }); key = 'run'; }
-  else if (act === 'guard') { p = Object.assign({}, P_BLOCK, H && H.block); p.sy = Math.sin(D.clock * 2.3) * .4; key = 'guard'; }
+  else if (act === 'guard') { p = Object.assign({}, P_BLOCK, H && H.block); p.sy = Math.sin(D.clock * 2.3) * .4; key = 'guard'; if (A.L.shield?.gun) xbDoll(p, Math.max(0, D.t), G.calm); }
   else if (act === 'back') { p = pose({ bare: true, noShield: true, rear: true, ax: -8, ay: 11, ab: -3, bx: 8, by: 11, bb: 3, f1x: -4, f2x: 5, sy: Math.sin(D.clock * 2.3) * .5 + .3 }); key = 'back'; }
   if ((W.sling || W.back) && !p.bare) p.slung = true; if (W.pull) W.pull(p, 'move', 0); if (W.off && p.oa === undefined) p.oa = p.wa + 14; return [p, key];
 }
@@ -91,7 +92,7 @@ function dollRoom(w, h, x, y) {
   b.rect(0, y - 1, w, h, s[2]); b.rect(0, y - 1, w, 1, s[4]); b.rect(0, y + 4, w, h, s[1]); b.rect(0, y + 4, w, 1, hex('#14150f')); for (let i = -1; i * 17 < w; i++) { b.rect(i * 17 + 9, y, 1, 4, s[1]); b.rect(i * 17 + 10, y - 1, 5, 1, s[5]); b.rect(i * 17 + 1, y + 5, 1, 9, hex('#14150f')); } return b.canvas();
 }
 function drawDoll(dt) {
-  const D = DOLL, A = D.A, c = $id('doll'); if (!A || !c.clientWidth) return; const d = window.devicePixelRatio || 1, W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d), big = !!(ARMS[D.arm].back || ARMS[D.arm].sling), z = Math.max(1, c.clientHeight > 200 ? Math.round(3 * d) : big ? Math.floor((c.clientHeight > 138 ? 1.9 : 1.5) * d) : Math.round((c.clientHeight > 138 ? 2.5 : 2) * d)), /* длинному оружию на телефоне нужен простор */ w = Math.ceil(W / z), h = Math.ceil(H / z), y = h - 8;
+  const D = DOLL, A = D.A, c = $id('doll'); if (!A || !c.clientWidth) return; const d = window.devicePixelRatio || 1, W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d), big = !!(ARMS[D.arm].back || ARMS[D.arm].sling), z = Math.max(1, c.clientHeight > 200 ? Math.round(3 * d) : big ? Math.floor((c.clientHeight > 170 ? 2 : c.clientHeight > 138 ? 1.9 : 1.5) * d) : Math.round((c.clientHeight > 138 ? 2.5 : 2) * d)), /* длинному оружию на телефоне нужен простор */ w = Math.ceil(W / z), h = Math.ceil(H / z), y = h - 8;
   if (c.width !== W || c.height !== H || D.z !== z || !D.back) { c.width = W; c.height = H; D.z = z; D.back = dollRoom(w + 34, h, 17 + w * .47, y); } dt = Math.min(dt, .05); D.t += dt; D.clock += dt; const t = G.t, f = G.ft; G.t = G.ft = D.clock; let p, key;
   try { [p, key] = dollPose(D, dt); A.simCloth(dt); A.paint(p, key); } finally { G.t = t; G.ft = f; }
   /* взгляд держит в кадре и героя, и конец оружия, пол едет вместе с ним */

@@ -197,23 +197,23 @@ const FLN = 5, FLS = 3.9; /* звеньев и длина одного */
 /* Цепь живёт в мире: первое звено держит рукоять, последнее — тяжёлый шар. Он опаздывает за рукой и догоняет её.
    n — сколько звеньев, k — размер; spin — шар ведёт рука по лежачему кругу над рукоятью: w — где он, m — насколько послушен; pin — шар прижат к точке мира; slick — в ударе шар скользит по земле, а не вязнет;
    calm — рука не бьёт: шар быстро успокаивается и висит с той стороны, где рукоять, а не летает перед лицом */
-function swingRope(A, dt, { n, k, spin, pin, slick, calm }) {
+function swingRope(A, dt, { n, k, spin, pin, slick, calm, long = 1 }) {
   if (!A.tip || !A.L) return 0;
   /* на медленном экране шагов больше, чем кадров: они копятся, пока рука не нарисована заново, и проходятся разом по дуге */
   const T = A.debt = Math.min((A.debt || 0) + dt, 4 / 60 + dt); if (A.tip === A.tipWas || T <= 0) return 0; A.tipWas = A.tip; A.debt = 0;
-  const ax = A.wx(A.tip[0]), ay = A.wy(A.tip[1]), seg = FLS * k, H = 4 * clamp(Math.round(T * 60), 1, 5), h = T / H; let R = A.rope;
+  const ax = A.wx(A.tip[0]), ay = A.wy(A.tip[1]), seg = FLS * k * long, H = 4 * clamp(Math.round(T * 60), 1, 5), h = T / H; let R = A.rope;
   if (!R || R.length !== n + 1 || Math.hypot(R[0].x - ax, R[0].y - ay) > 80) { R = A.rope = Array.from({ length: n + 1 }, (_, i) => ({ x: ax, y: ay + i * seg, px: ax, py: ay + i * seg })); A.comet = []; A.ropeH = h; A.haft = null; }
   const hx = A.hand ? A.wx(A.hand[0]) : ax, hy = A.hand ? A.wy(A.hand[1]) : ay, now = [hx, hy, Math.atan2(ay - hy, ax - hx), Math.hypot(ax - hx, ay - hy)], was = A.haft || now, turn = Math.atan2(Math.sin(now[2] - was[2]), Math.cos(now[2] - was[2])), w0 = spin ? A.spinW ?? spin.w : 0; A.haft = now; A.spinW = spin ? spin.w : undefined;
   const vk0 = h / (A.ropeH || h), fade = calm ? .968 : .993, gy = A.floor(A.x) - 3.6 * k, tx = (ax - A.x) * A.face, lim = !calm ? 0 : tx > 6 ? -2.5 : tx < -4 ? 2.5 : 0; A.ropeH = h;
   for (let s = 1; s <= H; s++) { const vk = (s === 1 ? vk0 : 1) * fade, u = s / H, a = was[2] + turn * u, L = lerp(was[3], now[3], u), X = lerp(was[0], hx, u) + Math.cos(a) * L, Y = lerp(was[1], hy, u) + Math.sin(a) * L;
     for (let i = 1; i <= n; i++) { const q = R[i], vx = (q.x - q.px) * vk, vy = (q.y - q.py) * vk; q.px = q.x; q.py = q.y; q.x += vx; q.y += vy + 1000 * h * h; }
-    if (spin) { const q = R[n], m = spin.m * .3, w = lerp(w0, spin.w, u); q.x += (X + A.face * Math.cos(w) * seg * n * .96 - q.x) * m; q.y += (Y - 5 * k + Math.sin(w) * 4.6 * k - q.y) * m; }
+    if (spin) { const q = R[n], m = spin.m * .3, w = lerp(w0, spin.w, u); q.x += (X + A.face * Math.cos(w) * (spin.r ?? seg * n * .96) - q.x) * m; q.y += (Y + (spin.dy ?? -5 * k) + Math.sin(w) * (spin.ry ?? 4.6 * k) - q.y) * m; }
     if (pin) { const q = R[n]; q.x += (pin[0] - q.x) * .5; q.y += (pin[1] - q.y) * .5; }
     R[0].x = X; R[0].y = Y;
     for (let it = 0; it < 9; it++) for (let i = 1; i <= n; i++) { const A = R[i - 1], B = R[i], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) || .01; if (d <= seg) continue; const e = (d - seg) / d, wa = i === 1 ? 0 : 1, wb = i === n ? .22 : 1, m = e / (wa + wb); A.x += dx * m * wa; A.y += dy * m * wa; B.x -= dx * m * wb; B.y -= dy * m * wb; }
     for (let i = 1; i <= n; i++) { const q = R[i], f = i === n ? gy : gy + 3 * k; if (q.y > f) { if (i === n && q.y - q.py > 2.4 * h * 60 / H * 4 && !(A.clk > G.t)) { A.clk = G.t + .3; snd('tapStone', q.x, .5); FX.dust(q.x, 2, 4, 16, f + 3); } q.y = f; q.py = q.y; q.px = lerp(q.px, q.x, slick && (q.x - q.px) * A.face > 0 ? .05 : .26); } }
     if (lim) for (let i = 1; i <= n; i++) { const q = R[i], d = (q.x - X) * A.face; if (lim < 0 ? d < lim : d > lim) { q.x += (X + lim * A.face - q.x) * .24; q.px = lerp(q.px, q.x, .3); } }
-    A.comet.push({ x: R[n].x, y: R[n].y }); if (A.comet.length > 26) A.comet.shift();
+    A.comet.push({ x: R[n].x, y: R[n].y }); while (A.comet.length > (spin && spin.tail || 26)) A.comet.shift();
   }
   return T;
 }
@@ -453,6 +453,6 @@ function mineFoes() {
     /* грот: рослый незнакомец в шляпе */
     new Coat(1880, { on: M2, face: -1 }), new Miner(2064, { on: M2, wall: 1 }),
     /* галерея над плавильней и сама плавильня */
-    new Miner(2262, { on: 430, look: 'minerRed', face: 1, sight: 90, hail: 1 }), new Sapper(2440, { on: M3, face: -1 }), new Copper(2756, { on: M3, face: -1 }),
+    new Miner(2262, { on: 430, look: 'minerRed', face: 1, sight: 90, hail: 1 }), new Dvergr(2402, { on: M3, face: -1 }), new Sapper(2440, { on: M3, face: -1 }), new Copper(2756, { on: M3, face: -1 }),
   ]; return F;
 }

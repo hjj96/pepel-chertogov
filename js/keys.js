@@ -27,14 +27,14 @@ function starOf(b, cx, cy, R, C, turn = 0) { for (const [k, c] of [[1, C[1]], [.
 
 /* ---------- удары: оружие из руки героя ---------- */
 /* во сколько раз крупнее, чем в руке, и какая доля длины приходится на середину бляхи */
-const KEYARM = { sword: [1.5, .5], axe: [1.2, .62], spear: [1.2, .76], brand: [1.42, .5], hatchet: [1.6, .56], seax: [1.78, .5], great: [1.04, .54], flail: [1.3, .5], maul: [.98, .68] };
+const KEYARM = { sword: [1.5, .5], axe: [1.2, .62], spear: [1.2, .76], brand: [1.42, .5], hatchet: [1.6, .56], seax: [1.78, .5], great: [1.04, .54], flail: [1.3, .5], maul: [.98, .68], saw: [.92, .52], sawShut: [1.24, .56], bolt: [1.02, .7], anchor: [.86, .66] };
 function armAt(n, id, ang, k = 1, ox = 0, oy = 0) { const w = WEAPON[id], [k0, mid] = KEYARM[id] || [1, .5], K = k0 * k, d = (w.b.w * mid - w.px) * K, a = ang * RAD, q = new Buf(n, n + 2); spin(q, w.b, n / 2 + ox - Math.cos(a) * d, n / 2 + oy - Math.sin(a) * d, w.px, w.py, a, K); return q; }
 /* рукоять уходит под обод, а остриё ложится поверх него */
 function hafted(q, ang) { const n = q.w, c = n / 2, a = ang * RAD, ca = Math.cos(a), sa = Math.sin(a); q.map((v, x, y) => { const dx = x + .5 - c, dy = y + .5 - c; return Math.hypot(dx, dy) < (dx * ca + dy * sa < 0 ? c - 6 : c + 1) ? v : 0; }); return q.outline(INK); }
 function flyBall(b, x, y, bx, by, k) { const m = HUE.iron, mx = (x + bx) / 2 + (by - y) * .22, my = (y + by) / 2 - (bx - x) * .3 - 2, n = 5; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, X = u * u * x + 2 * u * t * mx + t * t * bx, Y = u * u * y + 2 * u * t * my + t * t * by; b.ellipse(X, Y, 1.7, 1.7, m[i & 1 ? 2 : 4]); b.set(X, Y, m[0]); } flailBall(b, bx, by, k, Math.atan2(by - my, bx - mx)); }
 function lightKey(id) {
-  const n = 62, M = medal(n, { metal: 'bronze', face: 'red' }), s = new Buf(n, n + 2);
-  if (id === 'spear') { for (const [o, l, d] of [[-8, 17, 0], [8, 17, 0], [13, 9, 4]]) for (let i = 0; i < l; i++) { const q = Math.SQRT1_2, x = 28 - (6 - i - d) * q + o * q, y = 34 + (6 - i - d) * q + o * q; s.rect(x, y, 2, 1, KEYSLASH[i > l - 5 ? 3 : i > l * .45 ? 2 : i > l * .2 ? 1 : 0]); } } else sweep(s, 31, 14, 23.4, 168, 309, KEYSLASH);
+  const n = 62, M = medal(n, { metal: 'bronze', face: 'red' }), s = new Buf(n, n + 2); if (ARMPIC[id]) { ARMPIC[id](s, n); M.blit(s.outline(INK), 0, 0); return M; }
+  if (id === 'spear' || id === 'bolt') { for (const [o, l, d] of [[-8, 17, 0], [8, 17, 0], [13, 9, 4]]) for (let i = 0; i < l; i++) { const q = Math.SQRT1_2, x = 28 - (6 - i - d) * q + o * q, y = 34 + (6 - i - d) * q + o * q; s.rect(x, y, 2, 1, KEYSLASH[i > l - 5 ? 3 : i > l * .45 ? 2 : i > l * .2 ? 1 : 0]); } } else sweep(s, 31, 14, 23.4, 168, 309, KEYSLASH);
   M.blit(s, 0, 0); if (id === 'hatchet') { const q = armAt(n, id, -62, 1, 7, 1), v = new Buf(n, n + 2); v.d.set(q.d); v.mirror(31); M.blit(v.outline(INK), 0, 0); M.blit(q.outline(INK), 0, 0); return M; }
   const q = armAt(n, id, -45, 1, id === 'flail' ? -7 : 0, id === 'flail' ? 7 : 0); if (id === 'flail') flyBall(q, 34.5, 27.5, 43.5, 33, 1.2); M.blit(hafted(q, -45), 0, 0); return M;
 }
@@ -95,7 +95,7 @@ function bigShield(b, c, kind) {
 }
 function blockKey() {
   const n = 50, M = medal(n, { face: 'steel' }), t = new Buf(n, n + 2); if (arm().off) { const q = new Buf(n, n + 2), w = armAt(n, 'hatchet', -58, .84, 5.5, 1); q.d.set(w.d); q.mirror(25); M.blit(q.outline(INK), 0, 0); M.blit(w.outline(INK), 0, 0); return M; }
-  const s = BAG.on.shield; if (['round', 'buckler', 'spike'].includes(s)) bigShield(t, 25, s); else drawShield(t, 25, 24.6, 14, .97, dressed({ ...BAG.on })); M.blit(t.outline(INK), 0, 0); return M;
+  const s = BAG.on.shield === 'crossbow' ? 'round' : BAG.on.shield; if (['round', 'buckler', 'spike'].includes(s)) bigShield(t, 25, s); else drawShield(t, 25, 24.6, 14, .97, dressed({ ...BAG.on })); M.blit(t.outline(INK), 0, 0); return M;
 }
 function bagKey() {
   const n = 36, M = medal(n, { rw: 3 }), b = new Buf(n, n + 2), c = ramp('#2e1b0f #4f3119 #7d5229 #a9743f #cf9d5e'), T = hex('#e8d08a');
@@ -159,9 +159,9 @@ const CAPS = (() => { try { return JSON.parse(localStorage.getItem('chertog-caps
 function keyKnown(a, add = 1) { if (add) { if ((CAPS[a] | 0) > 3) return; CAPS[a] = (CAPS[a] | 0) + 1; try { localStorage.setItem('chertog-caps', JSON.stringify(CAPS)); } catch (e) {} } MEDALS[a].el.classList.toggle('known', (CAPS[a] | 0) > 3); }
 /* прыжок и спуск мигают на обруче джойстика */
 let _nudge = 0; function nudge(d) { const r = $('ring'); r.dataset.v = d; clearTimeout(_nudge); _nudge = setTimeout(() => { r.dataset.v = ''; }, 200); }
-let _tired = false, _way = '', _hot = false;
+let _tired = false, _way = '', _hot = false, _artUp = false, _killUp = false;
 function syncKeys() {
-  keyIs('light', BAG.arm, () => lightKey(BAG.arm)); keyIs('heavy', BAG.arm, () => heavyKey(BAG.arm)); const A = arm(); keyIs('block', A.off ? BAG.arm : 'щ' + BAG.on.shield, blockKey, A.off ? 'Защита' : 'Щит');
+  const kill = killNow(); const held = arm().stake || BAG.arm, hand = arm().key || held; /* копьё улетело: на «Ударе» ладонь, на «Сильном» само копьё */ keyIs('light', kill ? 'kill' : hand, () => kill ? killKey() : lightKey(hand), kill ? 'Добить' : 'Удар'); if (kill !== _killUp) { _killUp = kill; MEDALS.light.el.classList.toggle('art', kill); } const up = artUpNow(), art = artId(); keyIs('heavy', up ? 'art' + art : held, () => up ? artKey(art) : heavyKey(held), up ? 'Приём' : 'Сильный удар'); if (up !== _artUp) { _artUp = up; MEDALS.heavy.el.classList.toggle('art', up); } const A = arm(); if (gunOn()) keyIs('block', xbKeyId(), xbKey, 'Выстрел'); else keyIs('block', A.off ? BAG.arm : 'щ' + BAG.on.shield, blockKey, A.off ? 'Защита' : 'Щит');
   keyIs('heal', P.flasks + '/' + flaskMax() + (G.taken.banv ? 'м' : ''), healKey); const tired = P.st <= 0; if (tired !== _tired) { _tired = tired; for (const a of ['light', 'heavy', 'roll']) MEDALS[a].el.classList.toggle('no', tired); }
   const hot = P.might >= 1; if (hot !== _hot) { _hot = hot; MEDALS.heavy.el.classList.toggle('hot', hot); }
   stirKeys(); const way = I.stick > .1 ? 'r' : I.stick < -.1 ? 'l' : ''; if (way !== _way) { _way = way; $('ring').dataset.h = way; }
@@ -209,11 +209,12 @@ function keycap(x, y, k) {
 }
 /* ячейки у левого нижнего края для клавиатуры и геймпада: оружие в руке и припас */
 const _cells = new Map();
-function cellArt(id, face) { const k = id + face; let c = _cells.get(k); if (!c) { c = medal(34, { face, rw: 3, seed: 5 }).canvas(); const q = c.getContext('2d'); q.drawImage(icon(id), 5, 5); if (GOODS[id]) { const s = new Buf(c.width, c.height); countSeat(s, 26, 28, 7.4); q.drawImage(s.canvas(), 0, 0); } _cells.set(k, c); } return c; }
+function cellArt(id, face) { const k = id + face; let c = _cells.get(k); if (!c) { c = medal(34, { face, rw: 3, seed: 5 }).canvas(); const q = c.getContext('2d'); q.drawImage(icon(id), 5, 5); if (GOODS[id] || id === 'shield:crossbow') { const s = new Buf(c.width, c.height); countSeat(s, 26, 28, 7.4); q.drawImage(s.canvas(), 0, 0); } _cells.set(k, c); } return c; }
 let _cellLit = null;
 function drawCells() {
-  if (V.touch || !hasCells()) return; const y = V.h - 41, q = BAG.quick && BAG.goods[BAG.quick] > 0 ? BAG.quick : '', pop = G.t - (G.pickT || -9) < .16 ? 1 : 0; let x = 6; g.drawImage(cellArt(BAG.arm, 'red'), x, y);
-  if (P.might >= 1) { g.globalAlpha = .55 + Math.sin(G.t * 4.2) * .4; g.drawImage(_cellLit = _cellLit || glowKey(34, KEYGLOW.heavy, 3).canvas(), x, y); g.globalAlpha = 1; } if (BAG.arms.length > 1) keycap(x - 1, y + 25, I.pad ? '↑' : 'G'); x += 38;
+  if (V.touch || !hasCells()) return; const y = V.h - 41, q = BAG.quick && BAG.goods[BAG.quick] > 0 ? BAG.quick : '', pop = G.t - (G.pickT || -9) < .16 ? 1 : 0; let x = 6; const up = artUpNow(), kill = killNow(); g.drawImage(kill ? artCell('kill') : up ? artCell(artId()) : cellArt(BAG.arm, 'red'), x, y);
+  if (P.might >= 1 || up || kill) { g.globalAlpha = .55 + Math.sin(G.t * 4.2) * .4; g.drawImage(_cellLit = _cellLit || glowKey(34, KEYGLOW.heavy, 3).canvas(), x, y); g.globalAlpha = 1; } if (BAG.arms.length > 1) keycap(x - 1, y + 25, I.pad ? '↑' : 'G'); x += 38;
+  if (gunOn()) { g.drawImage(cellArt('shield:crossbow', XB.dry > 0 ? 'red' : 'steel'), x, y - (XB.pop > .14 ? 1 : 0)); keycap(x - 1, y + 25, I.pad ? 'LB' : 'L'); drawText(g, XB.n, x + 27, y + 24 - (XB.pop > .14 ? 1 : 0), XB.n ? XB.pop > 0 ? XVEN[3] : CREAM : hex('#d0604a'), .5); x += 38; }
   if (q) { g.drawImage(cellArt(q, 'slate'), x, y - pop); keycap(x - 1, y + 25, I.pad ? 'Y' : 'R'); drawText(g, BAG.goods[q], x + 27, y - pop + 24, CREAM, .5); }
 }
 /* пламя у счёта углей: живое, чуть выше, когда углей прибыло */

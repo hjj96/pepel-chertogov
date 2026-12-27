@@ -45,7 +45,7 @@ function drawSplashes(X, Y, w, cx) {
 function drawBolt(w, gy) {
   const S = SKYFIRE; if (S.k < .02) return; g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, S.k * .8); const x0 = Math.round(S.x * w), top = gy - Math.min(280, gy + 8), q = lightSprite(176, '#6f8ea0'); g.drawImage(q, x0 - 176, top - 20); if (S.bolt && S.t < .22) { g.globalAlpha = 1; for (const [x, y, l, d] of S.bolt) { g.fillStyle = d ? '#b7cfdc' : '#f2fbff'; for (let i = 0; i < l; i++) g.fillRect(x0 + Math.round(x + (d || 0) * i * .8 + (hash2(y + i >> 2, S.seed, 1) - .5) * 5), top + y + i, d ? 1 : 2, 1); } } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
 }
-function skyStrike() { const S = SKYFIRE, R = rng(S.seed = Math.random() * 1e4 | 0); S.t = 0; S.x = R.range(.18, .82); S.clap = R.range(.9, 2); S.bolt = []; let x = 0; for (let y = 0; y < 150; y += 14) { S.bolt.push([x, y, 15, 0]); if (R() < .4) S.bolt.push([x, y, R.int(16, 40), R.pick([-1, 1])]); x += R.range(-9, 9); } }
+function skyStrike() { const S = SKYFIRE, R = rng(S.seed = Math.random() * 1e4 | 0); S.t = 0; S.v = 1; S.x = R.range(.18, .82); S.clap = R.range(.9, 2); S.bolt = []; let x = 0; for (let y = 0; y < 150; y += 14) { S.bolt.push([x, y, 15, 0]); if (R() < .4) S.bolt.push([x, y, R.int(16, 40), R.pick([-1, 1])]); x += R.range(-9, 9); } }
 
 /* ---------- светлячки и блуждающие огни ---------- */
 const FLIES = Array.from({ length: 26 }, (_, i) => ({ x: 560 + hash2(i, 1, 31) * 500, h: 12 + hash2(i, 2, 31) * 62, a: .4 + hash2(i, 3, 31) * .5, b: 1 + hash2(i, 4, 31), p: hash2(i, 5, 31) * 9, dx: 0, dy: 0 }));
@@ -59,7 +59,7 @@ function drawFlies(SX, SY, w) {
 function updAir(dt) {
   air = DEEP ? roomAir(dt) : airAt(G.cam.x); const S = SKYFIRE; S.t += dt;
   if (air.rain > .5 && G.mode === 'play') { if ((S.wait -= dt) < 0) { S.wait = rnd(13, 26); skyStrike(); } } if (S.clap > 0 && (S.clap -= dt) <= 0) snd('thunder', P.x, rnd(.6, 1));
-  const u = S.t; S.k = G.calm ? 0 : u < .07 ? 1 : u < .13 ? .25 : u < .2 ? .85 : Math.max(0, .7 - (u - .2) * 1.9);
+  const u = S.t; S.k = (G.calm ? 0 : u < .07 ? 1 : u < .13 ? .25 : u < .2 ? .85 : Math.max(0, .7 - (u - .2) * 1.9)) * (S.v ?? 1);
   for (const f of FLIES) { const x = f.x + Math.sin(G.t * f.a + f.p) * 24, d = x + f.dx - P.x, e = ground(f.x) - f.h + f.dy - P.y + 24, r = Math.hypot(d, e); if (r < 40 && Math.abs(P.vx) > 20) { f.dx += Math.sign(d || 1) * (40 - r) * dt * 5; f.dy += Math.sign(e || -1) * (40 - r) * dt * 3; } f.dx *= Math.exp(-.7 * dt); f.dy *= Math.exp(-.7 * dt); }
   /* души кружат над могилами; подойдёшь — нырнут в землю, отойдёшь — выглянут */
   for (const q of WISPS) { const T = G.t, o = q.i * 2.4 + q.x * .01, shy = Math.abs(P.x - q.x) < 34 && level(ground(q.x), 40); q.k += ((shy ? 0 : 1) - q.k) * Math.min(1, dt * (shy ? 5 : .7)); const x = q.x + Math.sin(T * .57 + o) * 13 + Math.sin(T * 1.31 + o * 1.7) * 5, y = ground(q.x) - q.h + Math.sin(T * .83 + o * 1.3) * 7 + Math.sin(T * 2.1 + o) * 2 + (1 - q.k) * 18; q.vx = q.px === undefined || dt <= 0 ? 0 : lerp(q.vx || 0, (x - q.px) / dt, .2); q.px = x; q.py = y; if (q.k > .5 && Math.random() < dt * 2.4) part(x + rnd(-3, 3), y - rnd(2, 12), rnd(-6, 6) - q.vx * .3, rnd(-16, -4), rnd(.4, .9), pick(FROSTY), { g: -14, drag: 1, glow: true, floor: false }); }

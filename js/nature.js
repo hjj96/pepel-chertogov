@@ -78,7 +78,7 @@ function drawTufts(row, X, Y, w) {
 }
 
 /* ---------- вороны ---------- */
-const RAVENS = [[468, 126], [802, heightAt(802) + 23], [1207, 0], [1444, 0], [1782, 0], [1930, 187], [2407, 192], [2518, 189]].map(([x, h], i) => ({ x0: x, h, i, x, y: 0, y0: 0, s: 'sit', t: i, face: i & 1 ? 1 : -1 }));
+const RAVENS = [[468, 126], [802, heightAt(802) + 23], [1207, 0], [1444, 0], [1930, 187], [2407, 192], [2518, 189]].map(([x, h], i) => ({ x0: x, h, i, x, y: 0, y0: 0, s: 'sit', t: i, face: i & 1 ? 1 : -1 }));
 const CROW = ramp('#0b0c10 #181c24 #2a313d #47515f'), BEAK = ramp('#4e4a3e #7a7462');
 function buildRavens() { for (const r of RAVENS) Object.assign(r, { y: r.y0, lk: 1, up: 0, ph: 0, bank: 0, buf: new Buf(48, 44), cv: document.createElement('canvas') }); }
 /* ворон: тело, хвост и голова на шее; крыло — плечо и кисть, кисть отстаёт от плеча. Взмах считается в объёме: посередине крыло видно ребром.

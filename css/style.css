@@ -55,6 +55,7 @@ b{font-weight:400;color:var(--ember)}
 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px}
 dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
 /* привал: слева кнопки, справа руны и приёмы */
+.ease{display:grid;gap:5px}.ease p{color:var(--dim);line-height:1.15;text-align:center;text-wrap:balance}
 .note{display:grid;gap:12px;align-content:start;min-width:0}
 #lore{display:grid;gap:8px}#lore>div{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;color:var(--dim)}#lore canvas{position:static;width:calc(25px*var(--rk));height:calc(30px*var(--rk))}#lore p{line-height:1.15}
 #help{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;line-height:1.15}#help div{display:block}#help :is(dt,dd){display:inline}#help dt::after{content:":"}
@@ -69,7 +70,7 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
 .packs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start}
 .packs h3{color:var(--dim);padding-top:.7em}
 .packs h3 small{display:block;font-size:1em;color:var(--ember)}
-.slots{display:grid;grid-template-columns:repeat(4,minmax(0,56px));gap:8px}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,56px));gap:8px}.slot{scroll-margin:6px 0 24px}
 .slot{position:relative;display:grid;place-items:center;min-height:0;aspect-ratio:1;padding:0}
 .slot canvas{position:static;inset:auto;width:var(--ic,48px);height:var(--ic,48px)}
 .slot i{position:absolute;right:5px;bottom:1px;font-style:normal;text-shadow:0 2px 0 #0b0c08,2px 0 0 #0b0c08,-2px 0 0 #0b0c08}
@@ -85,6 +86,7 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
 #about dd{display:flex;gap:3px;align-items:center}
 #about dd i{width:14px;height:8px;background:#35362e}#about dd i.on{background:var(--ember)}
 #b-bag{position:sticky;bottom:0;background:#1b1c16;box-shadow:0 0 0 6px #1b1c16,0 14px 0 8px #1b1c16}
+#sum.art{grid-column:1/-1;grid-row:3;flex-wrap:nowrap;gap:10px;align-items:center;color:var(--ink)}#sum.art canvas{position:static;flex:none;width:56px;height:56px}#sum.art b{color:#ffd975;font-weight:inherit}
 #about .state{color:var(--dim)}#about .state.on{color:var(--ember)}
 #about .nums{display:flex;flex-wrap:wrap;gap:0 14px;color:var(--dim)}#about .nums span{white-space:nowrap}#about .nums i{font-style:normal}#about .nums .up{color:#a9c84a}#about .nums .dn{color:#e0764f}
 
@@ -117,7 +119,8 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
 @keyframes now{from{opacity:.25}to{opacity:1}}
 /* руна силы полна: сильный удар тлеет */
 #btns button.hot .lit{animation:glow 1.5s ease-in-out infinite}@keyframes glow{0%,100%{opacity:.35}50%{opacity:1}}
-@media (prefers-reduced-motion:reduce){#btns button:is(.now,.hot) .lit{animation:none;opacity:1}}
+#btns button.art .lit{animation:glow .7s ease-in-out infinite}#btns .known.art span{opacity:1;transition:none}
+@media (prefers-reduced-motion:reduce){#btns button:is(.now,.hot,.art) .lit{animation:none;opacity:1}}
 #btns span{position:absolute;left:50%;top:100%;transform:translate(-50%,-4px);font-size:var(--cap,16px);line-height:1;color:var(--ink);text-shadow:0 2px 0 #0b0c08,0 -2px 0 #0b0c08,2px 0 0 #0b0c08,-2px 0 0 #0b0c08;transition:opacity 1s;pointer-events:none}
 #btns .known span{opacity:0}#btns .known.now span{opacity:1}
 #btns [data-a=light]{--n:62;--x:10;--y:24}
@@ -152,7 +155,7 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
 }
 @media (max-height:460px) and (min-width:560px){
   #pause .panel{width:min(100%,760px);overflow:hidden;grid-template-columns:minmax(0,250px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:4px 18px}#pause .pair{grid-template-columns:minmax(0,1fr);gap:4px;align-content:start}
-  .note{grid-column:2;grid-row:1/3;overflow:auto;padding:4px 6px 4px 0;scrollbar-width:thin;touch-action:pan-y}
+  .note{grid-column:2;grid-row:1/3;overflow:auto;padding:4px 6px 4px 0;scrollbar-width:thin;touch-action:pan-y}#ease-say{display:none}
 }
 /* телефон стоя: ячейки прокручиваются сами, а герой, подпись и кнопка всегда на виду */
 @media (max-width:539px),(max-width:639px) and (min-height:461px){
@@ -214,3 +217,8 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
 /* ночь падения: сумки, рога и припасов ещё нет */
 #b-skip{display:none}.night #b-skip{display:block}.night :is(#b-gear,#t-item,#btns [data-a=heal],#b-reset,#pause .open-bag){display:none!important}
 .scene #touch{opacity:0;pointer-events:none}.scene #b-pause{opacity:.4}
+/* приём оружия: строка под героем; на лежачем телефоне — только знак и имя */
+.show.arms{grid-template-rows:repeat(3,max-content)}
+@media (min-width:640px) and (min-height:461px){.show.arms #doll{height:184px}.show.arms #about{min-height:0}}
+@media (min-width:760px) and (max-height:460px){.show.arms #doll{height:156px}}
+@media (min-width:540px) and (max-height:460px){.show.arms{grid-template-rows:max-content 1fr}.show.arms #about{grid-row:1/3}#sum.art{grid-column:1;grid-row:2;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.05}#sum.art canvas{width:42px;height:42px}#sum.art .say{display:none}}

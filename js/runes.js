@@ -110,9 +110,9 @@ function drawHeroStone(X, Y, dt) {
   const S = H.S, t = H.t += dt, hp = clamp(P.hp / maxHp(), 0, 1), st = clamp(P.st / maxSt(), 0, 1), M = clamp(P.might || 0, 0, 1);
   if (hp < H.was - .004) { const n = clamp((H.was - hp) * 60, 3, 16); for (let i = 0; i < n; i++) spark3(H, HEROX + lerp(hp, H.was, Math.random()) * hl, HPY + rnd(1, 7), rnd(-14, 34), rnd(-58, -8), RUNELIT.hp, rnd(.35, .8), { g: 190 }); } H.was = hp;
   H.hp = pour(H.hp, hp, dt, 46, hl); H.st = pour(H.st, st, dt, 90, sl); H.str += clamp(M - H.str, -4 * dt, .9 * dt);
-  const low = hp < .3 && P.state !== 'die', beat = low ? (G.beat || 0) : 0, spent = P.st <= 4, full = M >= 1 && H.str >= .999;
+  const low = hp < .3 && P.state !== 'die', beat = low ? (G.beat || 0) : 0, spent = P.st <= 4, full = M >= 1 && H.str >= .999, half = M >= ART.cost - .001;
   _half ^= 1; const dl = relit(H, 1, dt); if (dl) {
-    S.live([null, { L: H.hp, C: clamp(P.chip / maxHp(), 0, 1), T: RUNELIT.hp, E: RUNELIT.ember, len: hl, flow: 13, glow: beat * 1.6, warm: P.rally > 0 ? .35 + Math.sin(t * 16) * .9 : 0 }, { L: spent ? Math.max(H.st, .001) : H.st, C: 0, T: spent && Math.sin(t * 22) > 0 ? RUNELIT.str : RUNELIT.st, E: RUNELIT.st, len: sl, flow: 20, glow: spent ? .6 : 0, warm: 0 }, { L: full ? 2 : H.str, C: 0, T: RUNELIT.str, E: RUNELIT.str, len: 22, flow: 0, glow: full ? 1 + Math.sin(t * 5.2) * .9 : 0, warm: 0, rune: true }], dl, t);
+    S.live([null, { L: H.hp, C: clamp(P.chip / maxHp(), 0, 1), T: RUNELIT.hp, E: RUNELIT.ember, len: hl, flow: 13, glow: beat * 1.6, warm: P.rally > 0 ? .35 + Math.sin(t * 16) * .9 : 0 }, { L: spent ? Math.max(H.st, .001) : H.st, C: 0, T: spent && Math.sin(t * 22) > 0 ? RUNELIT.str : RUNELIT.st, E: RUNELIT.st, len: sl, flow: 20, glow: spent ? .6 : 0, warm: 0 }, { L: full ? 2 : H.str, C: 0, T: RUNELIT.str, E: RUNELIT.str, len: 22, flow: 0, glow: full ? 1 + Math.sin(t * 5.2) * .9 : half ? .5 + Math.sin(t * 3.1) * .35 : 0, warm: 0, rune: true }], dl, t);
     seep(H, H.hp, dl, { beat, low, all: P.state === 'die' });
   }
   g.drawImage(H.cv, X, Y);
@@ -129,10 +129,18 @@ function drawTimer(x, y, u, kind) {
     if (kind === 'fire') { b.blit(Buf.art(['..r..', '.rr..', '.rqr.', 'rqyqr', 'rqwyr', '.rqr.'], { r: hex('#a8371a'), q: hex('#ec7a26'), y: hex('#ffc85a'), w: hex('#fff3c4') }), 5, 4); } else b.blit(Buf.art(['.ddd..', 'dllhd.', 'dlhlld', 'mmmmmm', '.dddd.'], { d: hex('#6b3a16'), l: hex('#c98a3a'), h: hex('#ffd98a'), m: hex('#e8a23a') }), 4, 5); q = b.canvas(); TIMER3.set(kind, q); }
   g.drawImage(q, x, y); const T = kind === 'fire' ? RUNELIT.str : RUNELIT.st, n = 36, blink = u < .16 && Math.sin(G.t * 14) < 0; g.fillStyle = css(T[blink ? 3 : 5]); for (let i = 0; i < n * u; i++) { const a = -Math.PI / 2 - i / n * TAU; g.fillRect(x + rn(7 + Math.cos(a) * 6), y + rn(7 + Math.sin(a) * 6), 1, 1); }
 }
+/* рожок в ряду: 0 — пустой, 1 — костяной, 2 — с медью цвергов */
+const HORNPIP = [];
+function hornPip(k) {
+  if (!HORNPIP[k]) { const w = HORNART.bone, m = k === 2 ? HORNART.copper : HORNART.bronze, f = HORNART.mead, b = new Buf(14, 13), dull = ramp('#1c1d18 #26271f #31322a #3e4036 #4b4d42');
+    b.blit(Buf.art(['.......fFFf.', '......nMLLMn', 'h......mMMn.', 'gn....3454..', '.22...3453..', '.232.23453..', '..23323443..', '..1233443...', '...1233321..', '....11221...'], { 1: w[1], 2: w[2], 3: w[3], 4: w[4], 5: w[5], n: m[1], m: m[2], M: m[3], L: m[4], g: m[2], h: m[4], f: f[2], F: f[3] }), 1, 1); b.outline(INK);
+    HORNPIP[k] = (k ? b : b.map(c => c === INK ? c : tn(dull, Math.min(4, ((c & 255) * .3 + (c >> 8 & 255) * .55 + (c >> 16 & 255) * .15) / 255 * 5 | 0)))).canvas(); }
+  return HORNPIP[k];
+}
 function drawShelf(x, y, dt) {
-  const x0 = x; if (!V.touch) { const c = G.taken.banv ? SPR.hornC : SPR.horn; for (let i = 0; i < flaskMax(); i++) g.drawImage(i < P.flasks ? c : SPR.hornOff, x + i * 14, y + 1); x += flaskMax() * 14 + 4; }
-  if (MOD.ninth) { drawNine(x + 1, y + 3, dt); x += 45; } if (P.burn > 0) { drawTimer(x, y - 1, Math.min(1, P.burn / 40), 'fire'); x += 17; } if (P.fed > 0) { drawTimer(x, y - 1, Math.min(1, P.fed / 45), 'cake'); x += 17; }
-  return x > x0 ? 14 : 0;
+  const x0 = x; if (!V.touch) { for (let i = 0; i < flaskMax(); i++) g.drawImage(hornPip(i < P.flasks ? G.taken.banv ? 2 : 1 : 0), x - 1 + i * 14, y); x += flaskMax() * 14 + 4; }
+  if (MOD.ninth) { drawNine(x + 1, y + 3, dt); x += 45; } if (P.burn > 0) { drawTimer(x, y - 1, Math.min(1, P.burn / 40), 'fire'); x += 17; } if (P.fed > 0) { drawTimer(x, y - 1, Math.min(1, P.fed / 45), 'cake'); x += 17; } x = elShelf(x, y - 1);
+  return x > x0 ? V.touch ? 14 : 16 : 0;
 }
 
 /* ---------- камень владыки: его имя рунами, под ним — трещина равновесия от середины к краям ---------- */
@@ -165,7 +173,7 @@ function drawLordStone(b, dt) {
     H.out += dt; if (!H.bits && H.out > .34) H.bits = splinter3(S, 7); if (!H.bits) g.drawImage(H.cv, x + rn(Math.sin(t * 80) * .7), y);
     for (const q of H.bits || []) { const u = Math.max(0, H.out - .3 - q.d); if (!u) { g.drawImage(q.cv, x + q.a + rn(Math.sin(t * 70 + q.a) * .6 * smooth(H.out * 2)), y); continue; } g.globalAlpha = clamp(1.3 - u * 1.5, 0, 1); g.save(); g.translate(x + q.a + q.w / 2 + q.k * u, y + S.h / 2 + q.v * u + 230 * u * u); g.rotate(Math.round(q.r * u * 8) / 8); g.drawImage(q.cv, -q.w / 2 | 0, -S.h >> 1); g.restore(); } g.globalAlpha = 1;
   } else g.drawImage(H.cv, x, y);
-  sparks3(H, x, y, dt); const ty = y - 12; if (H.out < .5) { drawText(g, b.title || 'Хрунгнир, Каменное Сердце', x + 6, ty); if (G.t - b.dmgT < 1.5) drawText(g, b.lastDmg, x + S.w - 6, ty, CREAM, 1); }
+  if (!b.dead) elRow(b, x + S.w / 2, V.land ? y - 3 : y + S.h + 14); sparks3(H, x, y, dt); const ty = y - 12; if (H.out < .5) { drawText(g, b.title || 'Хрунгнир, Каменное Сердце', x + 6, ty); if (G.t - b.dmgT < 1.5) drawText(g, b.lastDmg, x + S.w - 6, ty, CREAM, 1); }
 }
 
 /* ---------- большие руны: на камнях у очага и в воздухе над боем ---------- */
@@ -194,10 +202,11 @@ function stepSigns(dt) { if (!G.signs.length) return; for (const q of G.signs) {
 /* ---------- накал: попадания и отбитые удары наполняют руну силы; полная уходит в один сильный удар ---------- */
 const MIGHT = { hit: .068, parry: .2, crit: .12, keep: 9, hold: 24, k: 1.5 };
 function might(n) {
-  if (P.state === 'die' || !(n > 0)) return; const was = P.might || 0; P.might = Math.min(1, was + n); P.mightT = 0; if (was >= 1 || P.might < 1) return;
+  if (P.state === 'die' || !(n > 0)) return; const was = P.might || 0; P.might = Math.min(1, was + n); P.mightT = 0; if (was < ART.cost && P.might >= ART.cost && P.might < 1) halfRune(); if (was >= 1 || P.might < 1) return;
   snd('gem5', undefined, .5); buzz('hit'); signAt('str', 0, -58, { who: P, z: .62, d: .8 }); lamp(P.x, P.y - 24, 70, '#ffb04a', .3); if ((G.seen.might | 0) < 3) { G.seen.might = (G.seen.might | 0) + 1; FX.text(P.x, P.y - 84, V.touch ? 'Руна полна: бей «Сильным»!' : I.pad ? 'Руна полна: бей тяжёлым, RT!' : 'Руна полна: бей тяжёлым, K!', RUNELIT.str[6]); }
 }
-function coolMight(dt) { P.mightT = (P.mightT || 0) + dt; if (P.might > 0 && P.mightT > (P.might >= 1 ? MIGHT.hold : MIGHT.keep)) P.might = Math.max(0, P.might - .06 * dt); }
+/* половина руны, скопленная на приём, сама не остывает */
+function coolMight(dt) { P.mightT = (P.mightT || 0) + dt; if (P.might > 0 && P.mightT > (P.might >= 1 ? MIGHT.hold : MIGHT.keep)) P.might = Math.max(P.might >= ART.cost ? ART.cost : 0, P.might - .06 * dt); }
 /* сильный удар забирает накал; всех, кого он заденет одним взмахом, бьёт одинаково */
 function runeBlow(a) { if (!a.heavy) return 1; if (P.might >= 1) { P.might = 0; P.blowH = P.hits; } return P.hits && P.blowH === P.hits ? MIGHT.k : 1; }
 function runeStruck(x, y, dir) { signAt('str', x + dir * 5, y - 6, { d: .7, hit: true, in: .12, dir }); FX.ring(x, y, 46, '#ffcf6a', .3); FX.ring(x, y, 28, '#fff3c4', .18); lamp(x, y, 130, '#ffa53a', .34); FX.embers(x, y, 16, 110); snd('gem2', x, .7); snd('stone', x, .9); snd('flame', x, .5); shake(3.4); buzz('big'); }
@@ -247,7 +256,7 @@ function stirAltar(dt) {
 function risen3() { (G.risen || []).forEach((k, i) => later(.35 + i * .7, () => { signAt(k, 0, -64, { who: P, d: 1.25, many: true }); lamp(P.x, P.y - 24, 80, k === 'hp' ? '#ff7a5a' : k === 'st' ? '#b8e06a' : '#ffb04a', .5); snd('gem' + (2 + i * 2), P.x, .6); })); G.risen = null; }
 
 /* ---------- на привале: что значит каждая руна ---------- */
-const LORE3 = [['hp', 'Жизнь', 'вытекает из ран. Рог вернёт её в камень.'], ['st', 'Выносливость', 'уходит на удары, кувырок и щит. Отдышись, и она вернётся.'], ['str', 'Сила', 'копится от ударов и парирований. Полная руна делает сильный удар в полтора раза крепче.']];
+const LORE3 = [['hp', 'Жизнь', 'вытекает из ран. Рог вернёт её в камень.'], ['st', 'Выносливость', 'уходит на удары, кувырок и щит. Отдышись, и она вернётся.'], ['str', 'Сила', 'копится от ударов и парирований. Половины хватит на приём: держи щит и бей сильным. Полная руна делает сильный удар в полтора раза крепче.']];
 function runeTile(kind) {
   const w = 25, h = 30, S = new Slab(w, h), R = RUNE3[kind], x0 = w - R[0].length >> 1, y0 = h - R.length >> 1; S.hew((x, y) => { const a = Math.min(x, w - 1 - x), c = Math.min(y, h - 1 - y); return a >= 1 && c >= 1 && a + c >= 6; }, 9 + R.length); R.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') S.cut(x0 + x, y0 + y, 1, .5); }); S.finish();
   for (let i = 0; i < 40; i++) S.live([null, { L: 2, C: 0, T: RUNELIT[kind], E: RUNELIT[kind], len: 20, flow: 0, glow: .5, warm: 0, rune: true }], 1 / 20, 1); return S.img.canvas();

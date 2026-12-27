@@ -107,7 +107,7 @@ function tombFoes() {
     /* зал спящих: один шатается, трое ждут в нишах */
     new Draugr(602, { look: 'draugrRed', on: F1, keepTo: [470, 740] }), new Laid(488, { look: 'draugrMane', on: F1 }), new Laid(721, { look: 'draugrOld', on: F1, after: 1, face: -1 }), new Laid(954, { helm: 1, on: F1, after: 1 }),
     /* лестница: сюда скатится валун */
-    new Levy(1392, { on: WAY1B.at(1392) }), new Draugr(1516, { look: 'draugrBand', on: WAY1B.at(1516) }),
+    new Levy(1392, { on: WAY1B.at(1392) }), new Archer(1428, { on: WAY1B.at(1428) }), new Draugr(1516, { look: 'draugrBand', on: WAY1B.at(1516) }),
     /* дно провала: на двоих упадёт ладья */
     new Draugr(2076, { sleep: 1, on: F4 }), new Draugr(2214, { look: 'draugrOld', sleep: 1, on: F4 }), new Berserk(2350, { on: F4 }),
     /* башня */
@@ -131,7 +131,7 @@ Object.assign(CHARMS, {
 });
 const TOMBLOOT = {
   CHESTS: [{ id: 'k1', x: 2494, h: F2, loot: 'head:great' }, { id: 'k2', x: 196, h: F2, loot: 'band' }, { id: 'k3', x: 226, h: F4, loot: 'seax' }],
-  FINDS: [{ id: 'kf1', x: 1294, h: 593, loot: 'embers', n: 150 }, { id: 'kf2', x: 812, h: F1 + 46, loot: 'pot', n: 2 }, { id: 'kf3', x: 1130, h: F3, loot: 'embers', n: 90 }, { id: 'kf4', x: 2476, h: TW3, loot: 'cake', n: 2 }, { id: 'kf5', x: 974, h: F2, loot: 'oil', n: 2 }, { id: 'kf6', x: 1938, h: F4, loot: 'embers', n: 110 }],
+  FINDS: [{ id: 'kf1', x: 1294, h: 593, loot: 'embers', n: 150 }, { id: 'kf2', x: 812, h: F1 + 46, loot: 'pot', n: 2 }, { id: 'kf3', x: 1130, h: F3, loot: 'embers', n: 90 }, { id: 'kf4', x: 2476, h: TW3, loot: 'cake', n: 2 }, { id: 'kf5', x: 974, h: F2, loot: 'rime', n: 2 }, { id: 'kf6', x: 1938, h: F4, loot: 'embers', n: 110 }],
 };
 for (const k in TOMBLOOT) for (const q of TOMBLOOT[k]) LOOTIDS.push(q.id);
 /* on — высота пола, h — от пола до знаков */

@@ -23,7 +23,7 @@ function updMire(dt) {
 
 /* ---------- трясина ---------- */
 /* стоишь — уходишь вниз; шагом из неё не выйти, только рывком вверх, и чем глубже, тем короче рывок. Пузыри на зелёной лужайке — единственная честная вывеска */
-const MUD = { rate: 14, grip: 7, max: 36, bub: [], next: 1 }, mireOf = x => PITS.find(p => p.mire && x > p.x0 && x < p.x1), onEarth = (x, y) => y > ground(x) - 3;
+const MUD = { rate: 14, grip: 7, max: 36, bub: [], next: 1 }, mireOf = x => PITS.find(p => p.mire && !p.ice && x > p.x0 && x < p.x1), onEarth = (x, y) => y > ground(x) - 3;
 function bubble(x, d = 2, r = 2.4) { if (MUD.bub.length < 26) MUD.bub.push({ x, d, r: r * rnd(.7, 1.15), t: 0, T: rnd(.35, .8) }); }
 const MIREHOOKS = {
   /* сколько от своей скорости герой сохраняет: вброд — три четверти, в трясине — почти ничего */
@@ -41,7 +41,7 @@ function swallow(p) { P.spiked = p; P.vx = P.vy = 0; if (P.state !== 'die') kill
 ANIM.mired = [K(0, { ln: -4, hx: 0, hy: 2, hdx: -2, hdy: -2, nod: -16, ax: 6, ay: -19, ab: -3, wa: -84, bx: 9, by: -20, bb: 3, op2: 1, f1x: 5, f2x: -5 }), K(.4, { ln: 3, hx: 1, hy: 2, hdx: -1, hdy: -3, nod: -22, ax: 9, ay: -20, ab: -3, wa: -66, bx: 6, by: -23, bb: 2, op2: 1, f1x: 4, f2x: -5 }), K(.85, { ln: -3, hx: -1, hy: 2, hdx: -2, hdy: -3, nod: -24, ax: 4, ay: -21, ab: -3, wa: -98, bx: 9, by: -24, bb: 1, op2: 1, f1x: 5, f2x: -4 }), K(1.4, { ln: 1, hx: 0, hy: 2, hdx: -2, hdy: -3, nod: -26, ax: 6, ay: -22, ab: -3, wa: -88, bx: 7, by: -26, bb: 1, op2: .9, f1x: 5, f2x: -4 }), K(2.3, { ln: 0, hx: 0, hy: 2, hdx: -2, hdy: -3, nod: -26, ax: 5, ay: -22, ab: -3, wa: -90, bx: 7, by: -27, bb: 1, op2: .1, f1x: 5, f2x: -4 })];
 function updMud(dt) {
   if (P.spiked && P.spiked.mire) { P.y += (P.t < 1.1 ? 13 : 9) * dt; if (P.y < 92 && Math.random() < dt * 9) bubble(P.x + rnd(-9, 9), rnd(1, 6)); P.inv = 1; }
-  if ((MUD.next -= dt) < 0) { MUD.next = rnd(.3, 1.1); for (const p of PITS) if (p.mire && Math.abs(p.x0 - P.x) < 420) bubble(rnd(p.x0 + 6, p.x1 - 6), rnd(1, 11), rnd(1.4, 2.8)); }
+  if ((MUD.next -= dt) < 0) { MUD.next = rnd(.3, 1.1); for (const p of PITS) if (p.mire && !p.ice && Math.abs(p.x0 - P.x) < 420) bubble(rnd(p.x0 + 6, p.x1 - 6), rnd(1, 11), rnd(1.4, 2.8)); }
   for (const b of MUD.bub) { b.t += dt; if (b.t > b.T && !b.pop) { b.pop = true; if (Math.abs(b.x - P.x) < 200 && Math.random() < .5) snd('drip', b.x, .35); } } MUD.bub = MUD.bub.filter(b => b.t < b.T + .22);
 }
 /* пузырь надувается, блестит и лопается кружком */
@@ -53,7 +53,7 @@ function bogMid(X, Y, w, dt, SX, SY) {
   drawHomes(X, Y, w); drawBerries(X, Y, w, 1); drawLine(X, Y, w); const y0 = Y(0); drawMire(X, Y, w); mirrorOf(P, SX, SY, y0); for (const f of G.foes) if (Math.abs(X(f.x) - w / 2) < w / 2 + 60 && !f.apart) mirrorOf(f, SX, SY, y0, .44); for (const n of NPCS) if (Math.abs(X(n.x) - w / 2) < w / 2 + 60) mirrorOf(n, SX, SY, y0, .4);
   FIRES.forEach((f, i) => { if (f.land === 'bog' && G.fires[i] && Math.abs(X(f.x) - w / 2) < w / 2 + 40) glowPath(X, Y, f.x, '#ffb45a', .9, { w: 9, n: 18 }); }); drawRipples(X, Y, w, dt); drawGlints(X, Y, w, x => wetAt(clamp(x | 0, 0, LEVEL_W - 1)), { L: 130 });
 }
-function bogFront(X, Y, w, dt, SX, SY) { drawBarbs(SX, SY); drawMud(X, Y, w); }
+function bogFront(X, Y, w, dt, SX, SY) { drawBarbs(SX, SY); drawMud(X, Y, w); drawFloes(SX, SY); }
 function bogUpd(dt) { updMire(dt); updMud(dt); updHut(dt); stepHomes(dt); lureUpd(dt); updWake(dt); updSteed(dt); updHelga(dt); }
 /* под крышей чертога выше головы не прыгнешь: путь наверх один — через пролом */
 const bogLid = (x, y0, y) => { if (x < FEAST.x0 + 4 || x > FEAST.x1 - 4 || holed(x, .6)) return false; const c = feastRidge(x) - 13; return y0 > -c + 40 && y - 46 < -c; };

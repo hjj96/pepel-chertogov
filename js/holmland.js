@@ -67,7 +67,7 @@ class SootDog extends Warg {
 const SOOTGORE = ramp('#3a322f #8d837b #ff9433'), SOOTFLAKE = ramp('#5d5550 #8d837b #b8b0a8'), sootDog = (x, o) => new SootDog(x, o), rickTop = x => 6 + 58 * (.28 + .72 * (1 - Math.pow(Math.min(1, Math.abs(x - 3074) / 31), 1.61)));
 function holmFoes() {
   resetDice(); resetHoth(); resetProwl(); if (G.taken.cat > 2) G.taken.catgone = 1; if (G.taken.goat && !G.taken.goathorn) giftDrop('goathorn'); if (G.taken.dice && !G.taken.hdie) giftDrop('hdie');
-  return [new Ashen(392, { pile: true }), new Ashen(222, { pile: true }), new Ashen(1056, { pile: true }), new Archer(1180, { ledge: ledge('look'), sight: 180 }), sootDog(1232), sootDog(1270), new Ashen(1604, { pile: true }), new Ashen(1782, { pile: true }), new Torcher(2392, { ledge: ledge('rforg'), sight: 200 }), new Ashen(2232, { pile: true }), new Corbie(2850, { high: 91 }), new Levy(2905), new Ashen(2990, { pile: true }), new Torcher(3024, { sight: 150 }), new Berserk(3172, { sight: 135 }), ...lordOfHolm()];
+  return [new Ashen(392, { pile: true }), new Ashen(222, { pile: true }), new Ashen(1056, { pile: true }), new Archer(1180, { ledge: ledge('look'), sight: 180 }), sootDog(1232), sootDog(1270), new Ashen(1604, { pile: true }), new Ashen(1782, { pile: true }), new Torcher(2392, { ledge: ledge('rforg'), sight: 200 }), new Ashen(2232, { pile: true }), new Archer(2872, { ledge: ledge('rbarn'), sight: 210 }), new Corbie(2826, { high: 91 }), new Levy(2905), new Ashen(2990, { pile: true }), new Torcher(3024, { sight: 150 }), new Berserk(3172, { sight: 135 }), ...lordOfHolm()];
 }
 /* ---------- утварь: тоже побывала в огне ---------- */
 const lumOf = c => ((c & 255) * .34 + (c >> 8 & 255) * .54 + (c >> 16 & 255) * .12) / 255;

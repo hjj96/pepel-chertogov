@@ -66,7 +66,7 @@ async function enterLand(id, fresh) {
     const L = have && have.live; if (!fresh && L && L.rests === G.rests && L.foes.length + L.props.length) { Object.assign(G, { foes: L.foes, props: L.props, chests: L.chests, loot: L.loot, bits: L.bits, traps: L.traps || [], posts: L.posts || [] }); refill(LEDGES, L.ledges); Object.assign(CRADLE, L.cradle); resetLife(); } else { const n = G.rests; spawnFoes(); G.rests = n; }
   } else if (fresh) spawnFoes();
 }
-function clearScene() { DAWNS.length = 0; Object.assign(G, { signs: [], parts: [], orbs: [], waves: [], bits: [], spots: [], shots: [], rocks: [], floats: [], glints: [], bursts: [], rings: [], cuts: [], lamps: [], bombs: [], patches: [], flames: [], hurls: [], graves: [], brands: [], read: null, lesson: null, tip: null, inBoss: false, heart: null }); P.burn = P.burn || 0; P.held = null; G.traps = []; G.posts = []; }
+function clearScene() { DAWNS.length = 0; for (const q of FLOES) q.p.ice = false; FLOES.length = 0; WEBF.length = 0; for (const q of RICKS) q.t = 0; clearEl(P); Object.assign(G, { signs: [], parts: [], orbs: [], waves: [], bits: [], spots: [], shots: [], rocks: [], floats: [], glints: [], bursts: [], rings: [], cuts: [], lamps: [], bombs: [], patches: [], flames: [], hurls: [], graves: [], brands: [], read: null, lesson: null, tip: null, inBoss: false, heart: null }); P.burn = P.burn || 0; P.held = null; G.traps = []; G.posts = []; }
 
 /* где стоять камере, когда герой только что появился */
 const camAt = x => clamp(LAND.eyeX ? LAND.eyeX(x) : x, V.w / 2, LEVEL_W - V.w / 2);

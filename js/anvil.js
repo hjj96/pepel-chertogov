@@ -163,7 +163,7 @@ function breakStep(dir = -1) { if (!STEP.on) return; STEP.on = false; const s = 
 
 class Brokk extends Champion {
   constructor(x, o = {}) {
-    super('brokk', x, 'brokk', Object.assign({ title: 'Брокк, хозяин кузни', fell: ['БРОКК', 'ОКАМЕНЕЛ'], voice: 'brokk', hpMax: 1480, poiseMax: 168, r: 24, mid: 40, tall: 100, pad: 40, souls: 1500, eyeC: '#ffc070', kneelT: [.42, 2.75, 3.4], recoilT: 1.2, reelT: 1.06, gore: C.blood }, o), [440, 330, 200, 270]);
+    super('brokk', x, 'brokk', Object.assign({ title: 'Брокк, хозяин кузни', fell: ['БРОКК', 'ОКАМЕНЕЛ'], voice: 'brokk', hpMax: 1720, poiseMax: 196, r: 24, mid: 40, tall: 100, pad: 40, souls: 1500, eyeC: '#ffc070', kneelT: [.42, 2.75, 3.4], recoilT: 1.2, reelT: 1.06, gore: C.blood }, o), [440, 330, 200, 270]);
     this.cyc = v => cycOf(v, 3.1); this.slow = 1.25; this.gap = 92; this.heat = 0; this.sore = 0; this.stage = 0; this.barkT = 0; this.stoneK = undefined; this.lift = this.state === 'sleep' ? -STEPH : 0;
   }
   pace() { return this.state === 'atk' ? this.phase === 2 ? 1.1 : 1.02 : 1; }

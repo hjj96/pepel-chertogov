@@ -22,6 +22,10 @@ function twice(s) {
   } return o;
 }
 /* поворот вокруг хвата (px,py) по увеличенной копии: клинок и камни остаются ровными под любым углом */
+/* масло на клинке героя: подменяет рисунок оружия, его ставит coats.js */
+let COATB = null; const bladeOf = (L, W) => COATB && L === P.L ? COATB(W) : W.b;
+/* оружие, у которого меняется облик, само говорит, каково оно сейчас */
+const toolOf = L => L.fx?.tool ? L.fx.tool(null, L) : WEAPON[L.weapon];
 function spin(b, src, x, y, px, py, ang, sc = 1, tint = null, wl = 1) {
   const q = src.w * src.h > 1100 ? 4 : 8, hi = src.hi || (src.hi = q === 4 ? twice(twice(src)) : twice(twice(twice(src))));
   b.blitRot(hi, x, y, px * q, py * q, ang, sc * wl / q, sc / q, tint);
@@ -167,7 +171,7 @@ function ribbon(b, s, x, y, a, len, wl = 1) {
 function halo(b, X, Y, r, c, back) {
   const [hi, lo] = TRAIL[c] || TRAIL.sword, n = Math.ceil(r.tail * r.rx / .6); if (r.tail < .05) return;
   for (let i = n; i >= 0; i--) {
-    const u = i / n, q = r.a + u * r.tail, s = Math.sin(q); if (s < 0 !== back) continue; const c0 = Math.cos(q) * r.f, th = .46 * Math.pow(1 - u, 1.2) + .03;
+    const u = i / n, q = r.a + u * r.tail, s = Math.sin(q); if (s < 0 !== back || r.skip && u * r.tail < r.skip) continue; const c0 = Math.cos(q) * r.f, th = (r.th || .46) * Math.pow(1 - u, 1.2) + .03;
     for (let e = 0; e <= th; e += .6 / r.rx) { const x = X + c0 * r.rx * (1 - e) | 0, y = Y + s * r.ry * (1 - e) | 0; if (x < 0 || y < 0 || x >= b.w || y >= b.h) continue; const edge = e < 1.6 / r.rx, al = (edge ? 70 + 175 * (1 - u) : 130 * (1 - u) * (1 - e / th * .6)) * (back ? .7 : 1); if (al > 14) veil(b.d, y * b.w + x, edge ? hi : lo, al | 0); }
   }
 }
@@ -218,7 +222,7 @@ function rigOf(X, Y, p, L) {
   /* кисть не уходит в землю, даже когда тело лежит */
   const lowY = p.low || flat, arm = (S, T, q) => { const a = bones(S[0], S[1], T[0], rot && !p.airy ? Math.min(T[1], Y + lowY(T[0] - X) - 1.6 * k) : T[1], bn.up * k, bn.fore * k, q < 0 ? -1 : 1, 5 * k); return [[qz(a[0]), qz(a[1])], [qz(a[2]), qz(a[3])]]; };
   /* бьющая рука ведёт оружие, вторая находит на нём свой хват */
-  const W = L.weapon && WEAPON[L.weapon], armed = W && !p.bare, wk = L.wk || 1, fl = p.flat || 0, fa = (p.wa + rot) * RAD, fc = Math.cos(fa), fs = Math.sin(fa) * (1 - fl * .74), wl0 = clamp((p.wl ?? 1) * (fl > .01 ? Math.hypot(fc, fs) : 1), .2, 1), aim = fl > .01 ? Math.atan2(fs, fc) / RAD : p.wa + rot, low = lowY, gk = p.gk || 0, held = (T, x, y) => gk && x !== undefined ? [lerp(T[0], X + x, gk), lerp(T[1], Y + y, gk)] : T, [E1, H1] = arm(S1, held(at(cx + p.ax * k, cy + p.ay * k), p.g1x, p.g1y), p.ab);
+  const W = L.fx?.tool ? L.fx.tool(p, L) : L.weapon && WEAPON[L.weapon], armed = W && !p.bare, wk = L.wk || 1, fl = p.flat || 0, fa = (p.wa + rot) * RAD, fc = Math.cos(fa), fs = Math.sin(fa) * (1 - fl * .74), wl0 = clamp((p.wl ?? 1) * (fl > .01 ? Math.hypot(fc, fs) : 1), .2, 1), aim = fl > .01 ? Math.atan2(fs, fc) / RAD : p.wa + rot, low = lowY, gk = p.gk || 0, held = (T, x, y) => gk && x !== undefined ? [lerp(T[0], X + x, gk), lerp(T[1], Y + y, gk)] : T, [E1, H1] = arm(S1, held(at(cx + p.ax * k, cy + p.ay * k), p.g1x, p.g1y), p.ab);
   /* угол оружия идёт мелкой ступенью: чем оно длиннее, тем мельче */
   const st = fine ? .05 : k > 1.6 ? .75 : 1.5, wa = rn((armed ? laid(aim, H1[1], W.len * wk * wl0, (W.hw || .5) * wk, Y + 1.5 + (p.dig || 0) * k, low, W.hb) : p.wa + rot) / st) * st * RAD, two = armed ? clamp(p.two || 0, 0, 1) : 0;
   let wl = wl0; if (armed && W.squat) { const s = Math.sin(wa), room = Y + 1.5 + low(H1[0] + Math.cos(wa) * W.len * wk - X) - H1[1] - Math.abs(Math.cos(wa)) * W.hw * wk; if (s > .1 && s * W.len * wk * wl > room) wl = clamp(room / (s * W.len * wk), .34, wl); }
@@ -257,7 +261,7 @@ function drawHuman(b, X, Y, p, L, sim) {
   /* всё, что ниже земли, скрыто в ней */
   const under = (H, a, len, hw = 0) => { const x1 = H[0] + Math.cos(a) * len, y1 = H[1] + Math.sin(a) * len, m = 8 + hw; if (y1 + hw > Y) for (let x = Math.max(0, rn(Math.min(H[0], x1) - m)), n = Math.min(b.w, rn(Math.max(H[0], x1) + m + 1)); x < n; x++) for (let y = Math.max(0, rn(Y + 2 + lowY(x - X))); y < b.h; y++) b.d[y * b.w + x] = 0; };
   const offA = L.off && !p.noShield && !p.item ? rn(laid((p.oa ?? lerp(p.wa, -30, .5)) + rot, H2[1], WEAPON[L.off].len * wk, WEAPON[L.off].hw || .5, Y + 1, lowY) / st) * st * RAD : undefined;
-  const shieldAt = () => { if (offA !== undefined) { const O = WEAPON[L.off]; if (p.smear2 && !p.ring) ribbon(b, p.smear2, H2[0] + .5, H2[1] + .5, offA, O.len * wk); spin(b, O.b, H2[0] + .5, H2[1] + .5, O.px, O.py, offA, wk); under(H2, offA, O.len * wk, (O.hw || 0) * wk); return; } if (L.shield && !p.noShield && !p.slung && !p.item) { const t = smooth(two); drawShield(b, lerp(H2[0] + .5, lerp(E2[0], H2[0], .4), t), lerp(H2[1] + .5, lerp(E2[1], H2[1], .4), t), (L.shield.r || 8.5) * k * (1 - t * .1), rn(clamp(lerp(p.sf, .4, t), .3, 1) * 8) / 8, L); } };
+  const shieldAt = () => { if (L.shield?.gun && !L.off) { if (p.noShield || p.slung || p.item) return; L.shield.gun(b, H2, E2, p, L, smooth(two)); if (two < .5) hand(H2, true, 0, E2); return; } if (offA !== undefined) { const O = WEAPON[L.off]; if (p.smear2 && !p.ring) ribbon(b, p.smear2, H2[0] + .5, H2[1] + .5, offA, O.len * wk); spin(b, bladeOf(L, O), H2[0] + .5, H2[1] + .5, O.px, O.py, offA, wk); under(H2, offA, O.len * wk, (O.hw || 0) * wk); return; } if (L.shield && !p.noShield && !p.slung && !p.item) { const t = smooth(two); drawShield(b, lerp(H2[0] + .5, lerp(E2[0], H2[0], .4), t), lerp(H2[1] + .5, lerp(E2[1], H2[1], .4), t), (L.shield.r || 8.5) * k * (1 - t * .1), rn(clamp(lerp(p.sf, .4, t), .3, 1) * 8) / 8, L); } };
   const offhand = () => {
     if (two > .5) { hand(H2, true, 0, E2, true); return; } if (k > 1.6 && L.off && !p.noShield) { shieldAt(); hand(H2, true, 0, E2); wisps('chain'); return; } hand(H2, true, L.shield && !p.noShield || L.weapon === 'bow' && !p.bare || L.off || p.item ? 0 : p.op2 || 0, E2);
     if (p.item === 'horn' || p.item === 'hornc') spin(b, WEAPON[p.item], H2[0], H2[1], 6, 4, (p.ia || 0) * RAD);
@@ -269,7 +273,7 @@ function drawHuman(b, X, Y, p, L, sim) {
   let tip = null;
   const weapon = () => {
     if (armed) {
-      if (p.smear && !p.ring) ribbon(b, p.smear, H1[0] + .5, H1[1] + .5, wa, W.len * wk, wl); if (L.fx?.blade) L.fx.blade(b, H1, wa, wk * wl, k, 0, p); spin(b, W.b, H1[0] + .5, H1[1] + .5, W.px, W.py, wa, wk, null, wl); tip = [H1[0] + Math.cos(wa) * W.len * wk * wl, H1[1] + Math.sin(wa) * W.len * wk * wl]; if (L.fx?.blade) L.fx.blade(b, H1, wa, wk * wl, k, 1, p);
+      if (p.smear && !p.ring) ribbon(b, p.smear, H1[0] + .5, H1[1] + .5, wa, W.len * wk, wl); if (L.fx?.blade) L.fx.blade(b, H1, wa, wk * wl, k, 0, p); spin(b, bladeOf(L, W), H1[0] + .5, H1[1] + .5, W.px, W.py, wa, wk, null, wl); tip = [H1[0] + Math.cos(wa) * W.len * wk * wl, H1[1] + Math.sin(wa) * W.len * wk * wl]; if (L.fx?.blade) L.fx.blade(b, H1, wa, wk * wl, k, 1, p);
       under(H1, wa, W.len * wk * wl, (W.hw || 0) * wk);
     }
     if (L.weapon === 'bow' && !p.bare) drawBow(b, H1, H2, wa, wk, p, q => tip = q);
@@ -282,9 +286,9 @@ function drawHuman(b, X, Y, p, L, sim) {
   if (p.wback) weapon();
   /* ноги */
   const drawLeg = (l, far) => {
-    const r = L.legs, t = L.boots, A = J(l.a), M = J(l.m), E = J(l.e); limb(b, A, M, E, (L.thigh || 3) * k, 2.4 * k, 1.9 * k, far ? r[0] : r[1], far ? 0 : r[2], 0, k, far ? 0 : r[0]); if (L.fx?.limb) L.fx.limb(b, A, M, E, 2.4 * k, 'leg', far, k);
+    const r = L.legs, t = L.boots, A = J(l.a), M = J(l.m), E = J(l.e), an = -l.pitch * 42 + rot; if (L.fx?.leg && L.fx.leg(b, A, M, E, an, far, k)) return; limb(b, A, M, E, (L.thigh || 3) * k, 2.4 * k, 1.9 * k, far ? r[0] : r[1], far ? 0 : r[2], 0, k, far ? 0 : r[0]); if (L.fx?.limb) L.fx.limb(b, A, M, E, 2.4 * k, 'leg', far, k);
     const bt = L.bootTop ?? .45; b.capsule(lerp(M[0], E[0], bt), lerp(M[1], E[1], bt), 2.2 * k, E[0], E[1], 2 * k, t[far ? 0 : 1]); if (!far) b.capsule(lerp(M[0], E[0], bt + .05) - .4, lerp(M[1], E[1], bt + .05) - .4, .9 * k, E[0] - .4, E[1] - .4, .8 * k, t[2]);
-    const an = -l.pitch * 42 + rot; if (k > 1.6) bigFoot(b, E, Math.abs(an) < 5 ? 0 : an, k, L.foot || [t[0], t[0], t[1], t[2]], far, L.shod); else if (Math.abs(an) < 8) { const bw = rn(6 * k), bh = rn(3 * k), x = E[0] - rn(2.2 * k), y = E[1] + rn(3 * k) - bh; b.rect(x, y, bw, bh, t[far ? 0 : 1]); if (!far) b.rect(x + 1, y, bw - 2, 1, t[2]); }
+    if (k > 1.6) bigFoot(b, E, Math.abs(an) < 5 ? 0 : an, k, L.foot || [t[0], t[0], t[1], t[2]], far, L.shod); else if (Math.abs(an) < 8) { const bw = rn(6 * k), bh = rn(3 * k), x = E[0] - rn(2.2 * k), y = E[1] + rn(3 * k) - bh; b.rect(x, y, bw, bh, t[far ? 0 : 1]); if (!far) b.rect(x + 1, y, bw - 2, 1, t[2]); }
     else { const c = Math.cos(an * RAD), s = Math.sin(an * RAD), q = []; for (const [u, v] of [[-2.4, -.4], [2.6, -.2], [4.4, 1.4], [4.2, 3], [-2.4, 3]]) q.push(E[0] + .5 + (u * c - v * s) * k, E[1] + .5 + (u * s + v * c) * k); b.poly(q, t[far ? 0 : 1]); }
     if (L.fx?.boot) L.fx.boot(b, M, E, an, far, k);
   };

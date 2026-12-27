@@ -9,9 +9,9 @@ const BO = {
   stomp: { low: true, from: .63, to: .72, glint: .27, lo: -56, hi: 60, dmg: 22, unblock: true, end: 1.35, boom: .63, at: 14, big: 5 },
   leap: { from: 1.48, to: 1.58, glint: .52, lo: -8, hi: 128, dmg: 35, unblock: true, fell: true, cut: 70, end: 2.75, two: true, boom: 1.49, at: 113, big: 9 },
   quake: { from: 9, to: 9, glint: .6, lo: 0, hi: 0, dmg: 0, unblock: true, end: 2.2, two: true, boom: .92, at: 56, big: 7 },
-};
+}; /* точило и жернов — в ire1.js */
 class Boss extends Actor {
-  constructor() { super(2980, 'giant', 320, 230, 150, 200); Object.assign(this, { slow: 1.6, boss: true, type: 'boss', state: 'statue', face: -1, r: 26, mid: 40, gore: C.stone, hpMax: 1020, hp: 1020, barHp: 1020, poiseMax: 120, poise: 120, phase: 1, hot: 0, heart: 0, eye: 0, gz: 0, cool: 1, lift: -24, souls: 1500, combo: 0, cuts: 0 }); this.y += this.lift; }
+  constructor() { super(2980, 'giant', 320, 230, 150, 200); Object.assign(this, { slow: 1.6, boss: true, type: 'boss', state: 'statue', face: -1, r: 26, mid: 40, gore: C.stone, hpMax: 1440, hp: 1440, barHp: 1440, poiseMax: 140, poise: 140, phase: 1, hot: 0, heart: 0, eye: 0, gz: 0, cool: 1, lift: -24, souls: 1500, combo: 0, cuts: 0 }); this.y += this.lift; }
   set(s) { this.state = s; this.t = 0; this.done = this.g1 = this.b1 = this.sw = false; }
   stunned() { return this.state === 'kneel' && this.t > .3 && this.t < 2.8; }
   hold() { }
@@ -29,6 +29,7 @@ class Boss extends Actor {
   choose(d) {
     const p2 = this.phase === 2, L = this.last, opt = []; const add = (n, w) => { if (w > 0) opt.push([n, n === L ? w * .3 : w]); };
     if (d < 46) { add('stomp', 3.4); add('slam', 3.2); add('sweep', 3); add('back', 1); add('leap', .7); if (p2) add('quake', 1); } else if (d < 112) { add('slam', 4); add('sweep', 5); add('stomp', d < 58 ? 2 : 0); add('leap', 1); if (p2) add('quake', 1.4); } else { add('leap', 5); if (p2) add('quake', 3); }
+    if (BO.hone && d > 84 && !(this.honeT > G.t)) add('hone', d > 130 ? 5 : 2); if (BO.mill && p2 && d < 150 && !(this.millT > G.t)) add('mill', 3);
     let s = opt.reduce((a, o) => a + o[1], 0) * Math.random(); for (const o of opt) { s -= o[1]; if (s <= 0) return o[0]; } return 'sweep';
   }
   begin(n) { this.last = n; this.swept = new Set(); this.wait = n === 'slam' && Math.random() < (this.phase === 2 ? .4 : .2) ? rnd(.28, .5) : 0; this.atk = BO[n]; this.atkName = n; this.face = Math.sign(P.x - this.x) || this.face; this.set('atk'); if (n === 'leap' || n === 'quake') snd('growl', this.x, 1.4); }
@@ -53,10 +54,10 @@ class Boss extends Actor {
   }
   attack(dt, d) {
     if (this.wait > 0 && this.t > .56) { this.wait -= dt; this.t = .56; this.face = Math.sign(P.x - this.x) || this.face; }
-    const a = this.atk, n = this.atkName, t = this.t, hot = this.phase === 2; if (!this.g1 && t >= a.glint) { this.g1 = true; const tp = this.tip || [this.ox, this.oy - 90]; FX.glint(this.wx(tp[0]), this.wy(tp[1]), a.unblock); G.glints[G.glints.length - 1].big = true; }
-    this.vx = a.dash && t > a.dash[0] && t < a.dash[1] ? this.face * a.dash[2] : this.vx * .84;
+    const a = this.atk, n = this.atkName, t = this.t, hot = this.phase === 2; if (!this.g1 && t >= a.glint) { this.g1 = true; const tp = a.spot && a.spot(this) || this.tip || [this.ox, this.oy - 90]; FX.glint(this.wx(tp[0]), this.wy(tp[1]), a.unblock); G.glints[G.glints.length - 1].big = true; }
+    this.vx = a.dash && t > a.dash[0] && t < a.dash[1] ? this.face * a.dash[2] : this.vx * .84; if (a.act) { a.act(this, t, dt, d); if (this.state !== 'atk' || this.atk !== a) return; }
     if (n === 'leap') { if (t < .7) { this.x0 = this.x; this.tx = clamp(P.x - this.face * 90, ARENA.x0 + 30, ARENA.x1 - 20); } else if (t < 1.47) { const u = (t - .7) / .77; this.x = lerp(this.x0, this.tx, smooth(u)); this.lift = -Math.sin(u * Math.PI) * 74 * (u > .5 ? 1 : 1); this.vx = 0; if (!this.sw) { this.sw = true; snd('swing2', this.x, 1.3); FX.dust(this.x, 16, 24, 80); shake(3); } } else this.lift = 0; }
-    else if (!this.sw && t > a.from - .08 && n !== 'quake') { this.sw = true; snd('swing2', this.x, 1.4); }
+    else if (!this.sw && t > a.from - .08 && n !== 'quake' && !a.act) { this.sw = true; snd('swing2', this.x, 1.4); }
     if (n === 'sweep' && t > .73 && t < .88) { const x = this.x + this.face * lerp(-50, 70, (t - .73) / .15); FX.sparks(x, ground(x) - 2, this.face, 3, hot ? C.ember : C.spark); FX.dust(x, 2, 5, 40); }
     if (a.boom && !this.b1 && t >= a.boom) {
       this.b1 = true; const x = this.x + this.face * a.at; shake(a.big * .7); kick(0, a.big); lamp(x, ground(x) - 10, 60 + a.big * 8, hot ? '#ff9a4a' : '#d8d2b8', .2); snd('slam', x, a.big / 8); FX.stone(x, ground(x), n === 'stomp' ? 10 : 20, 130); FX.dust(x, 20, 22, 100); if (hot) FX.embers(x, ground(x) - 6, 26, 110); smite(x - 46, x + 46, ground(x) - 70, ground(x) + 4, this.face, 3, null, { from: x });
@@ -73,7 +74,7 @@ class Boss extends Actor {
   thump(x) { snd('stompB', x, .7); shake(1.2); FX.dust(x, 4, 14); }
   draw() {
     const s = this.state, t = this.t, n = this.atkName, walk = s === 'idle' && Math.abs(this.vx) > 6; let p; this.L = LOOK[this.hot ? 'giantHot' : 'giant'];
-    if (s === 'atk') { p = sample(GA[n], t); const m = SMEAR[n]; if (m && t > m[0] && t < m[1]) p.smear = { floor: this.oy + 2, from: .5, life: .13, c: this.hot ? 'fire' : 'stone' }; }
+    if (s === 'atk') { p = this.atk.spin ? vortexOf(this.atk.spin, t) : sample(GA[n], t); this.atk.deck?.(p, t, this); const m = SMEAR[n]; if (m && t > m[0] && t < m[1]) p.smear = { floor: this.oy + 2, from: .5, life: .13, c: this.hot ? 'fire' : 'stone' }; }
     else p = s === 'idle' ? pose(G_IDLE) : sample(GA[s], t);
     /* дыхание: грудь поднимается, плечи и молот — следом */
     const q = G.t * (s === 'kneel' ? 4.4 : this.phase === 2 ? 2.7 : 1.8), br = Math.sin(q), b2 = Math.sin(q - .7), calm = s === 'idle' ? 1 : s === 'kneel' ? 1.5 : s === 'statue' ? 0 : .3; p.sy += br * .45 * calm; p.ln += br * .35 * calm; p.ay += b2 * .4 * calm; p.by += b2 * .5 * calm; p.hdy += b2 * .2 * calm; p.nod += b2 * 1.4 * calm; if (s === 'kneel') p.jaw += Math.max(0, br) * .35;
@@ -115,7 +116,7 @@ function spawnFoes() { regrow(); payDead(); G.rests++;
 }
 function roadFoes() {
   /* один на пробу, дальше группами: поднявшиеся с двух сторон, застава с лучником, стая, хускарл с подручным */
-  const F = [new Draugr(640, { green: true }), new Draugr(872, { sleep: true, face: -1, look: 'draugrOld' }), new Draugr(948, { sleep: true, face: -1, look: 'draugrMane' }), new Draugr(1216, { helm: true }), new Draugr(1252, { look: 'draugrRed' }), new Archer(1340, { ledge: ledge('deck2') }), new Warg(1692), new Warg(1734), new Huscarl(2020), new Draugr(2076, { look: 'draugrBand' }), new Archer(2216)];
+  const F = [new Draugr(640, { green: true }), new Draugr(872, { sleep: true, face: -1, look: 'draugrOld' }), new Draugr(948, { sleep: true, face: -1, look: 'draugrMane' }), new Draugr(1216, { helm: true }), new Draugr(1252, { look: 'draugrRed' }), new Archer(1340, { ledge: ledge('deck2') }), new Warg(1692), new Warg(1734), new Huscarl(2020), new Draugr(2076, { look: 'draugrBand' }), new Levy(2178, { sight: 170 }), new Archer(2216)];
   if (!BAG.arms.includes('brand')) F.push(new Mimic(MIMICX));
   if (!G.bossDead) { const b = new Boss(); if (G.met) { b.x = 2900; b.lift = 0; b.y = ground(2900); } F.push(b); } return F;
 }

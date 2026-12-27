@@ -22,6 +22,7 @@ const CHSIGN = {
   skull: chSign(['.###.', '#ppp#', '#k#k#', '#ppp#', '.#p#.']),
   foe: chSign(['..#######..', '.#YYYYYYp#.', '#YYYYYYYpp#', '#YkkYYkkYp#', '#YkRYYkRYp#', '#YYYkkYYpp#', '.#YYYYYpp#.', '..#YkYkp#..', '..#YkYkp#..', '...#####...']),
   ask: chSign(['..#####..', '.#YYYYY#.', '#YYrrrYY#', '#YrYYYrY#', '#YYYYrYY#', '#YYYrYYY#', '#YYYYYYY#', '#YYYrYYY#', '.#YYYYY#.', '..#####..']),
+  xbow: chSign(['.......##...', '.......#w#..', '........#S#.', '.########wS#', '#NNyNNNNNwSl', '.########wS#', '.#n#....#S#.', '.##....#w#..', '.......##...']),
   stone: chSign(['..###..', '.#SSs#.', '.#S+s#.', '#SS+ss#', '#S+++s#', '#SS+ss#', '#SS+ss#', '#SSsss#']),
   cross: chSign(['..#..', '..#..', '#####', '..#..', '..#..', '..#..']),
   candle: chSign(['.o.', '.Y.', '.p.', '.p.', '#p#']),
@@ -29,6 +30,7 @@ const CHSIGN = {
   lock: chSign(['..###..', '.#...#.', '.#...#.', '#######', '#yyyyy#', '#yy#yy#', '#yyyyy#', '#######']),
   raven: chSign(['+..................+.....', '++................++.....', '.+++............+++......', '..++++..++....++++.......', '..+++++.++++.+++++.......', '...++++++y+++++++........', '....+++++++++++++........', '....++.+++++++.++........', '.....+..+++++..+.........', '........+++++............', '.........+++.............', '........++.++............', '.......++...++...........', '......+.+...+.+..........']),
   way: chSign(['...r...', '..rRr..', '.rRRRr.', 'rrrRrrr', '..rRr..', '..rRr..', '..rrr..']),
+  zap: chSign(['...##..', '..#Y#..', '.#Yy#..', '#Yyy##.', '#yyyYy#', '.##yy#.', '..#y#..', '.#y#...', '.##....']),
 };
 /* ель: h — высота, k — тон */
 function chFir(b, x, y, h, k = 0) {
@@ -207,11 +209,14 @@ function chBake(id) {
   for (let i = 0; i < q.d.length; i++) if (b.d[i] && out.d[i] && out.d[i] !== VEL[0]) q.d[i] = b.d[i]; return q.canvas();
 }
 /* метки поверх листа: очаги, огни, сундуки, выходы, угли, босс и сам герой */
+/* оружие, мимо которого прошли: знак места, пока оно не взято */
+const HAUNTS = [];
 function chMarks(id) {
   const D = CHLAND[id], tomb = !!D.rooms, here = (x, h) => chPlace(id, x, h)?.on, m = [], put = (s, x, h, dy = 0) => { const [a, y] = chSpot(id, x, h ?? 0); m.push({ s, x: a, y: y - dy }); }, T = G.taken;
   for (const q of D.lists.CHESTS) if (here(q.x, q.h || 0)) tomb ? put(T[q.id] ? 'open' : 'chest', q.x, q.h) : put(T[q.id] ? 'open' : 'chest', q.x, 0, D.chests[q.id]);
   /* ус Альвиса чует всё, что ещё не найдено, и там, где не хожено */
   if (MOD.know) { for (const q of D.lists.CHESTS) if (!T[q.id] && !here(q.x, q.h || 0)) { tomb ? put('chest', q.x, q.h) : put('chest', q.x, 0, D.chests[q.id]); m[m.length - 1].dim = 1; } for (const q of D.lists.FINDS) if (!T[q.id]) { put('wink', q.x, q.h || 0, tomb ? 0 : 3); m[m.length - 1].dim = 1; } }
+  for (const q of HAUNTS) if (q.land === id && q.on() && here(q.x, q.h || 0)) put(q.s, q.x, q.h0 || 0, q.dy || 0);
   FIRES.forEach((f, i) => { if (f.land === id && here(f.x, f.h || 0)) put(G.fires[i] ? 'fire' : 'ash', f.x, f.h || 0); });
   if (id === 'tomb') for (const [i, x, h] of [[0, 870, F1 + 90], [1, 144, F2], [2, 466, F3]]) if (here(x, h)) put(litOf(i) ? 'cold' : 'bowl', x, h);
   if (G.known[id] && !G.won[id]) put('foe', D.end, D.floor || 0, D.up ?? (tomb ? 22 : 46)); if (G.stain && G.stain.land === id) put('coals', G.stain.x, G.stain.h || 0);

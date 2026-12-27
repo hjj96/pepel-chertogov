@@ -187,7 +187,7 @@ function vortex(t, o) {
   const u = (t - o.t0) / (o.t1 - o.t0), e = u < .18 ? u * u / .36 : u > .86 ? 1 - (1 - u) * (1 - u) / .28 * .953 : .09 + (u - .18) / .68 * .84, all = o.turns * 360, ph = (180 - (all + 180) * e) * RAD, ps = -all * Math.min(1, e * 1.1 + .03) * RAD, f = Math.cos(ps) < 0 ? -1 : 1, c = Math.cos(ph) * f, s = Math.sin(ph), R = o.r + o.len, st = Math.sin(ps);
   const p = pose({ ln: 3 * c, hx: 2 * f, hy: o.hy - Math.abs(st) * .8, tw: c, ax: o.r * c + (o.two ? 2 : 0), ay: o.y + s * 3, ab: c < 0 ? 5 : 3, two: o.two || 0, bx: o.twin ? 2 - (o.r + 2) * c : o.two ? 6 : -9 * c, by: o.twin ? o.y - s * 3 : 6, bb: 4, sf: .7, f1x: lerp(3, 9, Math.abs(Math.cos(ps))), f1y: -Math.max(0, st) * 3, f2x: -lerp(3, 9, Math.abs(Math.cos(ps))), f2y: -Math.max(0, -st) * 3 });
   p.wa = Math.atan2(o.ry * s, R * c) / RAD; p.wl = clamp(Math.hypot(c, s * .34), .34, 1); if (o.twin) p.oa = Math.atan2(-o.ry * s, -R * c) / RAD; p.flip = f < 0; p.rear = st < -.45; p.wback = s < -.2; p.spinning = true;
-  p.ring = { rx: R, ry: o.ry, y: o.y + 4, a: ph, tail: Math.min(e * 3, 1) * 2.7, f }; return p;
+  p.ring = { rx: R, r: o.r, ry: o.ry, y: o.y + 4, a: ph, tail: Math.min(e * 3, 1) * 2.7, f }; return p;
 }
 
 const vortexOf = (name, t) => vortex(t, VORTEX[name]);

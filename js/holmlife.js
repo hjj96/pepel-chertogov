@@ -188,7 +188,7 @@ const hangCv = (cv, x, y, f, st = 2) => { for (let j = 0; j < cv.height; j += st
 /* в колодец лезут внутрь сруба, мимо идут перед ним */
 const inWell = () => P.state === 'ladder' && P.lad.l === WELLUP || G.trans && P.x === WELL.x;
 function holmThings(X, Y, w, dt) {
-  const T = G.t, on = (x, r) => X(x) > -r && X(x) < w + r; if (on(BELL.x, 90)) drawBell(X, Y, w); if (on(GOAT.x, 110)) drawGoat(X, Y, w, dt); drawButt(X, Y, w); if (on(WELL.x, 40) && !inWell()) g.drawImage(wellFront(), X(WELL.x) - 36, Y(ground(WELL.x)) - 31);
+  const T = G.t, on = (x, r) => X(x) > -r && X(x) < w + r; if (on(BELL.x, 90)) drawBell(X, Y, w); if (on(GOAT.x, 110)) drawGoat(X, Y, w, dt); drawRicks(X, Y, w); drawButt(X, Y, w); if (on(WELL.x, 40) && !inWell()) g.drawImage(wellFront(), X(WELL.x) - 36, Y(ground(WELL.x)) - 31);
   if (on(1392, 70) && (houseOf('loom').k || 0) > .01) g.drawImage(loomArt(), X(1392) - 52, Y(-HBASE.loom) - 92); if (on(CATX, 40)) { if (!(G.taken.cat > 2 && G.taken.catgone)) drawCat(X, Y, w, CATX, HBASE.loom); else if ((houseOf('loom').k || 0) > .3) g.drawImage(catMark(), X(CATX) - 22, Y(-HBASE.loom) - 33); }
   for (const [x, k] of [[3306, 0], [3346, 1]]) if (on(x, 50)) { const v = wind(x, T); hangCv(holmFlag(k), X(x) - 2, Y(ground(x)) - 108, j => (Math.sin(j * .11 - T * 3.4 + k) * 1.7 + v * 5) * j / 66); }
   if (on(FORG.hatch, 40)) g.drawImage(hatchArt(HATCH.k > .4), X(FORG.hatch) - 24, Y(-HBASE.forg) - 38); if (on(CEL.tongue, 40) && !tongueAt()) hangCv(tongueArt(false), X(CEL.tongue) + 4 - 13, Y(-CEL.lid) + 28, j => Math.sin(T * 1.1) * j * .022);

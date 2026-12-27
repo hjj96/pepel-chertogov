@@ -73,11 +73,13 @@ function flailStep(A, dt) {
   }
   if (me) {
     if (s === 'charge' && P.t > .08) { const w = A.whirl = (A.whirl ?? Math.PI) + dt * TAU * (2.2 + 2.2 * P.charge), k = Math.floor(w / TAU); spin = { w, m: smooth((P.t - .08) / .14) }; if (k !== A.whN) { A.whN = k; snd('whirlS', P.x, .45 + .6 * P.charge); } }
+    /* карусель: цепь вытянута силой руны, шар ходит по кругу вокруг всего тела */
+    else if (s === 'art' && P.art && P.art.wheel) { const W = P.art.wheel; if (W.pin) pin = W.pin; else spin = { w: W.w, m: W.m, r: 33 * W.k, dy: 25 * W.k, ry: 8.5, tail: 58 }; }
     /* замах кончился: шар доходит до спины и оттуда летит вперёд */
     else if (s === 'smash' && P.t < .06 && A.whirl !== undefined) { if (A.whTo === undefined) { A.whFr = A.whirl; A.whTo = Math.ceil((A.whirl - Math.PI) / TAU) * TAU + Math.PI; } spin = { w: lerp(A.whFr, A.whTo, clamp(P.t / .05, 0, 1)), m: 1 }; }
     else { A.whirl = A.whTo = undefined; const f = P.target; if (s === 'riposte' && f && !f.dead && P.t > .17 && P.t < .5) pin = [f.x - P.face * f.r * .5, f.boss && f.heartAt ? f.wy(f.heartAt[1]) : f.y - (f.mid || 22)]; else if (s === 'plunge' && !P.did && P.t > .14) pin = [ax + P.face * 5, ay + seg * n * .9]; }
   }
-  const busy = !me || !!ATK[s] || s === 'charge' || s === 'riposte', from = old && { x: old.x, y: old.y }, T = swingRope(A, dt, { n, k: c.k, spin, pin, slick: busy, calm: !busy }); if (!T) return; if (!busy) A.comet.splice(0, 13);
+  const busy = !me || !!ATK[s] || s === 'charge' || s === 'riposte' || s === 'art', from = old && { x: old.x, y: old.y }, wheel = me && s === 'art' && P.art && P.art.wheel, long = A.chainL = wheel ? 1 + 1.15 * wheel.k : Math.max(1, (A.chainL || 1) - dt * 6), T = swingRope(A, dt, { n, k: c.k, spin, pin, slick: busy, calm: !busy, long }); if (!T) return; if (!busy) A.comet.splice(0, 13);
   /* рывок натянутой цепи слышно; горящий шар сыплет искрами */
   const q = A.rope[n]; if (from) { const vx = (q.x - from.x) / T, vy = (q.y - from.y) / T, V0 = A.ballV || [0, 0], j = Math.hypot(vx - V0[0], vy - V0[1]); A.ballV = [vx, vy]; if (me && j > 260 && !(A.clinkT > G.t) && s !== 'charge') { A.clinkT = G.t + .22; snd('chainTick', q.x, clamp(j / 900, .25, .8)); } }
   if (me && P.burn > 0 && Math.random() < .7) part(q.x + rnd(-3, 3), q.y + rnd(-3, 2), rnd(-14, 14), rnd(-46, -8), rnd(.2, .5), pick(C.ember), { g: -20, glow: true, floor: false });

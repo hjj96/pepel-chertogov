@@ -52,7 +52,6 @@ function buildSprites() {
   { const b = new Buf(46, 20); b.path([10, 15, 32, 7], w[2], 4); b.path([10, 14, 32, 6], w[4], 1); b.path([35, 15, 13, 7], w[1], 4); b.path([35, 14, 13, 6], w[3], 1); b.path([23, 16, 23, 5], w[2], 3); for (let i = 0; i < 9; i++) { const x = 3 + i * 5, y = 14 + (i % 2); b.ellipse(x + 1, y + 1, 3.6, 3.2, c[1]); b.ellipse(x + 1, y + .4, 3, 2.4, c[3 + (i % 3 ? 0 : 1)]); b.set(x, y - 1, c[6]); } SPR.camp = b.canvas(); }
   { const b = new Buf(24, 66), r = ramp('#2a0c0b #4a1512 #6b201a #8a2f22'); for (let y = 0; y < 66; y++) for (let x = 0; x < 24; x++) { const cut = 50 + fbm(x / 4, 2, 5, 2) * 18; if (y > cut) continue; b.set(x, y, r[clamp((x % 8 < 2 ? 0 : x % 8 > 5 ? 2 : 1) + (y < 5 ? 1 : 0) - (y > cut - 4 ? 1 : 0), 0, 3)]); } const e = hex('#b8924a'); b.path([12, 14, 5, 22, 12, 30, 19, 22, 12, 14], e, 1); b.path([12, 18, 9, 22, 12, 26, 15, 22, 12, 18], e, 1); b.path([12, 32, 12, 44], e); b.path([8, 36, 12, 40, 16, 36], e); b.rect(0, 0, 24, 2, w[4]); SPR.bannerRaw = b; SPR.banner = b.canvas(); }
   { const b = Buf.art(['..r....', '..rr...', '.rqr.r.', '.rqqrr.', 'rrqyqr.', 'rqyyqr.', 'rqywyqr', '.rqyqr.', '..rrr..'], { r: hex('#a8371a'), q: hex('#ec7a26'), y: hex('#ffc85a'), w: hex('#fff3c4') }); SPR.ember = b.canvas(); }
-  { const b = new Buf(13, 9); b.blit(WEAPON.horn, 1, 1); b.outline(INK); SPR.hornOff = new Buf(13, 9); SPR.hornOff.d.set(b.d); SPR.hornOff = SPR.hornOff.map(c => c === INK ? c : hex('#34352b')).canvas(); SPR.horn = b.canvas(); const q = new Buf(13, 9); q.blit(WEAPON.hornc, 1, 1); q.outline(INK); SPR.hornC = q.canvas(); }
   SPR.pot = WEAPON.pot.canvas(); for (const [r, c] of [[64, '#ffe2a8'], [80, '#ffe2a8'], [96, '#ffe2a8'], [112, '#ffb060'], [64, '#ffd08a'], [80, '#ff6a4a'], [128, '#ff9a4a'], [96, '#d8d2b8'], [96, '#fff3c4']]) lightSprite(r, c); /* вспышки ударов готовы заранее */
   /* пустой постамент — и страж, который с него не сошёл */
   { const b = new Buf(320, 230), r = PAL.cliff; LOOK.giant.draw(b, 150, 200, sample('gStatue', 0), LOOK.giant, null); b.map(q => { const l = ((q & 255) * .3 + (q >> 8 & 255) * .55 + (q >> 16 & 255) * .15) / 210; return r[clamp(l * 6.4 + .6 | 0, 0, 5)]; }); b.outline(rgb(9, 10, 8, 170)); SPR.statue = b.canvas(); }
@@ -107,7 +106,7 @@ function drawFrame(dt) {
   FIRES.forEach((f, i) => { const sx = X(f.x); if (f.land !== LAND.id || sx < -140 || sx > w + 140) return; const y = yOf(f); g.drawImage(SPR.camp, sx - 23, Y(y) - 17); if (G.fires[i]) { g.drawImage(fireMid.at(i * 1.3), sx - 13, Y(y) - 33); addLight(f.x, y - 16, 128, '#ff9d4c', .95 + Math.sin(T * 9) * .06, .26); if (Math.random() < dt * 5) part(f.x + rnd(-6, 6), y - 22, rnd(-10, 10), rnd(-60, -26), rnd(.7, 1.9), pick(C.ember), { g: -10, glow: true, floor: false }); } });
   if (G.stain && G.stain.land === LAND.id) { const s = G.stain, x = X(s.x), y = Y(yOf(s)), b = PX(Math.sin(T * 4) * 1.5); g.globalAlpha = .9; fireSm.put(x, y - 1 + b, 0); g.drawImage(SPR.ember, x - 3, y - 13 + b); g.globalAlpha = 1; addLight(s.x, yOf(s) - 10, 46, '#ff8a3a', .8, .35); }
 
-  drawBeacons(X, Y, w, dt); drawHound(X, Y, w, SX, SY); LAND.hearth?.(X, Y, w); drawRats(SX, SY, w); drawRunes(X, Y); drawPassage(X, Y, w, false, dt);
+  drawBeacons(X, Y, w, dt); drawHound(X, Y, w, SX, SY); LAND.hearth?.(X, Y, w); drawGaps(X, Y, dt); drawRats(SX, SY, w); drawRunes(X, Y); drawPassage(X, Y, w, false, dt);
 
   /* куклы */
   const show = a => {
@@ -122,18 +121,18 @@ function drawFrame(dt) {
   const order = G.foes.slice().sort((a, b) => (b.rear ? 1 : 0) - (a.rear ? 1 : 0) || (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || (a.state === 'sleep' ? -1 : 0)); const vis = [], over = P.state === 'riposte' && P.stage === 1 && P.target && P.target.state === 'impaled' ? P.target : null;
   const foe = f => { if (f.apart) { vis.push(f); return; } if (X(f.x) > -170 && X(f.x) < w + 170) { if (!f.dead && !(f.sink > 20) && !(f.crum >= 1)) shadow(f.x, f.floor ? f.floor(f.x) : ground(f.x), (f.shade || (f.boss ? 34 : f.state === 'down' ? 17 : f.r + 4)) * (f.lift ? .7 : 1) * (f.fade ?? 1)); f.behind?.(X, Y); if (show(f)) vis.push(f); } };
   for (const f of order) if (f !== over && !f.fore) foe(f);
-  if (!P.spiked && !inPit(P.x) && P.state !== 'ladder' && P.state !== 'ride') shadow(P.x, floorY(P.x), P.state === 'downed' || P.state === 'die' ? 15 : P.air ? 7 : 10); show(P); if (over) foe(over); /* клинок уходит в тело, наружу торчит остриё */
+  if (!P.spiked && !inPit(P.x) && P.state !== 'ladder' && P.state !== 'ride') shadow(P.x, floorY(P.x), P.state === 'downed' || P.state === 'die' ? 15 : P.air ? 7 : 10); drawFx('back', SX, SY, X, Y); drawGhosts(SX, SY); show(P); trailShot(dt); if (over) foe(over); /* клинок уходит в тело, наружу торчит остриё */
   drawBits(SX, SY, false);
   if (P.streak > 0 && P.hand && P.tip) { /* полосы скорости идут вдоль клинка и тянутся за остриём */ const F = P.face, k = P.streak, x0 = P.wx(P.hand[0]) + F * 8, x1 = P.wx(P.tip[0]) + F * 9, y = SY(P.wy(P.tip[1])), bar = (a, b, dy, h, c) => { const p = SX(Math.min(a, b)), q = SX(Math.max(a, b)); g.fillStyle = c; g.fillRect(p, y + dy, q - p, h); }; g.globalAlpha = k; bar(lerp(x1 - F * 12, x0, k), x1, 0, 1, '#fbf6e0'); bar(x0 + F * 4, lerp(x0, x1, .82), -4, 1, '#b9c0b0'); bar(x0 - F * 2, lerp(x0, x1, .66), 4, 1, '#b9c0b0'); g.globalAlpha = 1; }
   for (const a of G.shots) { const an = a.stuck ? Math.atan2(80, a.vx) : Math.atan2(a.vy, a.vx), c = Math.cos(an), s = Math.sin(an), x = SX(a.x), y = SY(a.y); g.fillStyle = '#a5936a'; for (let i = -15; i < 0; i++) g.fillRect(x + Math.round(c * i), y + Math.round(s * i), 1, 1); g.fillStyle = '#e8e6d4'; g.fillRect(x - 1, y, 2, 1); g.fillStyle = '#7a3a2a'; g.fillRect(x - Math.round(c * 15), y - Math.round(s * 15) - 1, 2, 3); }
   for (const r of G.rocks) { const u = clamp(r.t / .85, 0, 1), y = ground(r.x); if (r.t > -.2) { const k = Math.round(4 + u * 11); g.globalAlpha = .55; g.fillStyle = u > .6 ? '#d2491a' : '#0a0a07'; g.fillRect(X(r.x) - k, Y(y) - 1, k * 2, 2); g.globalAlpha = 1; } if (r.t > .1) { const Yr = y - (1 - Math.pow((r.t - .1) / .75, 1.7)) * 270, q = rockSprite((((r.seed + r.t * 14) * 4) % 48 + 48) % 48 | 0); g.drawImage(q, X(r.x) - 20, SY(Yr) - 28); addLight(r.x, Yr - 8, 34, '#ff7a2a', .8, .3); } }
   if (G.heart) { const q = G.heart, u = smooth(q.t / 2.4), x = lerp(q.x0, GATE.x, u), y = lerp(q.y0, -48 - GATE.h - 5, u) - Math.sin(u * Math.PI) * 30; q.x = x; q.y = y; const sx = SX(x), sY = SY(y); for (let i = 0; i < 9; i++) { g.fillStyle = i < 2 ? '#ffe08a' : i < 5 ? '#ff9433' : '#d2491a'; g.fillRect(sx - 7 + i, sY - 6 + i, 15 - i * 2 > 0 ? 15 - i * 2 : 1, 1); } addLight(x, y, 60, '#ff8a3a', 1, .5); if (Math.random() < .5 && u < 1) FX.embers(x, y, 1, 14); }
 
-  drawHook(SX, SY); drawHurls(SX, SY); drawChamps(X, Y, SX); drawLuck(SX, SY); drawFires(X, Y, vis, dt, SX, SY);
+  drawFx('front', SX, SY, X, Y); drawRidges(X, Y); drawHook(SX, SY); for (const f of HEROSHOW) f(SX, SY, X, Y, dt); drawHurls(SX, SY); drawChamps(X, Y, SX); drawLuck(SX, SY); drawFires(X, Y, vis, dt, SX, SY); drawElems(SX, SY, vis, dt);
 
   LAND.mid?.(X, Y, w, dt, SX, SY);
   /* передняя кромка и тёмная трава */
-  g.drawImage(W.front, cx, 0, w, FRONT_H, 0, gy + ch - FRONT_UP, w, FRONT_H); LAND.front?.(X, Y, w, dt, SX, SY, show, vis); drawTufts(1, X, Y, w); drawPuddles(X, Y, w); drawSplashes(X, Y, w, cx); drawPassage(X, Y, w, true, dt); drawUnder(X, Y, w, h); drawMist(X, Y, w);
+  g.drawImage(W.front, cx, 0, w, FRONT_H, 0, gy + ch - FRONT_UP, w, FRONT_H); drawGaps(X, Y, dt, true); LAND.front?.(X, Y, w, dt, SX, SY, show, vis); drawTufts(1, X, Y, w); drawPuddles(X, Y, w); drawSplashes(X, Y, w, cx); drawPassage(X, Y, w, true, dt); drawUnder(X, Y, w, h); drawMist(X, Y, w);
   drawParts(SX, SY, false);
   if (DEEP) LAND.fore?.(ex, eh, w, h, gy); else { const o = ((ex * 1.25) % 720 + 720) % 720, mid = ex + V.w / 2, br = Math.max(smooth((ex + w * .6 - BRIDGE.x0) / 90) * smooth((BRIDGE.x1 - ex - w * .4) / 90), ...PITS.map(p => 1 - smooth((Math.abs(mid - (p.x0 + p.x1) / 2) - 90) / 130))), y = farY(gy + (V.h - gy) * .36 + eh * .35 + br * (V.land ? 34 : 22)); drawFore(false, ex, w, y); const st = LAND.dark(mid); for (let x = -o; x < w; x += 720) { if (st < 1) g.drawImage(W.dark, farX(x), y); if (st > 0) { g.globalAlpha = st; g.drawImage(W.dark2, farX(x), y); g.globalAlpha = 1; } } g.fillStyle = '#0d0f08'; g.fillRect(0, y + 170, w, h); drawFore(true, ex, w, y); }
 
@@ -148,15 +147,15 @@ function drawFrame(dt) {
   drawFlies(SX, SY, w); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; gradeLight(w, h, cx, gy + ch); lg.globalCompositeOperation = 'lighter';
   if (DEEP) { shadeRooms(X, Y, w, h); LAND.beam?.(lg, X, Y, w, h); }
   for (const l of lights) { const s = lightSprite(l.r, l.color); lg.globalAlpha = clamp(l.a * (.3 + air.dark * .42), 0, 1); lg.drawImage(s, X(l.x) - l.r, Y(l.y) - l.r); }
-  g.globalCompositeOperation = 'multiply'; g.drawImage(LM, 0, 0); g.globalCompositeOperation = 'lighter'; sunGlow(w, h, gy);
+  g.globalCompositeOperation = 'multiply'; g.drawImage(LM, 0, 0); if (G.dusk) drawDusk(w, h); g.globalCompositeOperation = 'lighter'; sunGlow(w, h, gy);
   for (const l of lights) if (l.glow) { g.globalAlpha = l.glow * l.a * (.55 + air.dark * .5); g.drawImage(lightSprite(l.r, l.color), SX(l.x) - l.r, SY(l.y) - l.r); }
   LAND.glow?.(SX, SY, w, dt); if (DAWNS.length && LAND.id !== 'fall') { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; drawDawns(SX, SY); g.globalAlpha = 1; g.globalCompositeOperation = 'lighter'; }
   /* глаза светятся поверх темноты */
   const eye = (a, col, r, al) => { g.globalAlpha = al; const s = lightSprite(r, col); for (let i = 0; i < a.eyes.length; i += 2) g.drawImage(s, SX(a.wx(a.eyes[i])) - r, SY(a.wy(a.eyes[i + 1])) - r); };
-  for (const f of vis) eye(f, f.boss ? f.eyeC || (f.hot ? '#ffa040' : '#9ad8e8') : EYES[f.type] || '#58c8e0', f.eyeR || (f.boss ? 12 : f.huge ? 9 : 6), (f.boss ? .4 * f.eye : f.aware ? .34 : .18) * (f.fade ?? 1) * roomK(f)); if (!P.spiked && !veiled(P.x)) eye(P, '#d8d0b0', 6, .38);
+  for (const f of vis) eye(f, f.boss ? f.eyeC || (f.hot ? '#ffa040' : '#9ad8e8') : EYES[f.type] || '#58c8e0', f.eyeR || (f.boss ? 12 : f.huge ? 9 : 6), (f.boss ? .4 * f.eye : f.aware ? .34 : .18) * (f.fade ?? 1) * roomK(f)); if (!P.spiked && !(P.wisp > .4) && !veiled(P.x)) eye(P, '#d8d0b0', 6, .38);
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   if (G.glare > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, G.glare) * (G.calm ? .4 : 1); g.fillStyle = LAND.glare || '#8a7a52'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
-  drawRain(w, h, ex, true); drawParts(SX, SY, true); drawHush(X, Y, w, h); drawRings(X, Y); drawBursts(X, Y); drawSigns(X, Y); drawShower(SX, SY); drawCuts(X, Y); drawOpen(SX, SY, vis); drawGleams(SX, SY, vis); drawTame(SX, SY, w);
+  drawRain(w, h, ex, true); drawParts(SX, SY, true); drawHush(X, Y, w, h); drawRings(X, Y); drawBursts(X, Y); drawSigns(X, Y); drawShower(SX, SY); drawCuts(X, Y); drawFx('glow', SX, SY, X, Y); drawGleam3(SX, SY); drawOpen(SX, SY, vis); drawGleams(SX, SY, vis); drawTame(SX, SY, w);
   for (const o of G.orbs) { g.fillStyle = '#ff9433'; g.fillRect(SX(o.x) - 1, SY(o.y) - 1, 3, 3); g.fillStyle = '#ffe9a8'; g.fillRect(SX(o.x), SY(o.y), 1, 1); }
   for (const f of G.glints) { const u = f.t / .26, r = Math.round((f.big ? 15 : 9) * Math.sin(u * Math.PI)), x = SX(f.x), y = SY(f.y); g.fillStyle = f.red === 'cold' ? '#8fdcff' : f.red ? '#ff4a2e' : '#fffbe6'; g.fillRect(x - r, y, r * 2 + 1, 1); g.fillRect(x, y - r, 1, r * 2 + 1); const q = r >> 1; g.fillRect(x - q, y - 1, q * 2 + 1, 3); g.fillRect(x - 1, y - q, 3, q * 2 + 1); if (f.red) { g.fillStyle = f.red === 'cold' ? '#f4fdff' : '#ffd0b0'; g.fillRect(x - 1, y - 1, 3, 3); } }
   for (const m of motes) { const x = ((m.x * w - ex * m.s * .6 + T * 6 * m.s) % w + w) % w, y = ((m.y * gy + T * (dusk > .5 ? -9 : 4) * m.s) % gy + gy) % gy, k = Math.sin(T * 1.4 + m.p); if (k > -.2) { g.globalAlpha = .28 + .4 * Math.max(0, k); g.fillStyle = dusk > .55 ? '#ff9a4a' : '#eef0dc'; g.fillRect(farX(x), farY(y), 1, 1); } } g.globalAlpha = 1;
@@ -272,7 +271,7 @@ function drawLabels(X, Y, vis) {
     for (let k = 0; k < 4; k++) { const q = put.find(o => Math.abs(o.x - x) < o.hw + hw && Math.abs(o.at - base - up) < 16); if (!q) break; up = q.at + 16 - base; }
     f.up = f.up === undefined ? up : Math.abs(up - f.up) < .6 ? up : lerp(f.up, up, .25); put.push({ x, hw, at: base + up }); const y = Y(f.y) - headOf(f) - PX(f.up);
     if (!bar) { drawText(g, nameOf(f), x, y - 4, CREAM, .5, INK, .85); continue; }
-    foeBar(x - bw / 2, y + 3, bw, clamp(f.hp / f.hpMax, 0, 1), clamp(f.barHp / f.hpMax, 0, 1));
+    foeBar(x - bw / 2, y + 3, bw, clamp(f.hp / f.hpMax, 0, 1), clamp(f.barHp / f.hpMax, 0, 1)); elRow(f, x, y + 3); leanRow(f, x, y + 6, bw);
     if (G.t - f.dmgT < 1.3) drawText(g, f.lastDmg, x + bw / 2 + 4, y, CREAM);
   }
 }
@@ -321,7 +320,7 @@ function icon(id) { let c = _icons.get(id); if (!c) { let b = new Buf(24, 24); i
 /* ---------- интерфейс ---------- */
 /* строка управления рвётся только между подсказками */
 function hintLines(max) {
-  const s = I.pad ? ['Стик — шаг', 'RB удар', 'RT тяжёлый', 'LB щит', 'B кувырок', 'X рог', 'A действие, прыжок'] : ['A D — шаг', 'W прыжок', 'J удар', 'K тяжёлый', 'L щит', 'Пробел кувырок', 'Q рог', 'E действие'];
+  const s = I.pad ? ['Стик — шаг', 'RB удар', 'RT тяжёлый', gunOn() ? 'LB выстрел' : 'LB щит', 'B кувырок', 'X рог', 'A действие, прыжок'] : ['A D — шаг', 'W прыжок', 'J удар', 'K тяжёлый', gunOn() ? 'L выстрел' : 'L щит', 'Пробел кувырок', 'Q рог', 'E действие'];
   if (hasCells()) s.push(...I.pad ? ['Y припас', '↑ оружие', 'VIEW снаряжение'] : ['R припас', 'G оружие', 'I снаряжение']);
   const L = ['']; for (const q of s) { const t = L[L.length - 1] ? L[L.length - 1] + ' · ' + q : q; if (textWidth(t) > max && L[L.length - 1]) L.push(q); else L[L.length - 1] = t; } return L;
 }

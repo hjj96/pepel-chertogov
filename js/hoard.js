@@ -4,7 +4,7 @@
 
 const HOLMLOOT = {
   CHESTS: [{ id: 'hc1', x: 1164, h: LOOK0.h, loot: 'body:lamel' }, { id: 'hc2', x: BURN.chest, h: BURN.loft[2] + 5, loot: 'cape:ash' }, { id: 'hc3', x: 300, h: 0, loot: 'heart' }],
-  FINDS: [{ id: 'hf1', x: 742, h: 14, loot: 'cape:sail' }, { id: 'hf2', x: 392, h: 0, loot: 'cub' }],
+  FINDS: [{ id: 'hf1', x: 742, h: 14, loot: 'cape:sail' }, { id: 'hf2', x: 392, h: 0, loot: 'cub' }, { id: 'hf4', x: 2096, h: 117, loot: 'horn4' }],
 };
 for (const k in HOLMLOOT) for (const q of HOLMLOOT[k]) LOOTIDS.push(q.id);
 

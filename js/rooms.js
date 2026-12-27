@@ -59,7 +59,7 @@ MINEPAINT.delve = (b, r) => {
   /* третий: стена казармы, окно-бойница светится */
   facedWall(b, 574, 762, yM[2], yM[2] - 92, 551, { lo: 2, clip: clipL(3) }); zigBelt(b, 574, 756, yM[2] - 104, 13, 552, { lo: 3 }); for (const x of [648, 730]) { stepArch(b, x, yM[2] - 28, 18, 34, 553 + x, { t: 6, key: 0, fill: (px, py) => mix(hex('#e08a34'), hex('#5a2a10'), clamp(Math.abs(px + .5 - x) / 9 * .7 + (yM[2] - 34 - py) / 40, 0, 1)) }); b.rect(x - 1, yM[2] - 60, 2, 32, HUE.iron[1]); gleam(x, M2 + 44, 46, MINE.lamp, .6, .2, .05); }
   /* башня череды, устой колеса, ноги помоста */
-  hoistTower(b, 828, U - 34, U - 706, 561); for (const h of [M1 - 24, M2 - 24]) { crossbar(b, 744, 814, U - h, 6, h, 3); cramp(b, 806, U - h - 1, 9, 8); }
+  hoistTower(b, 828, U - 34, U - 706, 561); for (const h of [M1 - 24, M2 - 24, MS - 23]) { crossbar(b, 744, 814, U - h, 6, h, 3); cramp(b, 806, U - h - 1, 9, 8); }
   for (const x of [900, 984, 1258, 1346]) bent(b, x, yM[2] + 8, U - (x > 940 && x < 1240 ? 20 : 44), x, { sp: 13 }); stonePier(b, WHEELX, U - 16, U - WHEELH + 12, 50, 571);
   for (const x of [1262, 1340]) { const lid = X => U - flumeH(X) + 13, y = rowAt(lid(x)); upright(b, x + 6, y, yM[2] - 7, 5, x, 2); upright(b, x, y, yM[2] - 4, 8, x + 1, 4); strut45(b, x - 5, -1, y + 30, lid, x + 2, 4); strut45(b, x + 4, 1, y + 16, lid, x + 3, 4); cramp(b, x - 5, y + 3, 10, 6); } flumeArt(b, FLUME[0], U - FLUME[1], FLUME[2], U - FLUME[3], 581);
   spoutFace(b, SPOUTX, U - SPOUTH, 1, { eye: 0 }); b.rect(SPOUTX - 21, U - FLUME[1] - 9, 44, 18, (x, y) => st[y < U - FLUME[1] - 7 ? 6 : x < SPOUTX - 12 ? 2 : x > SPOUTX + 14 ? 5 : 3]); b.rect(SPOUTX - 21, U - FLUME[1] + 9, 44, 1, st[0]);
@@ -71,6 +71,6 @@ MINEPAINT.delve = (b, r) => {
   handrail(b, 716, 758, yM[0] - 6, 611); handrail(b, 1334, 1368, yM[0] - 6, 612); handrail(b, 722, 772, yM[1] - 6, 613); handrail(b, 716, 772, yM[2] - 6, 614); handrail(b, 1374, 1420, yM[2] - 6, 615);
   beardPost(b, 738, yM[0] - 2, 36, 122, 621); beardPost(b, 1352, yM[0] - 2, 36, 122, 622);
   oreHeap(b, 604, yM[1] - 5, 34, 15, 631); pickAxe(b, 684, yM[1] - 5, 14); pail(b, 724, yM[1] - 5, { ore: 1 }); druse(b, 1476, yM[2] - 4, 5, 632, { L: [12, 26], a: -100 }); druse(b, 1392, yM[2] - 5, 4, 633, { L: [8, 17], a: -80, sp: 40 }); gleam(1470, M2 + 14, 60, MINE.teal, .7, .18, .02);
-  spade(b, 620, yM[4] - 6, 10); pail(b, 636, yM[4] - 6); oreHeap(b, 700, yM[4] - 8, 70, 27, 633);
-  hangLamp(b, 616, yM[0] - 66, 6, { arm: 1 }); hangLamp(b, 1452, yM[0] - 78, 8, { arm: -1 }); hangLamp(b, 706, yM[1] - 88, 20); hangLamp(b, 632, yM[1] - 88, 12); hangLamp(b, 690, yM[2] - 74, 10, { arm: 1 }); hangLamp(b, 1452, yM[2] - 70, 8, { arm: -1 }); hangLamp(b, 596, yM[4] - 76, 10, { arm: 1 }); hangLamp(b, 760, yM[4] - 118, 26); hangLamp(b, 1340, yM[3] - 60, 10, { arm: -1 });
+  spade(b, 676, yM[4] - 6, 9); pail(b, 692, yM[4] - 6); oreHeap(b, 642, yM[4] - 8, 56, 23, 633);
+  hangLamp(b, 616, yM[0] - 66, 6, { arm: 1 }); hangLamp(b, 1452, yM[0] - 78, 8, { arm: -1 }); hangLamp(b, 706, yM[1] - 88, 20); hangLamp(b, 632, yM[1] - 88, 12); hangLamp(b, 690, yM[2] - 74, 10, { arm: 1 }); hangLamp(b, 1452, yM[2] - 70, 8, { arm: -1 }); hangLamp(b, 596, yM[4] - 76, 10, { arm: 1 }); hangLamp(b, 760, U - MS + 13, 34); hangLamp(b, 1340, yM[3] - 60, 10, { arm: -1 });
 };

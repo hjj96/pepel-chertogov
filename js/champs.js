@@ -113,7 +113,7 @@ const JA = {
   grave: { anim: 'jGrave', glint: .5, from: 9, to: 9, lo: 0, hi: 0, dmg: 0, unblock: true, mute: true, lock: .7, cues: [[.88, f => { const x = f.x + f.face * 26; slamAt(f, x, 1.1, 18); FX.ring(x, ground(x) - 8, 70, '#a8ecec', .34); lamp(x, ground(x) - 14, 170, '#7ad0ff', .4); snd('rumble', x); openGraves(f, f.kind = pick(f.dist() < 60 ? ['both', 'foot'] : ['row', 'row', 'foot'])); }]], rest: [.3, .7], growl: 1.1 },
 };
 class Torgrim extends Champion {
-  constructor(x, o = {}) { super('jarl', x, 'jarl', Object.assign({ title: 'Торгрим, ярл под холмом', fell: ['ТОРГРИМ', 'УПОКОЕН'], voice: 'jarl', hpMax: 900, poiseMax: 128, r: 22, mid: 36, tall: 92, souls: 1100, eyeC: '#bfe4ff', kneelT: [.3, 2.7, 3.3], recoilT: 1.02, reelT: .98, gore: ramp('#1b2226 #42545a #8fa4a4') }, o), [330, 250, 150, 206]); this.cyc = v => cycOf(v, 2.6); this.lit = 0; this.gap = 84; }
+  constructor(x, o = {}) { super('jarl', x, 'jarl', Object.assign({ title: 'Торгрим, ярл под холмом', fell: ['ТОРГРИМ', 'УПОКОЕН'], voice: 'jarl', hpMax: 1380, poiseMax: 190, r: 22, mid: 36, tall: 92, souls: 1100, eyeC: '#bfe4ff', kneelT: [.3, 2.7, 3.3], recoilT: 1.02, reelT: .98, gore: ramp('#1b2226 #42545a #8fa4a4') }, o), [330, 250, 150, 206]); this.cyc = v => cycOf(v, 2.6); this.lit = 0; this.gap = 84; }
   pace() { return this.state === 'atk' ? this.phase === 2 ? 1.12 : 1.04 : 1; }
   /* поднятый щит держит всё, что спереди: лёгкий удар гаснет, тяжёлый сносит щит в сторону */
   guarding() { const s = this.state, a = this.atk; return this.phase === 1 && !this.thrown && (s === 'idle' && this.cool < 9 || s === 'atk' && (this.t < .3 && a !== JA.leap && a !== JA.back || a === JA.bash && this.t < .6)); }
@@ -185,7 +185,7 @@ const HO = {
 function bristle(f, i) { snd('flame', f.x, .8); snd('flap', f.x, 1.2); for (let j = 0; j < 4; j++) { const x = f.x + f.face * rnd(-20, 24), y = f.y - rnd(58, 74), aim = j === 0 ? P.x + P.vx * .4 : f.x + (j & 1 ? 1 : -1) * rnd(50, 230), T = rnd(.75, 1.05), g = 560; G.hurls.push({ kind: 'quill', x, y, vx: (aim - x) / T, vy: (ground(aim) - y) / T - g * T / 2, g, t: 0, a: 0, va: rnd(-9, 9), src: f, i }); } }
 class Seahrimnir extends Champion {
   constructor(x, o = {}) {
-    super('swine', x, null, Object.assign({ title: 'Сэхримнир, вечерний вепрь', fell: ['СЭХРИМНИР', 'НАСЫТИЛСЯ'], voice: 'boar', hpMax: 520, poiseMax: 130, mid: 34, pad: 52, tall: 74, souls: 1300, eyeC: '#ffb060', gore: C.blood, weak: 1.3, kneelT: [.3, 2.7, 3.2], recoilT: 1.05, reelT: .9, dieT: 3, downText: 'Рухнул на колени', look: 'dusk', k: SWINE.dusk.k, slow: 1.7 }, o), [330, 200, 150, 172]);
+    super('swine', x, null, Object.assign({ title: 'Сэхримнир, вечерний вепрь', fell: ['СЭХРИМНИР', 'НАСЫТИЛСЯ'], voice: 'boar', hpMax: 680, poiseMax: 130, mid: 34, pad: 52, tall: 74, souls: 1300, eyeC: '#ffb060', gore: C.blood, weak: 1.3, kneelT: [.3, 2.7, 3.2], recoilT: 1.05, reelT: .9, dieT: 3, downText: 'Рухнул на колени', look: 'dusk', k: SWINE.dusk.k, slow: 1.7 }, o), [330, 200, 150, 172]);
     this.tail = new Chain(2.4 * this.k, { ...VTAIL, rest: [...VTAIL.rest] }); this.root = [this.ox - 19 * this.k, this.oy - 17 * this.k]; this.cyc = v => cycBoar(v, this.k); this.runs = 0; this.side0 = 1; this.daze = 0;
   }
   /* туша длинная: спереди она кончается рылом, сзади — крупом */

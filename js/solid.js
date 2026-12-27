@@ -182,9 +182,10 @@ function drawBulk(b, X, Y, p, L, sim) {
   if (Q.neck) { const [t, r0, r1, u, v] = Q.neck, a = B(t, 0, 0), e = c.at(u, v); loft(limbRings([a[0], a[1], 2 * k], [lerp(a[0], e[0], .5), lerp(a[1], e[1], .5), 4 * k], [e[0], e[1], 5 * k], [[0, r0, r0, r0 * .8], [1, (r0 + r1) / 2, (r0 + r1) / 2, r1 * .9], [2, r1, r1, r1 * .8]], k, { seed: Q.seed + 12 }), Q.neckM || Q.skin, { open: true, seed: Q.seed + 12, v: -.6 }); }
   if (gc[1] > -70) Q.head(c); if (Q.over) Q.over(c); volLight({ gap: Q.gap ?? 5, warm: c.warm });
   /* след удара ложится между телом и оружием */
-  const cut = c.zh1 - (Q.lift ?? 6) * k; if (p.ring) halo(b, R.cx, R.cy + p.ring.y, p.ring, p.ring.c || L.weapon, true);
+  /* круг от вихря идёт ровно по концу оружия */
+  const cut = c.zh1 - (Q.lift ?? 6) * k, rr = p.ring && armed && p.ring.r ? p.ring.r * k + R.W.len * R.wk : 0, ring = rr ? { ...p.ring, rx: rr, ry: p.ring.ry * rr / p.ring.rx, y: (p.ring.y - 4) * k + 2, th: .3, skip: R.W.hw > 12 ? R.W.hw * R.wk / rr : 0 } : p.ring; if (ring) halo(b, R.cx, R.cy + ring.y, ring, ring.c || L.weapon, true);
   if (armed && (p.smear && !p.ring || Q.mid)) { volPut(b, -1e8, cut); if (p.smear && !p.ring) ribbon(b, p.smear, H1[0] + .5, H1[1] + .5, wa, R.W.len * R.wk, wl); if (Q.mid) Q.mid(c); volPut(b, cut); } else volPut(b);
-  const eyes = p.face ? volMood(b, c.eyes, 3, p.face) : []; if (!p.face) for (const e of c.eyes) { const x = rn(e[0] - e[2] / 2), y = rn(e[1] - e[3] / 2); if (volZ(e[0], e[1]) > e[4] + 3) continue; b.rect(x, y, e[2], e[3], e[5]); eyes.push(x, y); } if (Q.last) Q.last(c); if (p.ring) halo(b, R.cx, R.cy + p.ring.y, p.ring, p.ring.c || L.weapon, false);
+  const eyes = p.face ? volMood(b, c.eyes, 3, p.face) : []; if (!p.face) for (const e of c.eyes) { const x = rn(e[0] - e[2] / 2), y = rn(e[1] - e[3] / 2); if (volZ(e[0], e[1]) > e[4] + 3) continue; b.rect(x, y, e[2], e[3], e[5]); eyes.push(x, y); } if (Q.last) Q.last(c); if (ring) halo(b, R.cx, R.cy + ring.y, ring, ring.c || L.weapon, false);
   return { eyes, tip: armed ? [H1[0] + Math.cos(wa) * R.W.len * wl, H1[1] + Math.sin(wa) * R.W.len * wl] : null, neck: R.neck, crest: R.crest, tails: R.tails, hand: H1, hand2: H2, oa: undefined, wa, wl, head: gc, heart: c.heart || CH, bone: { head: [gc, gc], body: [CH, HIP], arm1: [E1, H1, S1], arm2: [E2, H2, S2], leg1: [J(l1.a), J(l1.e), J(l1.m)], leg2: [J(l2.a), J(l2.e), J(l2.m)] } };
 }
 /* босая ступня: пятка, подъём, три пальца */

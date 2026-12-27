@@ -134,8 +134,8 @@ function zoneBridge(b, Y) {
   const B = BRIDGE, D = Y(1600), r = HUE.carve, hole = x => x > PIT.x0 - 8 && x < PIT.x1 + 8; dim(1500, 190, 45, { kind: 'dead' }); dim(1760, 230, 46, { kind: 'dead' }); tree(1822, 210, 83, { r: HUE.teal });
   floorBand(b, B.x0 - 14, PIT.x0 + 1, Y, 58, 4, 9); floorBand(b, PIT.x1, SILL, Y, 59, 4, 9); for (let x = PIT.x0 + 1; x < PIT.x1; x++) for (let y = D - 6; y < b.h; y++) b.d[y * b.w + x] = 0;
   railing(b, B.x0 + 26, B.x1 - 24, D - 3, 21, 60, { posts: [1484, 1534, 1566, 1654, 1696, 1738], gap: x => hole(x) || x > 1489 && x < 1529 || x > 1701 && x < 1733 });
-  for (const [x, cut, s] of [[1444, 0, 3], [1778, .5, 4]]) { b.rect(x - 25, D - 16, 50, 13, wash(r, 4, 16, 6, s)); b.rect(x - 25, D - 16, 12, 13, r[2]); b.rect(x - 28, D - 19, 56, 4, r[5]); b.rect(x - 28, D - 19, 56, 1, r[7]); b.rect(x - 28, D - 15, 56, 1, r[1]); b.rect(x - 28, D - 6, 56, 3, r[5]); b.rect(x - 28, D - 6, 56, 1, r[7]); for (let i = 0; i < 6; i++) rune9(b, x - 11 + i * 6, D - 13, i * 3 + s, r[1]); liege(b, x, D - 18, 112, s, { cut, moss: 1 }); }
-  boulderOf(b, 1746, D - 1, 26, 15, 57, { r, moss: .3 }); fallen(b, 1549, D - 2, 1, { dir: 1, grass: 0 });
+  for (const [x, cut, s] of [[1444, 0, 3], [1778, skyCut, 4]]) { b.rect(x - 25, D - 16, 50, 13, wash(r, 4, 16, 6, s)); b.rect(x - 25, D - 16, 12, 13, r[2]); b.rect(x - 28, D - 19, 56, 4, r[5]); b.rect(x - 28, D - 19, 56, 1, r[7]); b.rect(x - 28, D - 15, 56, 1, r[1]); b.rect(x - 28, D - 6, 56, 3, r[5]); b.rect(x - 28, D - 6, 56, 1, r[7]); for (let i = 0; i < 6; i++) rune9(b, x - 11 + i * 6, D - 13, i * 3 + s, r[1]); liege(b, x, D - 18, 112, s, { cut, moss: 1 }); }
+  skyScorch(b, D); boulderOf(b, 1746, D - 1, 26, 15, 57, { r, moss: .3 }); fallen(b, 1549, D - 2, 1, { dir: 1, grass: 0 });
   drape(b, 1466, 1482, D - 22, 61, 22); drape(b, 1654, 1684, D - 22, 62, 20);
 }
 function zoneColonnade(b, Y) {

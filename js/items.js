@@ -64,7 +64,7 @@ const wearOf = id => { const [s, k] = String(id).split(':'); return k ? WEAR[s] 
 /* ---------- сумка ---------- */
 /* одежда зовётся 'место:вещь', например 'feet:scout'. gear — что есть, on — что надето, stuff — шкуры для мастеров */
 const BARE = { head: 'wander', body: 'mail', feet: 'road', cape: 'wander', shield: 'round' };
-const newBag = () => ({ arms: ['sword'], arm: 'sword', charms: [], worn: [], goods: { pot: 0, oil: 0, cake: 0 }, quick: '', gear: Object.fromEntries(Object.entries(BARE).map(([s, k]) => [s, [k]])), on: { ...BARE }, stuff: { hide: 0, white: 0, copper: 0 } });
+const newBag = () => ({ arms: ['sword'], arm: 'sword', charms: [], worn: [], goods: Object.fromEntries(Object.keys(GOODS).map(k => [k, 0])), quick: '', gear: Object.fromEntries(Object.entries(BARE).map(([s, k]) => [s, [k]])), on: { ...BARE }, stuff: { hide: 0, white: 0, copper: 0 } });
 let BAG = newBag(); const MOD0 = { ...MOD }, WORN = 2;
 const arm = () => G.fall ? DAYBREAK : ARMS[BAG.arm]; /* в прологе у героя «Рассвет», а сумка не тронута */
 /* пересчёт после любой смены снаряжения */
@@ -89,10 +89,10 @@ function gain(id, n = 1) {
   if (id === 'embers') { spill(P.x + P.face * 14, P.y - 4, n); return; }
   if (ARMS[id]) { if (!BAG.arms.includes(id)) BAG.arms.push(id); G.offer = { id, t: 9 }; }
   else if (CHARMS[id]) { if (!BAG.charms.includes(id)) BAG.charms.push(id); if (BAG.worn.length < WORN && !BAG.worn.includes(id)) { BAG.worn.push(id); refit(); } }
-  else if (GOODS[id]) { BAG.goods[id] = Math.min(99, BAG.goods[id] + n); if (!BAG.quick || !BAG.goods[BAG.quick]) BAG.quick = id; }
+  else if (GOODS[id]) { BAG.goods[id] = Math.min(99, (BAG.goods[id] | 0) + n); if (!BAG.quick || !BAG.goods[BAG.quick]) BAG.quick = id; }
   else if (wearOf(id)) { const [s, k] = id.split(':'); if (!BAG.gear[s].includes(k)) BAG.gear[s].push(k); G.offer = { id, t: 9 }; }
   else if (id in BAG.stuff) BAG.stuff[id] += n;
-  else if (id === 'horn') { G.horn = (G.horn | 0) + 1; P.flasks++; }
+  else if (REST[id] && REST[id].horn) { G.horn = (G.horn | 0) + 1; P.flasks++; }
   else if (id === 'heart') { P.hp += 24; P.chip = P.hp; }
   if (!GOODS[id] && thing(id) && !REST[id]) fresh.add(id);
   G.cards.push({ id, n: id === 'hide' ? BAG.stuff.hide : n, t: 0 }); snd(GOODS[id] || id in BAG.stuff ? 'pick' : 'got'); saveGame();
@@ -100,13 +100,13 @@ function gain(id, n = 1) {
 
 /* ---------- что где лежит ---------- */
 const CHESTS = [{ id: 'c1', x: 60, loot: 'raven' }, { id: 'c2', x: 987, h: 32, loot: 'spear' }, { id: 'c3', x: 1404, loot: 'horn' }, { id: 'c4', x: 2250, loot: 'shard' }, { id: 'c5', x: 368, h: 122, loot: 'feather' }, { id: 'c6', x: 1862, h: 184, loot: 'heart' }];
-const FINDS = [{ id: 'f1', x: 326, loot: 'cake', n: 2 }, { id: 'f2', x: 910, loot: 'pot', n: 3 }, { id: 'f3', x: 1322, h: 118, loot: 'lynx' }, { id: 'f4', x: 1546, loot: 'oil', n: 2 }, { id: 'f5', x: 2086, h: 112, loot: 'embers', n: 120 }];
+const FINDS = [{ id: 'f1', x: 326, loot: 'cake', n: 2 }, { id: 'f2', x: 910, loot: 'pot', n: 3 }, { id: 'f3', x: 1322, h: 118, loot: 'lynx' }, { id: 'f4', x: 1546, loot: 'oil', n: 2 }, { id: 'f5', x: 2086, h: 112, loot: 'embers', n: 120 }, { id: 'f6', x: 1801, loot: 'amber', n: 2 }];
 /* лежит за треснувшей стеной и показывается, когда её проломят */
 const SECRETS = [{ id: 's1', x: 1356, loot: 'flint' }];
 let MIMICX = 2446;
 function stockWorld() {
   G.chests = CHESTS.map(c => ({ ...c, open: !!G.taken[c.id], k: G.taken[c.id] ? 1 : 0 })); G.loot = FINDS.filter(f => !G.taken[f.id]).map(f => ({ ...f, t: 9 }));
-  setProps(); resetLife(); G.bombs = []; G.patches = []; G.flames = []; G.hurls = []; G.fallen = []; G.graves = []; G.brands = []; G.offer = null; P.burn = P.fed = P.singe = 0; P.gulp = P.got = false;
+  setProps(); resetLife(); G.bombs = []; G.patches = []; G.flames = []; G.hurls = []; G.fallen = []; G.graves = []; G.brands = []; G.offer = null; P.burn = P.fed = P.singe = 0; P.coat = null; clearEl(P); P.gulp = P.got = false;
 }
 /* первая добыча с врага — наверняка, дальше как повезёт */
 function dropLoot(f) {
@@ -125,6 +125,7 @@ function dropLoot(f) {
   if (t === 'cinder' || t === 'coat') return; if (t === 'warden') { if (!G.taken.crank && !G.loot.some(l => l.loot === 'crank')) add('crank', 1, 'crank'); return ARMS.flail && !BAG.arms.includes('flail') && !G.loot.some(l => l.loot === 'flail') ? add('flail') : add('cake', 2); } if (t === 'copper') { if (!hasWear('body:plate') && !BAG.stuff.copper && !G.loot.some(l => l.loot === 'copper')) return add('copper'); add('oil', 2); return add('cake'); }
   /* второй щитоносец отдаёт щит, четвёртый — личину */
   if (t === 'dvergr') { const n = G.taken.dvn = Math.min(9, (G.taken.dvn | 0) + 1), free = id => !hasWear(id) && !G.loot.some(l => l.loot === id); if (n >= 2 && free('shield:tower')) return add('shield:tower'); if (n >= 4 && free('head:mask')) return add('head:mask'); return r < .3 ? add('cake') : 0; } if (t === 'sapper') return r < .5 ? add('pot', r < .16 ? 2 : 1) : 0;
+  if (t === 'bog') return r < .26 ? add('bile') : r < .36 ? add('cake') : 0; if (t === 'wail') return r < .6 ? add('rime') : 0; if (LAND.id === 'tomb' && r > .86) return add('rime');
   if (r < .13) add(t === 'archer' ? 'oil' : 'pot'); else if (r < .22) add('oil'); else if (r < .28) add('cake');
 }
 function updLoot(dt) {
@@ -152,15 +153,15 @@ function startItem() { const q = BAG.quick; if (!q || !BAG.goods[q]) { snd('no')
 function actItem(s, dt, dir) {
   if (s === 'throw') { P.vx *= Math.exp(-14 * dt); if (!P.did && P.t >= .3) { P.did = true; spend('pot'); hurl(); } if (P.t >= .64 || P.did && P.t > .44 && (I.has('roll') || I.has('light'))) pSet('move'); return; }
   const cake = P.item === 'cake'; P.vx = Math.abs(dir) > .3 ? Math.sign(dir) * 26 : 0;
-  if (!cake && P.t > .3 && P.t < .66 && P.tip) { const u = (P.t - .3) / .36; part(lerp(P.wx(P.hand[0]), P.wx(P.tip[0]), u), lerp(P.wy(P.hand[1]), P.wy(P.tip[1]), u), rnd(-12, 12), rnd(-50, -10), rnd(.3, .6), pick(C.ember), { g: -20, glow: true, floor: false }); }
+  if (!cake && P.t > .3 && P.t < .66 && P.tip) { const u = (P.t - .3) / .36; part(lerp(P.wx(P.hand[0]), P.wx(P.tip[0]), u), lerp(P.wy(P.hand[1]), P.wy(P.tip[1]), u), rnd(-12, 12), rnd(-50, -10), rnd(.3, .6), pick(smearRamp()), { g: -20, glow: true, floor: false }); }
   if (!P.gulp && P.t > (cake ? .16 : .28)) { P.gulp = true; snd(cake ? 'eat' : 'coat'); }
-  if (!P.did && P.t >= (cake ? .52 : .66)) { P.did = true; spend(P.item); const g = ground(P.x); if (cake) { P.fed = 45; P.st = maxSt(); P.stLock = 0; lamp(P.x, g - 24, 72, '#b6d25a', .4); for (let i = 0; i < 14; i++) part(P.x + rnd(-10, 10), g - rnd(36), rnd(-8, 8), rnd(-46, -12), rnd(.4, .9), pick(C.sap), { g: -20, glow: true }); snd('heal'); } else { P.burn = 40; lamp(P.x + P.face * 14, g - 30, 90, '#ff9a4a', .4); FX.embers(P.x + P.face * 16, g - 30, 18, 60); snd('flame'); } }
+  if (!P.did && P.t >= (cake ? .52 : .66)) { P.did = true; spend(P.item); const g = ground(P.x); if (cake) { P.fed = 45; P.st = maxSt(); P.stLock = 0; lamp(P.x, g - 24, 72, '#b6d25a', .4); for (let i = 0; i < 14; i++) part(P.x + rnd(-10, 10), g - rnd(36), rnd(-8, 8), rnd(-46, -12), rnd(.4, .9), pick(C.sap), { g: -20, glow: true }); snd('heal'); } else if (COATS[P.item]) coatOn(P.item); else { P.burn = 40; P.coat = null; lamp(P.x + P.face * 14, g - 30, 90, '#ff9a4a', .4); FX.embers(P.x + P.face * 16, g - 30, 18, 60); snd('flame'); } }
   if (P.t >= (cake ? .8 : .94) || P.did && I.has('roll')) { P.gulp = false; pSet('move'); }
 }
 function itemPose(s, t) {
   if (s === 'throw') { const p = sample('toss', t); p.item = t < .3 ? 'pot' : 'none'; return p; }
   if (P.item === 'cake') { const p = sample('drink', t * 1.3); p.item = t < .6 ? 'cake' : 'none'; return p; }
-  const p = sample('coat', t); p.item = t > .1 && t < .72 ? 'oil' : null; return p;
+  const p = sample('coat', t); p.item = t > .1 && t < .72 ? P.item || 'oil' : null; return p;
 }
 /* бросок навесом: в ближайшего врага впереди, иначе просто вперёд */
 function hurl() {

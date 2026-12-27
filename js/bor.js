@@ -19,7 +19,7 @@ function updTraps(dt) {
       if (!P.air && P.state !== 'die' && Math.abs(P.x - q.x) < 6 && Math.abs(P.y - g) < 4) {
         if (P.inv > 0 || P.state === 'roll') { springTrap(q, null); FX.text(P.x, P.y - 58, 'Мимо!', C.spark[1]); }
         else { springTrap(q, P); strikePlayer({ dmg: 13, stam: 0, x: q.x - P.face * 9, push: 0, unblock: true, cut: -80 }); if (P.state !== 'die') { P.held = { q, t: 1.15 }; FX.text(P.x, P.y - 62, G.taken.trap ? 'Капкан!' : 'Капкан! Дёргай кувырком', C.ember[3]); G.taken.trap = 1; } }
-      } else for (const f of G.foes) if (foeAlive(f) && !f.fly && !f.boss && !f.huge && !f.ledge && Math.abs(f.x - q.x) < 7 && (f.lift || 0) > -3 && !(f.alt > 2) && TRAPPED.has(f.state)) { springTrap(q, f); f.hurt({ dmg: 26, poise: 0, dir: -f.face, w: 1.2, cut: -80 }); if (!f.dead) { f.plan = []; f.lift = 0; f.set('stun'); f.stunDur = 2.7; f.vx = 0; f.poise = f.poiseMax; shout(f, 'В капкане!', C.gold[2]); } break; }
+      } else for (const f of G.foes) if (foeAlive(f) && !f.fly && !f.boss && !f.huge && !f.ledge && Math.abs(f.x - q.x) < 7 && (f.lift || 0) > -3 && !(f.alt > 2) && TRAPPED.has(f.state)) { springTrap(q, f); f.hurt({ dmg: 26, poise: 0, dir: -f.face, w: 1.2, cut: -80 }); if (!f.dead) { f.plan = []; f.lift = 0; f.set('stun'); f.stunDur = 2.7; f.vx = 0; f.poise = f.poiseMax; shout(f, 'В капкане!', C.gold[2]); if (!G.taken.snare) { G.taken.snare = 1; saveGame(); later(1.6, () => FX.text(P.x, P.y - 66, 'Ульф это оценит', C.gold[2])); } } break; }
     } else if (q.who && q.who !== P) { const f = q.who; if (f.dead || f.state !== 'stun' || f.alt > 0) q.who = null; else { f.x += (q.x - f.x) * Math.min(1, dt * 20); f.vx = 0; } }
   }
   /* нога зажата: шагу не ступить, но руки свободны */
@@ -213,14 +213,14 @@ const Y_IDLE = pose({ ln: 1, hx: -.4, hy: .5, hdx: .8, hdy: .4, nod: 0, ax: 12.4
     yCheer: [[0, Q({ ln: 1, hy: 2, ax: 10, ay: -2, wa: -90, bx: 11, by: 6, op2: .2, nod: 4 })], [.4, Q({ ln: -3, hy: -1, ax: 7, ay: -12, ab: 5, wa: -92, bx: 12, by: -8, bb: 4, op2: 0, nod: -12, jaw: .8, f1p: -.4, f2p: -.4 })], [.8, Q({ ln: 1, hy: 1.6, ax: 9, ay: -4, wa: -88, bx: 11, by: 2, op2: 0, nod: 0, jaw: .4 })], [1.2, Q({ ln: -3, hy: -1, ax: 6.4, ay: -12.4, ab: 5, wa: -90, bx: 11, by: -9, bb: 4, op2: 0, nod: -12, jaw: .8, f1p: -.4, f2p: -.4 })], [1.7, Q({ ln: 1, hy: 2, ax: 10, ay: -2, wa: -90, bx: 11, by: 6, op2: .2, nod: 4 })]],
   });
 }
-const YULF = new Folk({ who: 'yulf', x: 1220, name: 'Ульф', side: -1, tall: 60, up: 13, staff: true, say: ['Капканы мои. Наступишь — держит. Заманишь волка — подержит и волка.', 'За ручьём спит тролль. Не беги мимо, крадись. Или бей, пока спит.', 'Белый волк зовёт стаю. Сперва его, остальные разбегутся сами.', 'Вепря режут каждый вечер, а утром он цел. Меня там не жди.', 'Упрямый он. Встань перед камнем и отскочи — лбом расшибёт.', 'Ель-мать любит угли. Кто делится, того бор не трогает.'], win: ['Тихо. Впервые за сто зим — тихо.', 'Слышу, котёл кипит. Сходи поешь, заслужил.'] });
+const YULF = new Folk({ who: 'yulf', x: 1220, name: 'Ульф', side: -1, tall: 60, up: 13, staff: true, say: ['Капканы мои. Наступишь — держит. Поймаешь кого — приходи, угощу.', 'За ручьём спит тролль. Не беги мимо, крадись. Или бей, пока спит.', 'Белый волк зовёт стаю. Сперва его, остальные разбегутся сами.', 'Вепря режут каждый вечер, а утром он цел. Меня там не жди.', 'Упрямый он. Встань перед камнем и отскочи — лбом расшибёт.', 'Ель-мать любит угли. Кто делится, того бор не трогает.'], win: ['Тихо. Впервые за сто зим — тихо.', 'Слышу, котёл кипит. Сходи поешь, заслужил.'] });
 
 /* ---------- кто где ---------- */
 function woodFoes() {
-  layTraps(); layPosts(); P.held = null; const F = [new Levy(312, { green: true }), new Corbie(337, { high: 133 }), new Corbie(822, { high: 97 }), new Levy(640), new Draugr(812, { look: 'draugrMane' }), new Archer(1004, { ledge: ledge('nest') }), new Levy(990), new Boar(1690), new Wisp(1700, { high: 34 }), new SleepTroll(1846), new Wisp(1990, { high: 40 }), new Warg(2128, { look: 'grey' }), new Warg(2172, { look: 'brown' }), new Packlord(2216)];
+  layTraps(); layPosts(); P.held = null; const F = [new Levy(312, { green: true }), new Corbie(337, { high: 133 }), new Corbie(822, { high: 97 }), new Levy(640), new Draugr(812, { look: 'draugrMane' }), new Archer(1004, { ledge: ledge('nest') }), new Levy(990), new Levy(1578, { sight: 170 }), new Torcher(1612, { sight: 190 }), new Boar(1700), new Wisp(1700, { high: 34 }), new SleepTroll(1846), new Wisp(1990, { high: 40 }), new Warg(2128, { look: 'grey' }), new Warg(2172, { look: 'brown' }), new Packlord(2216)];
   if (!G.bossDead) F.push(new Seahrimnir(2904, { prize: [['tusk', 1]] })); return F;
 }
-const woodPrompt = () => offerPrompt() || stewPrompt();
+const woodPrompt = () => offerPrompt() || stewPrompt() || ulfPrompt();
 function woodUpd(dt) { updTraps(dt); updBrook(dt); updPosts(dt); woodVoices(dt); }
 
 /* ---------- проход у стоянки ---------- */

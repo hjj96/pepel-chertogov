@@ -6,7 +6,7 @@
    Сталь встречается ровно в одной точке: оба оружия подводятся к ней, и из неё летят искры. */
 
 /* ---------- школа: как какое оружие защищается ---------- */
-const schoolOf = A => A.off ? 'twin' : A.over ? 'knife' : A.pull ? '' : A.look === 'seax' ? 'knife' : A.look === 'great' ? 'great' : A.sling ? 'axe' : A.wind === 'pikeWind' ? 'pike' : 'sword';
+const schoolOf = A => A.sch ? A.sch : A.off ? 'twin' : A.over ? 'knife' : A.pull ? '' : A.look === 'seax' ? 'knife' : A.look === 'great' ? 'great' : A.sling ? 'axe' : A.wind === 'pikeWind' ? 'pike' : 'sword';
 /* черта удара: hi — рубят сверху, md — колют или бьют прямо, lo — понизу или снизу вверх */
 const lineOf = (cut, thrust, low) => low ? 'lo' : thrust ? 'md' : (cut ?? 40) > 30 ? 'hi' : (cut ?? 40) < -28 ? 'lo' : 'md';
 /* где герой хочет встретить чужой клинок: вперёд от ступней и вверх */
@@ -77,7 +77,7 @@ function meetAt(a, line, B, f) {
 }
 /* подвести оружие к точке M: кисть встаёт так, чтобы M пришлась на долю at клинка, угол — точно через неё. turn — на сколько градусов можно довернуть */
 function armTo(f, p, M, at, turn = 180, near) {
-  const k = f.L.k || 1, [, , cx, cy] = spineOf(p, k, !!f.L.solid, f.L.bone), mx = (M[0] - f.x) * f.face, my = M[1] - f.y, len = WEAPON[f.L.weapon].len * (f.L.wk || k), a = p.wa * RAD; let hx = (mx - Math.cos(a) * len * at - cx) / k, hy = (my - Math.sin(a) * len * at - cy) / k;
+  const k = f.L.k || 1, [, , cx, cy] = spineOf(p, k, !!f.L.solid, f.L.bone), mx = (M[0] - f.x) * f.face, my = M[1] - f.y, len = toolOf(f.L).len * (f.L.wk || k), a = p.wa * RAD; let hx = (mx - Math.cos(a) * len * at - cx) / k, hy = (my - Math.sin(a) * len * at - cy) / k;
   { const r = Math.hypot(hx, hy), m = 15.6; if (r > m) { hx *= m / r; hy *= m / r; } hx = Math.max(hx, 4); } if (near) { const d = Math.hypot(hx - p.ax, hy - p.ay), m = 7; if (d > m) { hx = p.ax + (hx - p.ax) * m / d; hy = p.ay + (hy - p.ay) * m / d; } }
   const vx = mx - cx - hx * k, vy = my - cy - hy * k, w = Math.atan2(vy, vx) / RAD, d = clamp(((w - p.wa) % 360 + 540) % 360 - 180, -turn, turn), r = Math.min(Math.hypot(vx, vy), len * .94), c = Math.cos((p.wa + d) * RAD), s = Math.sin((p.wa + d) * RAD); p.ax = hx; p.ay = hy; p.wa += d; return [f.x + (cx + hx * k + c * r) * f.face, f.y + cy + hy * k + s * r];
 }
@@ -134,7 +134,7 @@ function measure(f) { const a = f && !f.dead && f.state === 'atk' && f.atk; if (
 /* сталь встретилась — тела расходятся на длину рук */
 function stepApart(f, from, J) {
   if (J) { const need = clamp(J.at[0] + J.tip - Math.abs(f.x - P.x), -16, 46), own = clamp(need * .3, 0, 9), px = P.x - from * own; if (own && !nearPit(px, 6)) P.x = px; const x1 = f.x + from * (need - own); G.slip = { f, x0: f.x, x1: f.bounds ? f.bounds(x1, 1) : clamp(x1, Math.min(f.x, f.lo), Math.max(f.x, f.hi)), t: 0 }; FX.dust(f.x, 8, 14, 60); return; }
-  if (!f || f.boss || f.huge || !f.L && !hound(f)) return; const W = f.L && WEAPON[f.L.weapon], k = f.L ? clamp(53 + clamp(((W && W.len || 24) * (f.L.wk || f.L.k || 1) - 24) * .3, 0, 9) - Math.abs(f.x - P.x), 0, 15) : clamp(muzzle(f) - Math.abs(f.x - P.x), 0, 30); if (!k) return; const fx = f.x + from * k * (f.L ? .6 : .72), px = P.x - from * k * (f.L ? .4 : .28);
+  if (!f || f.boss || f.huge || !f.L && !hound(f)) return; const W = f.L && toolOf(f.L), k = f.L ? clamp(53 + clamp(((W && W.len || 24) * (f.L.wk || f.L.k || 1) - 24) * .3, 0, 9) - Math.abs(f.x - P.x), 0, 15) : clamp(muzzle(f) - Math.abs(f.x - P.x), 0, 30); if (!k) return; const fx = f.x + from * k * (f.L ? .6 : .72), px = P.x - from * k * (f.L ? .4 : .28);
   f.x = DEEP ? blocked(f.x, fx, f.y, Math.min(12, f.r), 24) : clamp(fx, Math.min(f.x, f.lo), Math.max(f.x, f.hi)); if (DEEP) P.x = blocked(P.x, px, P.y, 8, 38, 13); else if (!nearPit(px, 6)) P.x = px;
 }
 /* летящее клинок встречает на вытянутой руке, а не у груди */

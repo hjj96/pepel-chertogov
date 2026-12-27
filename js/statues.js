@@ -46,7 +46,7 @@ function stoneAge(seed, o = {}) { const { w: W, m: M, v: V, x0, y0, x1, y1 } = V
    shade — тень на стене за спиной [сдвиг вбок, вниз, сила]; free — за спиной пусто (дальний план); bare — и контура не надо */
 function sculpt(b, x, base, w, h, fn, o = {}) {
   const q = new Buf(w, h + 6), B = h + 2, r = o.r || HUE.carve; volBegin(q); const post = fn(w / 2, B, stoneMat(r), q); stoneAge(o.seed || 1, o.age); volLight({ gap: o.gap ?? 3.6, rim: o.rim ?? .8 }); volPut(q); if (post) post(q);
-  if (o.cut) breakOff(q, B, h * o.cut, r, o.seed || 1); if (o.moss) mossOver(q, o.moss, o.seed || 1);
+  if (typeof o.cut === 'function') o.cut(q, B); else if (o.cut) breakOff(q, B, h * o.cut, r, o.seed || 1); if (o.moss) mossOver(q, o.moss, o.seed || 1);
   const X0 = Math.round(x - w / 2), Y0 = Math.round(base - B), S = o.shade === undefined ? [-5, 3, .4] : o.shade, dk = o.dark || TOMB.deep;
   if (!o.free) for (let y = -2; y < q.h + 6; y++) for (let i = -12; i < w + 4; i++) { if (q.get(i, y)) continue; const X = X0 + i, Y = Y0 + y; if (Y >= base) continue; const c = b.get(X, Y); if (!(c >>> 24)) continue; if (q.get(i - 1, y) || q.get(i + 1, y) || q.get(i, y - 1) || q.get(i, y + 1)) b.set(X, Y, mix(c, dk, .62)); else if (S && q.get(i - S[0], y - S[1])) b.set(X, Y, mix(c, dk, S[2])); }
   else if (!o.bare) { const e = r[0], d = q.d.slice(), on = (i, y) => i >= 0 && y >= 0 && i < w && y < q.h && d[y * w + i]; for (let y = 0; y < q.h; y++) for (let i = 0; i < w; i++) if (!on(i, y) && (on(i - 1, y) || on(i + 1, y) || on(i, y - 1) || on(i, y + 1))) q.d[y * w + i] = e; }

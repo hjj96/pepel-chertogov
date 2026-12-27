@@ -200,7 +200,7 @@ class MossTroll extends Wild {
   hurt(o) {
     if (this.dead) return 'none'; const w = o.w || 1, wasStun = this.state === 'stun'; this.hp -= Math.round(o.dmg * (wasStun && !o.crit ? 1.25 : 1)); this.flash = FLASH; this.bar = 4; this.lastDmg = (this.dmgT > G.t - 1.2 ? this.lastDmg || 0 : 0) + o.dmg; this.dmgT = G.t; if (this.hp <= 0) { this.die(o); return 'kill'; }
     if (!this.aware) { this.aware = true; this.alarm(); if (this.state === 'idle') this.set('alert'); } this.jolt(o.dir, .3 + w * .2, o.cut); if (o.crit) { this.set('reel'); this.vx = o.dir * 40; return 'hit'; }
-    if (!wasStun) { this.poise -= o.poise; if (this.poise <= 0) { this.poise = this.poiseMax; this.kneel(); shout(this, 'Сбит на колено', C.gold[2]); } } return 'hit';
+    if (!wasStun) { this.poise -= o.poise * (o.crash ? 1.25 : 1); if (this.poise <= 0) { this.poise = this.poiseMax; this.kneel(); shout(this, 'Сбит на колено', C.gold[2]); } } return 'hit';
   }
   update(dt) {
     this.base(dt); if (this.dead) { if (this.t > 1.86 && !this.fallen) { this.fallen = true; snd('slam', this.x); shake(6); kick(0, 5); FX.dust(this.x, 24, 34, 90); } return; } const s = this.state, d = this.dist(); this.throwT -= dt;

@@ -38,7 +38,7 @@ const inFeast = () => HOMES[0].k > 0, atTable = (a, b) => P.x > a && P.x < b && 
 const wakeSay = (i, s, T = 4.4) => { for (const n of WAKERS) n.talk = Math.min(n.talk, .2); const n = WAKERS[i]; n.bark = s; n.talk = T; WAKE.who = n; WAKE.txT = 0; };
 const TOASTS = [[1, 'За гостя! Чтоб у него фонарь погас!'], [4, 'За сухие сапоги!'], [2, 'За тебя. Ты первый, кто с нами допил.']], WAKETALK = [[0, 'Дверь закрой. Дует.'], [1, 'Дверь под водой, Кнут.'], [3, 'Живой! Садись, наливай своё. Наше прокисло.'], [2, 'Постучал, с фонарём. Мы и впустили.'], [1, 'Свет был хороший. Зелёный.'], [2, 'Посидел в хозяйском месте. Следом вошла вода.'], [4, 'Кто трогает чашу без спроса, тот платит.'], [0, 'Который день пируем?'], [1, 'Третий. Всё ещё третий.']];
 function wakePrompt() {
-  if (!inFeast() || WAKE.s !== 'sit') return null; if (G.taken.bowl) return null;
+  if (inFeast() && hornAtWake() && atTable(CUPW - 20, CUPW + 20)) return { s: 'Взять рог', x: CUPW, up: 46, run: takeHorn3 }; if (!inFeast() || WAKE.s !== 'sit') return null; if (G.taken.bowl) return null;
   if (atTable(CUPW - 17, CUPW + 17)) return { s: 'Взять чашу', x: CUPW, up: 46, run: grabBowl };
   if (atTable(1390, CUPW - 17) || atTable(CUPW + 17, 1560)) return { s: 'Выпить со всеми', x: P.x, up: 56, run: () => { if (P.flasks < 1) { snd('no'); wakeSay(3, 'Пустой рог? Плохая примета.', 3); return; } P.face = Math.sign(CUPW - P.x) || 1; pSet('drink'); } }; return null;
 }
@@ -65,6 +65,7 @@ const brimCup = () => made('wakebowl', () => { const b = new Buf(22, 20), r = ra
 function drawWake(X, Y, w, SX, SY) {
   if (!inFeast() || X(1370) > w + 40 || X(1580) < -40) return; for (const n of [1, 3, 0, 4, 2]) if (!WAKERS[n].gone) showFig(WAKERS[n], X, Y, SX, SY);
   const T0 = Y(ground(1475)) - 50, L = X(FEAST.table[0]) - 10; g.drawImage(feastTable(), L, T0 + 1); for (const [x, h] of [[39, 6], [43, 9], [133, 9], [137, 6]]) fireTip.put(L + x + 1, T0 + 17 - h, x); for (const x of [41, 135]) addLight(FEAST.table[0] - 10 + x, ground(1475) - 50 + 6, 58, '#8fd8e8', .8 + Math.sin(G.t * 8 + x) * .06, .24);
+  if (hornAtWake()) { const q = made('wakehorn', () => { const b = new Buf(22, 22); PITICON.horn3(b); return b.outline(EDGE).canvas(); }); g.drawImage(q, X(CUPW) - 11, Y(ground(1475) - 34) - 18); if ((G.t % 2.6) < .22) { g.fillStyle = '#fffbe0'; g.fillRect(X(CUPW) + 5, Y(ground(1475)) - 50, 1, 3); g.fillRect(X(CUPW) + 4, Y(ground(1475)) - 49, 3, 1); } }
   if (!G.taken.bowl) { const k = WAKE.cup, bx = lerp(CUPW, P.x + P.face * 8, k), by = lerp(ground(1475) - 34, P.y - 26, k) - Math.sin(k * Math.PI) * 14; g.drawImage(brimCup(), X(bx) - 11, Y(by) - 17); if ((G.t % 2.6) < .22) { g.fillStyle = '#fffbe0'; g.fillRect(X(bx) + 5, Y(by) - 16, 1, 3); g.fillRect(X(bx) + 4, Y(by) - 15, 3, 1); } }
 }
 const wakeVoices = () => inFeast() ? WAKERS.filter(n => n.talk > 0) : [];

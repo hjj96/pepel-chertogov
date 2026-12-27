@@ -115,7 +115,7 @@ const SIGNS = [
   { x: 2398, h: 78, s: 'За туманом стоит Хрунгнир. Упадёт на колено — увидишь сердце. Бей туда.' },
 ];
 function readSign(q) { G.read = { q, t: 0, x: P.x }; { const id = LAND.id + SIGNS.indexOf(q), was = readAll(); G.taken[id] = 1; if (was < STONES && readAll() >= STONES && !hasWear('body:rune')) later(2.2, () => { FX.text(P.x, P.y - 64, 'Все камни прочтены. Эйнар ждёт', C.gold[2]); snd('rally'); }); saveGame(); } snd('page', q.x); P.face = Math.sign(q.x - P.x) || P.face; }
-function updRead(dt) { const r = G.read; if (!r) return; r.t += dt; if (r.out === undefined && (Math.abs(P.x - r.q.x) > 62 || r.t > 11 || P.state === 'die' || ATK[P.state])) r.out = .3; if (r.out !== undefined && (r.out -= dt) <= 0) G.read = null; }
+function updRead(dt) { const r = G.read; if (!r) return; r.t += dt; if (r.out === undefined && (Math.abs(P.x - r.q.x) > 62 || r.t > 11 || P.state === 'die' || P.state === 'art' || ATK[P.state])) r.out = .3; if (r.out !== undefined && (r.out -= dt) <= 0) G.read = null; }
 function drawRead(X, Y) {
   const r = G.read; if (!r) return; const k = r.out !== undefined ? r.out / .3 : clamp(r.t * 4, 0, 1), q = r.q, ls = wrapText(q.s, 168), w = Math.max(...ls.map(textWidth)) + 20, h = ls.length * 11 + 13, x = clamp(X(q.x) - (w >> 1), 4, V.w - w - 4), y = Math.max(50, Y(gOf(q)) - q.h - h - 8); let n = r.t * 46; g.globalAlpha = k;
   plaque(x, y, w, h); g.fillStyle = q.cold ? '#7fc4d8' : '#e0a452'; for (const [a, b] of [[4, 4], [w - 7, 4], [4, h - 7], [w - 7, h - 7]]) { g.fillRect(x + a + 1, y + b, 1, 3); g.fillRect(x + a, y + b + 1, 3, 1); }
