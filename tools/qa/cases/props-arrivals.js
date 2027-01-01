@@ -58,10 +58,11 @@ for(const roam of [false,true]){
     restHere();
   }
   for(const f of visits){
-    const id=f.land,j=northFires(id).findIndex(p=>p.i===f.i);
+    const id=f.land;
     if(G.mode!=='saga')openAtlas(id);
     atlasSelect(id);
-    const btn=$('north-detail').querySelectorAll('button.kindled')[j];
+    // Костёр, у которого сидим, переходом не служит, поэтому ищем по номеру.
+    const btn=$('north-detail').querySelector('button.kindled[data-fire="'+f.i+'"]');
     check(mode+' · '+f.name,!!btn&&!btn.disabled&&btn.textContent.includes(f.name));
     btn.click();await travelTo(id);testStep(10);
     around(mode,f,true);

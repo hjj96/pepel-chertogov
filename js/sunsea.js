@@ -168,12 +168,21 @@ function swiftRift(b,x,y,w,h,seed,opt={}){
       const f=vnoise((i+v*5)/21,d/48,seed+1);
       const vein=vnoise((i+v*9)/6,d/17,seed+13);
       const k=(u>tip+.04*v?3:1)+Number(f+.38*vein>.69)+Number(blade+.42*vein>.9)-Number(v+.19*vein>.54);
-      b.rect(U,t+d,2,1,p[k]);
+      // Под водой камень мокрый и тёмный.
+      const wet=spring&&Math.abs(U-spring[0]-spring[2]/2)<spring[2]/2+2+v*3;
+      b.rect(U,t+d,2,1,p[wet?Math.max(0,k-2):k]);
     }
     const a=left+i,lip=2+rn(blade*4);
     b.rect(a,t,1,lip,p[(u>tip?4:3)-Number(blade<.37)]);
     b.set(a,t,p[u>tip?6:5]);
     if(blade>.67)b.rect(a,t-1,1,2,p[5]);
+  }
+  // Родник выходит из щели между двумя камнями.
+  if(spring){
+    const [sx,sy,sw]=spring,Y=AERIE.nearBase+sy,r=[p[0],p[1],p[1],p[2],p[3],p[4],p[5]];
+    b.rect(sx-1,Y-1,sw+2,4,p[0]);
+    boulderOf(b,sx-5,Y+6,14,12,seed+3,{r,moss:0});
+    boulderOf(b,sx+sw+5,Y+7,16,14,seed+4,{r,moss:0});
   }
 }
 function swiftBanks(seed,lit,shade){
@@ -308,22 +317,6 @@ function swiftWing(x,y,d,f,size=1,ink='#233332',chest='#d6d496'){
   northPixel(x+d*size,y-size,2*size,2*size,ink);
   if(size>1){northPixel(x,y+size-1,2*size,size,chest);northPixel(x+d*3*size,y,size,1,'#e1a34d');northPixel(x+d*size+1,y-1,1,1,'#fff9ac');}
 }
-function swiftSpring(x,y,d,fall,seed,t){
-  g.save();
-  for(let i=0;i<d;i++){
-    const f=i/d,p=hash2(i,seed,18),n=rn(fall*(.63+p*.36));
-    for(let a=0;a<n;a+=3){
-      const k=a/n,X=x+i+rn(k*k*22+Math.sin(k*6+t+i*.3)*k*2);
-      g.globalAlpha=(1-k*k)*(.24+.54*p);
-      northPixel(X,y+a,2,3,f<.28?'#9cc9bb':'#c8d6bf');
-      if(((t*(33+p*39)+67*p-a+270)%27)<4){
-        g.globalAlpha=(1-k)*.85;
-        northPixel(X,y+a,1,2,'#eff0cd');
-      }
-    }
-  }
-  g.restore();
-}
 function swiftDistance(ex,eh,w,gy){
   const a=W.north?.aerie;if(!a)return;
   const t=G.calm?0:G.t,dy=gy+rn(eh*.036),eh0=rn(eh*.24);
@@ -369,7 +362,7 @@ function swiftDistance(ex,eh,w,gy){
   g.drawImage(a.near,X,Y-AERIE.nearBase);
   for(const [x,y,d,h] of AERIE.springs){
     if(x+X<-45||x+X>w)continue;
-    swiftSpring(x+X,Y+y,d,h,x,t);
+    rillFarFall(x+X,Y+y,d,h,x,t);
   }
   swiftRelayLife(a,ex,eh,w,gy,t);
   const late=smooth((G.cam.x-2120)/720);

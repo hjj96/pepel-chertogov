@@ -56,9 +56,22 @@ const FALLX = 1504, FALLTOP = 64, FALLROCK = 25;
 /* полоса падающей воды: ww — ширина, v — скорость */
 function waterStrip(x, y0, y1, ww, v, a, sx = 0) { const o = PX(G.t * v) % 128; g.globalAlpha = a; for (let y = y1 - 256 + o; y < y1; y += 128) { const a0 = Math.max(0, y0 - y), hh = Math.min(128, y1 - y) - a0; if (hh > 0) g.drawImage(fallArt, sx, a0, ww, hh, x, y + a0, ww, hh); } g.globalAlpha = 1; }
 function foam(x, y, r, n, seed) { for (let i = 0; i < n; i++) { const u = (G.t * (.8 + i * .07) + i * .37 + seed) % 1, k = Math.round((1 - u) * 4) + 1; g.globalAlpha = (1 - u) * .55; g.fillStyle = '#dfeae2'; g.fillRect(x + Math.round(Math.sin(i * 7.3 + seed) * (r + u * 9)) - (k >> 1), y - Math.round(u * 10) - 1, k, k > 3 ? 3 : 2); } g.globalAlpha = 1; }
-let PUFF = null; const puffs = () => PUFF || (PUFF = [3, 4, 5, 7, 9, 11, 13].map(r => { const b = new Buf(r * 2 + 3, r * 2 + 3), c = r + 1; b.ellipse(c, c, r, r, hex('#8c958c')); b.ellipse(c + r * .2, c - r * .24, r * .66, r * .62, hex('#a8afa2')); return b.canvas(); }));
+/* Клубы дыма: край рваный и редкий, свет сверху слева. Соседние клубы сливаются в один хвост.
+   Вид 0 — печной дым, 1 — водяная пыль и пар, 2 — бурая гарь. */
+const PUFF = [], PUFFTONE = [['#747d77', '#8c958c', '#a8afa2'], ['#8fa09a', '#abbab2', '#cdd6ca'], ['#7d6c5f', '#9a8675', '#b8a48d']];
+const puffs = (kind = 0) => PUFF[kind] ||= [3, 4, 5, 7, 9, 11, 13, 15].map((r, i) => [0, 1, 2].map(v => {
+  const R = r * 1.34, n = Math.ceil(R) * 2 + 3, c = (n - 1) / 2, b = new Buf(n, n), C = PUFFTONE[kind].map(q => hex(q)), z = Math.max(2.2, r * .62);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const f = 1 - Math.hypot((x - c) * (v === 1 ? .9 : 1), (y - c) * 1.1) / R - (fbm(x / z + v * 7.3, y / z + i * 4.1, 31 + v, 2) - .46) * .95; if (f <= .05) continue;
+    const a = f < .16 ? .24 : f < .3 ? .48 : f < .46 ? .74 : 1, l = (-(x - c) * .5 - (y - c)) / R + (vnoise(x / z, y / z, 77 + v) - .5) * .5, q = C[l > .34 ? 2 : l < -.3 ? 0 : 1];
+    b.set(x, y, rgb(q & 255, q >> 8 & 255, q >> 16 & 255, Math.round(a * 255)));
+  }
+  return b.canvas();
+}));
+/* один клуб в рост q (дробный): два соседних размера переходят друг в друга, поэтому дым пухнет плавно */
+function puffAt(P0, x, y, q, a, v) { const j = clamp(q | 0, 0, P0.length - 2), f = clamp(q - j, 0, 1); for (const [c, k] of [[P0[j][v], 1 - f], [P0[j + 1][v], f]]) if (a * k > .004) { g.globalAlpha = Math.min(1, a * k); g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); } }
 /* дым ползёт из-под конька, разбухает и уходит по ветру */
-function smokeAt(X, Y, x, y, n = 13, h = 120, k = .3) { const P0 = puffs(); for (let i = 0; i < n; i++) { const u = (G.t * .055 + i / n) % 1, c = P0[Math.min(P0.length - 1, u * 8 | 0)], sx = X(x + Math.sin(u * 5 + i * 1.7) * (3 + u * 10) + u * u * 46), sy = Y(y - u * h); g.globalAlpha = Math.min(1, u * 9) * (1 - u) * k; g.drawImage(c, sx - (c.width >> 1), sy - (c.height >> 1)); } g.globalAlpha = 1; }
+function smokeAt(X, Y, x, y, n = 13, h = 120, k = .3, kind = 0) { const P0 = puffs(kind); for (let i = 0; i < n; i++) { const u = (G.t * .055 + i / n) % 1; puffAt(P0, X(x + Math.sin(u * 5 + i * 1.7) * (3 + u * 10) + u * u * 46), Y(y - u * h), u * 7, Math.min(1, u * 9) * (1 - u) * k * 1.2, i % 3); } g.globalAlpha = 1; }
 /* пары глаз между дальними стволами: смотрят, моргают и гаснут, когда подходишь ближе */
 const PEEKERS = [[372, 26, 1, 1], [508, 40, 2, 0], [634, 22, 1, 0], [700, 58, 2, 2], [838, 30, 1, 1], [1010, 24, 1, 0], [1196, 36, 2, 2], [1330, 22, 1, 1], [1398, 50, 1, 0], [1452, 28, 2, 1]], PEEKC = ['#f0dc8c', '#e8a860', '#d8ecb0'];
 function drawPeekers(ex, eh, w, gy) { const p = LAND.lays[3][0]; for (const [i, [x, h, k, c]] of PEEKERS.entries()) { const sx = farX(x - ex * p), mid = Math.abs(sx - w * .5); if (sx < -12 || sx > w + 12) continue; const on = smooth((mid - 74) / 50), T = G.t + i * 2.7, bl = T % (3.1 + i * .31) < .14 || (T % 19) < 4 ? 0 : 1; if (!on || !bl) continue; const y = farY(gy + eh * p - h), dx = Math.round(Math.sin(T * .5) * 1.4); g.globalAlpha = on * .85; g.fillStyle = PEEKC[c]; g.fillRect(sx + dx, y, k, k > 1 ? 2 : 1); g.fillRect(sx + dx + k + 2 + (k > 1 ? 1 : 0), y, k, k > 1 ? 2 : 1); g.globalAlpha = 1; } }

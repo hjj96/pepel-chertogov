@@ -193,7 +193,7 @@ function fordFriendStep(s,b,dt,live){
   b.attack-=dt;
   for(const m of a.relief)m.strike-=dt;
   if(a.skiff===1&&b.attack<=0&&a.relief.length){
-    const f=live.find(f=>f.x<647&&!a.arrows.some(q=>q.target===f))||live.find(f=>b.count===20);
+    const f=live.find(f=>f.x<647&&!a.arrows.some(q=>q.target===f))||live.find(f=>b.count===b.size);
     const m=a.relief[b.missile++%a.relief.length];
     if(f){
       m.strike=.72;

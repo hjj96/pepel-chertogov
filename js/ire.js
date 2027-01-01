@@ -95,7 +95,8 @@ function breathOut(f, q) {
 }
 /* облако выдоха: клубы вылетают вперёд, разбухают и тают */
 function drawPuff(q, u, SX, SY, X, Y) {
-  const S0 = puffs(); for (let i = 0; i < 7; i++) { const w = (q.t - i * .045) / (.62 + i * .05); if (w <= 0 || w >= 1) continue; const c = S0[Math.min(4, w * 5 + (i & 1) | 0)], x = q.x + q.F * (5 + (20 + i * 6) * easeOut(w)), y = q.y + Math.sin(q.s + i * 2.1) * 5 * w - 15 * w * w; g.globalAlpha = .84 * Math.min(1, w * 9) * (1 - w * w); g.drawImage(c, X(x) - (c.width >> 1), Y(y) - (c.height >> 1)); }
+  const S0 = puffs(1); for (let i = 0; i < 7; i++) { const w = (q.t - i * .045) / (.62 + i * .05); if (w <= 0 || w >= 1) continue; const x = q.x + q.F * (5 + (20 + i * 6) * easeOut(w)), y = q.y + Math.sin(q.s + i * 2.1) * 5 * w - 15 * w * w; puffAt(S0, X(x), Y(y), w * 4.4 + (i & 1) * .6, .84 * Math.min(1, w * 9) * (1 - w * w), i % 3); }
+  g.globalAlpha = 1;
 }
 SFX.puffLord = (v, p, a) => { a.n({ type: 'bandpass', f: 300 * p, f2: 620 * p, d: .2, a: .1, v: .16 * v, q: .9 }); a.n({ type: 'bandpass', f: 560 * p, f2: 210 * p, d: .5, a: .06, v: .3 * v, q: .8, dl: .22 }); };
 { const up0 = Champion.prototype.update; Champion.prototype.update = function (dt) { ireStep(this, dt); up0.call(this, dt); if (this.ire && this.ire.puff > 0 && this.state === 'idle') this.vx *= Math.exp(-9 * dt); }; }

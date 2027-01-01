@@ -388,5 +388,16 @@ function bogGate() {
 
 /* камыш у самого объектива: тёмный, не в фокусе */
 function foreReeds() {
-  if (foreArt.reed) return; const r = ramp('#060705 #0b0d09 #11140d #181c12 #202517 #2a301d #363d26'), t = ramp('#070504 #0e0906 #160e09 #20140c'); foreArt.reed = [1, 2].map(k => { const b = new Buf(190, 250); reedClump(b, 95, 250, 110, 190 + k * 24, 1000 + k, { r, tail: t, lean: k > 1 ? .16 : -.1, dense: .2 }); reedClump(b, 70 + k * 20, 250, 70, 130, 1010 + k, { r: r.map(c => mix(c, r[0], .3)), tail: t, lean: k > 1 ? -.14 : .2, dense: .3 }); return soften(calm(b).canvas(), 2.2); });
+  if (foreArt.reed) return; const r = ramp('#050605 #090b08 #0e110c #151910 #1d2217 #272d1e'), t = ramp('#060403 #0d0806 #170f0a #22160d');
+  /* у объектива стебли толстые и тёмные: сплошной силуэт, без прозрачных клякс */
+  foreArt.reed = [1, 2].map(k => {
+    const b = new Buf(190, 250), R = rng(1000 + k);
+    for (const [cx, n, hh, lean, dim] of k > 1 ? [[126, 10, 98, -.13, 1], [78, 15, 132, .11, 0]] : [[62, 10, 102, .15, 1], [104, 15, 138, -.08, 0]]) for (let i = 0; i < n; i++) {
+      const u = (i + .5) / n * 2 - 1, x0 = cx + u * 19 + R.range(-3, 3), tail = !dim && i % 3 === 1, H = hh * (tail ? R.range(.72, 1) : R.range(.42, .86)) * (1 - .22 * u * u), x1 = x0 + (lean + u * .24) * H, bend = R.range(6, 20) * (u + lean * 3 < 0 ? -1 : 1), c = r[dim ? 2 : R.int(0, 1)], e = r[dim ? 3 : R.int(2, 4)];
+      let px = x0, py = 250; const top = tail ? 1.5 : .6, foot = tail ? 2 : 2.8;
+      for (let j = 1; j <= 12; j++) { const q = j / 12, x = x0 + (x1 - x0) * q + bend * q * q * (tail ? .25 : 1), y = 250 - H * q, r0 = lerp(foot, top, (j - 1) / 12), r1 = lerp(foot, top, q); b.capsule(px, py, r0, x, y, r1, c); b.line(px + r0 * .6, py, x + r1 * .6, y, e); px = x; py = y; }
+      if (tail) { b.capsule(px, py + 4, 3.6, px + lean * 20, py - 15, 3.1, t[1]); b.line(px + 2, py + 3, px + 2 + lean * 20, py - 15, t[3]); b.line(px + lean * 20, py - 18, px + lean * 28, py - 29, r[2]); }
+    }
+    return soften(calm(b).canvas(), 1.3);
+  });
 }

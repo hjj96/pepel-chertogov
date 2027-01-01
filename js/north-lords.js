@@ -199,7 +199,7 @@ class SagaLord extends Champion{
     if(this.immune())return 'immune';
     const id=this.saga,armor=id==='siege';
     if(id==='surt'&&o.arm!=='winter'){
-      if(G.ft>(this.told||0)){this.told=G.ft+2;FX.text(this.x,this.y-110,'Нужен Зимний клык',ELC.ice[3]);}
+      if(G.ft>(this.told||0)){this.told=G.ft+7;FX.text(this.x,this.y-110,'Нужен Зимний клык',ELC.ice[3]);}
       return 'immune';
     }
     if(id==='surt')this.rimeUntil=Math.max(this.rimeUntil||0,G.ft+(o.rimeWave?1.1:.52));

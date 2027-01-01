@@ -131,7 +131,7 @@ function syncUi() {
   const m = G.mode; $('b-world').hidden=!!G.fall||!!G.practice; for (const id of SHEETS) $(id).hidden = m !== id;
   document.body.classList.toggle('in-cell', m !== 'title' && disarmed());
   $('touch').hidden = !(V.touch && m === 'play'); $('b-pause').hidden = $('b-gear').hidden = m !== 'play'; $('title').querySelector('.keys').hidden = V.touch;
-  $('b-continue').hidden = $('b-night').hidden = !saved; document.body.classList.toggle('night', !!G.fall && m !== 'title'); $('b-start').textContent = saved ? 'Начать заново' : 'Начать путь'; $('b-roam').className = saved ? '' : 'main'; $('b-reset').hidden=G.roam||!!G.practice; $('b-menu').hidden=!!G.fall;
+  $('b-continue').hidden = $('b-night').hidden = !saved; document.body.classList.toggle('night', !!G.fall && m !== 'title'); $('b-start').textContent = saved ? 'Начать заново' : 'Начать путь'; $('b-start').className = saved ? '' : 'main'; $('b-reset').hidden=G.roam||!!G.practice; $('b-menu').hidden=!!G.fall;
   if(G.practice){
     $('b-gear').hidden=true;
     G.practice.box.hidden=m!=='play';
@@ -226,7 +226,7 @@ function step(dt) {
     if (P.state === 'die') { G.deadT += dt; if (G.deadT > 2.9 && !G.trans) trans(() => { payDead(); const to = FIRES[G.lastFire].land, back = () => { atFire(G.lastFire); pSet('wake'); later(1.1, easeWord); G.parts = []; G.bits = []; G.spots = []; AU.music(LAND.music); }; if (LAND.id !== to) return enterLand(to, true).then(back); spawnFoes(); back(); }, null, .6); }
     if (G.heart && G.heart.t < 2.4) { const o = G.heart.t; G.heart.t += dt; if (o < 2.4 && G.heart.t >= 2.4) { G.heart.t = 2.4; shake(6); snd('win'); snd('rumble'); FX.embers(GATE.x, -48 - GATE.h, 60, 120); G.inBoss = false; G.banner = { s: 'ХРУНГНИР ПОВЕРЖЕН', short: ['ХРУНГНИР', 'ПОВЕРЖЕН'], c: 'win', t: 0, dur: 5 }; saveGame(); later(4.5, () => { if (!G.inBoss) AU.music('calm'); }); } }
     if (LAND.id === 'road' && G.bossDead && G.gateOpen < 1 && !(G.heart && G.heart.t < 2.4) && !G.foes.some(f => f.boss)) { G.gateOpen = Math.min(1, G.gateOpen + dt * .3); if (Math.random() < .3) FX.dust(GATE.x + rnd(-60, 60), 1); }
-    for (const m of LAND.marks) if ((m.back ? P.x < m.x : P.x > m.x) && !G.seen[m.k]) { G.seen[m.k] = 1; if (!(m.but && G.fires[m.but])) G.banner = { s: m.s, short: m.short, c: 'area', t: 0, dur: 2.6 }; }
+    for (const m of LAND.marks) if ((m.back ? P.x < m.x : P.x > m.x) && !G.seen[m.k]) { G.seen[m.k] = 1; if (!(m.but && G.fires[m.but]) && !(LAND.north && northR()?.battle?.active)) G.banner = { s: m.s, short: m.short, c: 'area', t: 0, dur: 2.6 }; }
     if (DEEP) updRooms(dt); else walked(); LAND.upd?.(dt); refugeChime(); if (DAWNS.length && LAND.id !== 'fall') stepDawns(dt); stepFeel(dt);
   }
   if (G.mode === 'rest') stepFeel(dt); updParts(dt); updNpc(dt); P.simCloth(dt); for (const n of NPCS) n.simCloth(dt); for (const f of G.foes) if (f.simCloth && Math.abs(f.x - G.cam.x) < 400) f.simCloth(dt);

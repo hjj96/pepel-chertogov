@@ -179,7 +179,7 @@ function cupFar(ex,eh,w,gy){
     }
   }
   const u=rn(w*.5+(405-ex)*.15),v=rn(gy-Math.min(148,gy*.72)+eh*.04);
-  g.drawImage(H.sun,u-73,v-51);glowAt(g,u,v,94,'253,117,43',.49);
+  g.drawImage(H.sun,u-73,v-51);glowAt(g,u,v,94,'214,92,38',.3);
   const lay=(q,p,base)=>g.drawImage(q,farX(-ex*p),farY(gy-base+eh*p));
   lay(H.alps,.11,288);lay(H.dale,.4,264);
   const dx=rn(-ex*.67),dy=rn(gy-234+eh*.67);

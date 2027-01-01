@@ -251,7 +251,10 @@ function drawLesson(X, Y) {
   const x = clamp(X(P.x), 74, V.w - 74), y = Math.max(74, Y(P.y) - 118), w = Math.max(textWidth(s) + 26, textWidth(sub) + 18) >> 1 << 1, k = Math.sin(G.t * 12) > 0 ? '#ffd975' : '#ff9433'; plaque(x - w / 2, y, w, 33, 'bronze'); drawText(g, s, x, y + 4, hex(k), .5); drawText(g, sub, x, y + 17, CREAM, .5);
 }
 /* слова над боем: «Отбито!», «Врасплох!», сердечки над псом */
-function drawFloats(X, Y) { for (const f of G.floats) { const s = String(f.s), w = textWidth(s) >> 1, at = X(f.x); if (at < -6 || at > V.w + 6) continue; const up = Math.round((1 - easeOut(clamp(f.t * 9, 0, 1))) * 5); drawText(g, s, clamp(at, w + 4, V.w - w - 4), Math.max(4, Y(f.y) + up), f.c, .5, INK, clamp(Math.min(f.t * 14, (1.1 - f.t) * 3), 0, 1)); } }
+function drawFloats(X, Y) { for (const f of G.floats) { const s = String(f.s), w = textWidth(s) >> 1, at = X(f.x); if (at < -6 || at > V.w + 6) continue; const up = Math.round((1 - easeOut(clamp(f.t * 9, 0, 1))) * 5), sx = clamp(at, w + 4, V.w - w - 4); let y = Math.max(sx - w < hudW() ? hudH() : 4, Y(f.y) + up);
+  /* слово поднимается над именем и полосой, а не ложится поверх */
+  for (const o of LABELS) if (Math.abs(o.x - sx) < o.hw + w && y > o.y - 15 && y < o.y + 9) y = o.y - 15;
+  drawText(g, s, sx, y, f.c, .5, INK, clamp(Math.min(f.t * 14, (1.1 - f.t) * 3), 0, 1)); } }
 /* что сделает кнопка действия. На телефоне это пишет сама кнопка */
 function drawPrompt(X, Y) {
   const q = G.prompt; if (!q || V.touch || G.mode !== 'play' || P.state !== 'move' || G.lesson) return; const k = I.pad ? 'A' : 'E', wide = (k, s) => textWidth(k) + textWidth(s) + 20, w = wide(k, q.s), w2 = q.alt ? wide('W', q.alt) + 4 : 0;
@@ -290,12 +293,17 @@ function drawBursts(X, Y) {
 function drawParts(X, Y, glow) { for (const p of G.parts) { if (p.glow !== glow) continue; const u = p.t / p.life; g.globalAlpha = u > .7 ? (1 - u) / .3 : 1; g.fillStyle = css(p.c); g.fillRect(X(p.x), Y(p.y), p.s, p.s); } g.globalAlpha = 1; }
 
 /* ---------- подписи над головами ---------- */
+/* Имя врага звучит один раз, когда он тебя заметил: дальше над ним только полоса удара.
+   Надписи не ложатся на руны жизни и друг на друга. */
+const LABELS = [], CALLED = 2.6, hudW = () => (HS.S ? HS.S.width : 0) + 9, hudH = () => (HS.low || 40) + (G.shelf ? 15 : 3);
+function calledA(f) { if (!f.aware) { f.calledAt = undefined; return 0; } if (f.calledAt === undefined || G.t < f.calledAt) f.calledAt = G.t; const u = G.t - f.calledAt; return clamp(Math.min(u * 5, (CALLED - u) * 2.4), 0, 1); }
 function drawLabels(X, Y, vis) {
-  for (const n of LAND.voices ? NPCS.concat(LAND.voices()) : NPCS) { const x = X(n.x); if (n.gone || x < -60 || x > V.w + 60 || DEEP && (!level(n.y, 150) || roomAt(n.x, 14 - n.y) !== ROOM)) continue; const y = Y(n.y) - n.tall - (n.anim === 'cheer' ? n.up : 0); if (!n.mum) drawText(g, n.name, x, y, CREAM, .5);
+  for (const n of LAND.voices ? NPCS.concat(LAND.voices()) : NPCS) { const x = X(n.x); if (n.gone || x < -60 || x > V.w + 60 || DEEP && (!level(n.y, 150) || roomAt(n.x, 14 - n.y) !== ROOM)) continue; const y = Y(n.y) - n.tall - (n.anim === 'cheer' ? n.up : 0); const near = n.talk > 0 ? 1 : smooth((168 - Math.abs(P.x - n.x)) / 46); if (!n.mum && near > .02 && !(x - 24 < hudW() && y < hudH())) drawText(g, n.name, x, y, CREAM, .5, INK, near);
     if (n.talk > 0) { const k = linesOf(n), s = n.bark || k[n.idx % k.length], ls = wrapText(s, 128), bw = Math.max(...ls.map(textWidth)) + 12, bh = ls.length * 11 + 7, bx = clamp(x - (bw >> 1) + (n.barkX || 0), 4, V.w - bw - 4), by = y - bh - 5 + (n.barkY || 0); g.globalAlpha = clamp(Math.min(n.talk * 5, (5.2 - n.talk) * 6), 0, 1); plaque(bx, by, bw, bh); if (!n.barkY) tailTo(clamp(x, bx + 7, bx + bw - 7), by + bh); ls.forEach((l, i) => drawText(g, l, bx + 6, by + 3 + i * 11, CREAM)); g.globalAlpha = 1; } }
   /* имена соседей встают в два этажа, а не друг на друга */
-  const put = [];
+  const put = LABELS; put.length = 0;
   for (const f of G.foes) {
+    const called = calledA(f);
     if (f.boss || !vis.includes(f) || f.dead && f.t > .6 || (!f.aware || f.noname) && f.bar <= 0 || Math.abs(P.x - f.x) > 190) { f.up = undefined; continue; }
     // У Кормчего есть камень с уроном, стихиями и стойкой. Над
     // фигурой оставляем только отсчёт до конца оглушения.
@@ -303,10 +311,11 @@ function drawLabels(X, Y, vis) {
       if (!f.dead && f.state === 'stun') leanRow(f, X(f.x), Y(f.y) - 52, 40);
       continue;
     }
-    const bar = f.bar > 0, x = X(f.x), bw = f.huge ? 72 : f.hpMax > 110 ? 40 : 28, hw = Math.max(textWidth(nameOf(f)), bw) / 2 + 2, base = headOf(f) + rn(-(f.lift || 0)); let up = 0;
+    const bar = f.bar > 0, x = X(f.x); if (!bar && (called <= 0 || put.some(o => o.name === nameOf(f) && Math.abs(o.x - x) < 84))) { f.up = undefined; continue; }
+    const bw = f.huge ? 72 : f.hpMax > 110 ? 40 : 28, hw = Math.max(textWidth(nameOf(f)), bw) / 2 + 2, base = headOf(f) + rn(-(f.lift || 0)); let up = 0;
     for (let k = 0; k < 4; k++) { const q = put.find(o => Math.abs(o.x - x) < o.hw + hw && Math.abs(o.at - base - up) < 16); if (!q) break; up = q.at + 16 - base; }
-    f.up = f.up === undefined ? up : Math.abs(up - f.up) < .6 ? up : lerp(f.up, up, .25); put.push({ x, hw, at: base + up }); const y = Y(f.y) - headOf(f) - PX(f.up);
-    if (!bar) { drawText(g, nameOf(f), x, y - 4, CREAM, .5, INK, .85); continue; }
+    f.up = f.up === undefined ? up : Math.abs(up - f.up) < .6 ? up : lerp(f.up, up, .25); const y = Y(f.y) - headOf(f) - PX(f.up); put.push({ x, hw, at: base + up, y, name: bar ? '' : nameOf(f) });
+    if (!bar) { if (!(x - hw < hudW() && y - 6 < hudH())) drawText(g, nameOf(f), x, y - 4, CREAM, .5, INK, .85 * called); continue; }
     foeBar(x - bw / 2, y + 3, bw, clamp(f.hp / f.hpMax, 0, 1), clamp(f.barHp / f.hpMax, 0, 1)); elRow(f, x, y + 3); leanRow(f, x, y + 6, bw);
     if (G.t - f.dmgT < 1.3) drawText(g, f.lastDmg, x + bw / 2 + 4, y, CREAM);
   }
@@ -387,8 +396,14 @@ function drawHud(dt) {
 }
 function drawBanner(dt) {
   const b = G.banner; b.t += dt; const a = clamp(Math.min(b.t * 2.2, (b.dur - b.t) * 1.6), 0, 1); if (b.t >= b.dur) { G.banner = null; return; }
-  const area = b.c === 'area', ls = (V.w < 330 && b.short ? b.short : [b.s]).map(s => runeFit(s, V.w - 26, area || b.c === 'fire' ? 3 : 5, area ? 'win' : b.c)), hh = ls.reduce((q, c) => q + c.height + 1, 0), y0 = Math.max(Math.round(V.gy * (area ? .3 : .46) - hh / 2), !V.land && BS.b && G.t - BS.at < .2 ? BS.low + 12 : 0);
-  g.globalAlpha = a * .62; g.fillStyle = '#060704'; g.fillRect(0, y0 - 4, V.w, hh + 10); g.globalAlpha = a * .3; g.fillRect(0, y0 - 9, V.w, 5); g.fillRect(0, y0 + hh + 6, V.w, 5); g.globalAlpha = a; let y = y0; for (const c of ls) { g.drawImage(c, Math.round((V.w - c.width) / 2), y); y += c.height + 1; }
+  const area = b.c === 'area', ls = (V.w < 330 && b.short ? b.short : [b.s]).map(s => runeFit(s, V.w - 26, area ? V.land ? 2 : 3 : b.c === 'fire' ? 3 : 5, area ? 'win' : b.c)), hh = ls.reduce((q, c) => q + c.height + 1, 0), y0 = Math.max(Math.round(V.gy * (area ? .3 : .46) - hh / 2), !V.land && BS.b && G.t - BS.at < .2 ? BS.low + 12 : 0, area ? hudH() + 6 : 0);
+  g.fillStyle = '#060704';
+  if (area) {
+    /* имя места лежит на мягкой тени, края её тают, руны жизни остаются на виду */
+    const bw = Math.max(...ls.map(c => c.width)) + 26, x0 = Math.round((V.w - bw) / 2);
+    for (let i = 0; i < 9; i++) { const k = i * 7; g.globalAlpha = a * (V.land ? .055 : .08); g.fillRect(x0 - 56 + k, y0 - 5 - (i >> 1) + 4, bw + 112 - k * 2, hh + 2 + (i >> 1) * 2); }
+  } else { g.globalAlpha = a * .62; g.fillRect(0, y0 - 4, V.w, hh + 10); g.globalAlpha = a * .3; g.fillRect(0, y0 - 9, V.w, 5); g.fillRect(0, y0 + hh + 6, V.w, 5); }
+  g.globalAlpha = a; let y = y0; for (const c of ls) { g.drawImage(c, Math.round((V.w - c.width) / 2), y); y += c.height + 1; }
   if (b.sub) drawText(g, b.sub, V.w / 2, y0 + hh + 14, CREAM, .5); g.globalAlpha = 1;
 }
 function drawTitle() {

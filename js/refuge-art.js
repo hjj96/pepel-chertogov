@@ -1874,6 +1874,7 @@ const { refugeArt, refugeScene, refugeFolk, refugeHitch, folkGaze } = (() => {
     pinCord(b,x-28,y-37);
     b.rect(x-36,y-36,1,5,metal[1]);
     b.path([x-36,y-33,x-38,y-30,x-36,y-28,x-34,y-30,x-36,y-33],metal[0]);
+    b.rect(x-36,y-31,1,3,metal[1]);
     lantern(b,x-36,y-21,true);
 
     // Сундук проходит три состояния, пока Лейв торгуется с рыцарем.
@@ -2907,11 +2908,11 @@ const { refugeArt, refugeScene, refugeFolk, refugeHitch, folkGaze } = (() => {
   function ferrier(x,y,face,t) {
     // На пристани шест короче. Обе кисти идут по древку, а верхушка
     // помещается между мачтой и подписью под словами Паромщика.
-    const pier=LAND.id==='refuge',height=pier?59:75;
+    const pier=LAND.id==='refuge',height=pier?54:75;
     const grip=h=>pier?9+h*17/60:13,at=h=>x+face*grip(h)+(pier?0:1);
     thread(at(0)-1,y,at(height)-1,y-height,'#261917');
     thread(at(0),y,at(height),y-height,pier?'#d69d51':'#b4844d');
-    for(const i of pier?[6,10,42,55]:[6,10,55,66])pip(at(i)-2,y-i,4,2,'#76513e');
+    for(const i of pier?[6,10,42,50]:[6,10,55,66])pip(at(i)-2,y-i,4,2,'#76513e');
     const end=at(height);
     pip(end-2,y-height-1,4,4,'#c28749');
     pip(end-1,y-height-1,2,2,'#fff0bb');

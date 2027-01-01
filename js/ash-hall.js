@@ -393,7 +393,7 @@ async function bakeLastHall(step){
   northernSky(w,5001,ramp('#11101e #19182c #282334 #433342 #77505a #b07367 #e8ab77 #f1c57e'),
     ramp('#171525 #211a2a #473548 #71565c'),0,false,.52,FHUP);
   w.far=hallValley();
-  w.near=fallCity(1452,360,300,5003,{lo:6,amp:23,step:[34,83],s:47,hot:.26,r:ramp('#271e2c #171622 #392b3e #875347')}).canvas();
+  w.near=fallCity(1452,360,300,5003,{lo:6,amp:23,step:[34,83],s:47,hot:.26,r:ramp('#171622 #171622 #392b3e #875347')}).canvas();
   w.far.base=300;w.near.base=300;
   await step(.22);
   const H=w.hall,T={};

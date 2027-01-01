@@ -64,8 +64,11 @@ function fordDistance(){
     q.rect(x-3,t,7,h,r[1]);q.rect(x+2,t,2,h,r[3]);
     q.rect(x-4,t,9,3,r[3]);q.rect(x-3,t,7,1,r[0]);
     if(x===294){
-      q.poly([x-9,v,x-8,v-10,x-3,v-16,x+4,v-16,x+9,v-10,x+10,v],r[1]);
-      q.rect(x-3,v-10,6,9,d);
+      // Печь под открытым небом: тёмный свод, в устье угли.
+      q.poly([x-10,v+2,x-9,v-9,x-4,v-16,x+5,v-16,x+10,v-9,x+11,v+2],r[0]);
+      q.path([x-9,v-9,x-4,v-16,x+5,v-16,x+10,v-9],r[2]);
+      q.rect(x-2,v-6,5,5,hex('#2a1710'));q.rect(x-1,v-7,3,1,hex('#2a1710'));
+      q.rect(x-1,v-3,3,2,mix(d,hex('#7a3318'),.45));
     }
   }
   for(let x=0;x<q.w;x++){
@@ -84,6 +87,8 @@ function fordHaze(ex,eh,w,gy){
     smokeAt(X,Y,x,-h,11,101,.27);
     glowAt(g,X(x),Y(-h+5),14,'255,140,68',.18+.04*Math.sin(G.t*5+x));
   }
+  hostDraw(northR(),ex,eh,w,gy);
+  hostCloud(northR(),ex,eh,w,gy,G.mode==='play'?1/60:0);
 }
 function fordTrunks(b,v){
   const c=hex('#765d4e'),r=HOLM.char.map(a=>mix(a,c,.44));
@@ -542,10 +547,11 @@ async function buildFord(step){
 function fordSpawn(){
   const foes=sagaSpawn('ford'),s=northR();
   RIPPLES.length=0;P.mud=0;P.wasWet=false;
-  s.stream=0;s.chips=[];s.shards=false;fordMuster(s);
+  s.stream=0;s.chips=[];s.shards=false;s.cloud=s.line=s.honor=null;fordMuster(s);hostMuster(s);
   return foes;
 }
 function fordStep(s,dt){
+  hostStep(s,dt);hostFire.step(dt);blueStep(s,dt);
   if((s.stream-=dt)<0){
     s.stream=.71+Math.random();
     s.chips.push({x:662,y:rnd(16,87),v:rnd(7,19),i:rnd(0,8)});
@@ -622,7 +628,9 @@ function fordMid(X,Y,w,dt,SX,SY){
   drawRipples(X,Y,w,dt);drawGlints(X,Y,w,x=>wetAt(clamp(x|0,0,LEVEL_W-1)),{L:161});
 }
 function fordPrompt(){
-  if(northR()?.battle?.active||P.air||G.trans)return null;
+  const b=northR()?.battle;
+  if(!P.air&&!G.trans&&blueReady(b))return {s:'Позвать синий строй',x:P.x,up:60,run:blueCall};
+  if(b?.active||P.air||G.trans)return null;
   if(!G.inBoss&&northNear(FORD.horn,0,27)&&(!G.taken.fordHeld||G.roam))
     return {s:G.taken.fordHeld?'Повторить битву':'Трубить в рог',x:FORD.horn,run:northHorn};
   if(!G.inBoss&&W.jamb?.ford&&northNear(W.jamb.ford.x-23,0,15.5))
@@ -662,7 +670,7 @@ function fordPrompt(){
       const x=f.x-V.ex+m.dx-18*f.face,h=f.y+V.gy+V.eh+m.dy;
       return 1-.91*smooth((76-Math.max(left-x,x-right))/20)*smooth((66+y-h)/18);
     },
-    front(X,Y,w,dt,SX,SY,show,vis){fordAction(northR(),X,Y,w);drawFloes(SX,SY);sagaFront(X,Y,w,dt,SX,SY,show,vis);},
+    front(X,Y,w,dt,SX,SY,show,vis){blueDraw(northR(),SX,SY,w);fordAction(northR(),X,Y,w);drawFloes(SX,SY);sagaFront(X,Y,w,dt,SX,SY,show,vis);},
     upd(dt){updMire(dt,[]);sagaUpdate(dt);},prompt:fordPrompt,
     smite(...a){return sagaSmite(...a)+fordBreak(...a)+fordSplit(...a)+fordShieldStrike(...a);},
     sow(R,put,free){

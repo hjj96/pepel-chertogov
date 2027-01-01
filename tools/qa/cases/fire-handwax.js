@@ -28,7 +28,8 @@ for(const [id,x,h] of [['undercroft',1503,10],['refuge',1039,0]]){
     const a=slot[0].cv.getContext('2d').getImageData(0,0,fireWax.w,fireWax.h).data;
     forms.add(a.join(','));
     const m=u+Math.floor(PX(V.ex)+1e-6),y=v-V.gy-Math.ceil(PX(V.eh)-1e-6);
-    offsets.push((m-x)*d*(id==='refuge'?-1:1));
+    // Огарок всегда с внешней стороны, свободная рука обращена к гостю.
+    offsets.push((x-m)*d);
     if(!lights.some(q=>q.color==='#ffb153'&&q.x===m&&q.y===y-2))throw Error('свет отстал · '+id);
     if(i<2||__details){
       const out=document.createElement('canvas'),s=V.q,w=99,z=88;

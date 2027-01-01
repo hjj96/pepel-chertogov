@@ -340,12 +340,11 @@ function mossSpawn(){
 function mossBack(X,Y,w,dt,SX,SY){
   const s=northR();if(!s)return;
   if(X(952)>-75&&X(952)<w+70){
-    const v=Y(-133),b=Y(-1);
-    waterStrip(X(921),v+1,b,26,106,.57);
-    waterStrip(X(967),v,b,22,121,.71);
-    if(s.mouth<1)waterStrip(X(942),v+1,b,26,142,.84*(1-s.mouth));
+    const b=Y(-1);
+    rillMoss(X,Y,w,s.mouth||0);
     if(s.mouth){for(const x of [951,959]){northPixel(X(x)-1,Y(-64),3,2,'#e1ffac');addLight(x,-64,21,'#c7e9ad',.71,.29);}}
-    foam(X(950),b,36,42,16);
+    foam(X(952),b,38,42,16);
+    rillMist(X(952),b-3,38,9,.2,2);
   }
   if(X(1699)>-91&&X(1699)<w+80)smokeAt(X,Y,1699,-121,11,96,.31);
   drawWalks(X,Y,w,MOSS_WALKS);reedDraw(s,X,Y,w);

@@ -28,7 +28,8 @@ for(let i=0;i<7600&&P.x<FOGX-35&&P.hp>0;i++){
 I.kr=I.kl=false;
 console.log('атак',swings,'канат',v.lamp.s,'побеждено',start.filter(f=>f.dead).length,'здоровье',P.hp,'фляги',P.flasks);
 check('добрался до тумана',P.hp>0&&P.x>FOGX-55&&!G.god);
-check('обвалил люстру',cut&&v.lamp.s==='down');
+// Канат может задеть и обычный удар по врагу рядом.
+check('обвалил люстру',v.lamp.s==='down');
 check('весь караул',start.length===10&&start.every(f=>f.dead));
 testStep(45);use('Войти');check('начался бой',waitFor(()=>G.inBoss));
 stillShot('throne-face');

@@ -27,7 +27,7 @@ function inspect(){
   const f=P.x<x?-1:1;
   try{refugeFolk('ferrier',x,ground(x),f);}finally{g.fillRect=rect;}
   const a=actor;
-  if(a.face!==f||shaft.size!==60||shaft.get(0)!==f*9||ends.length!==1)
+  if(a.face!==f||shaft.size!==55||shaft.get(0)!==f*9||ends.length!==1)
     throw Error('шест и ступни');
   if(G.ft-a.turnT<.1)turn++;
   for(const [u,v] of [a.hand,a.hand2]){

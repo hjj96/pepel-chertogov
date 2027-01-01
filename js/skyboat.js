@@ -165,7 +165,7 @@ function swiftBerth(i,top){
   const d=i?1:-1;
   if(top)return {x:AERIE.docks[i]+d*142,y:-AERIE.loft-35};
   const pier=i?AERIE.east:AERIE.west;
-  return {x:pier-d*(i?144:137),y:ground(pier)-(i?88:82)};
+  return {x:pier-d*(i?144:140),y:ground(pier)-(i?88:84)};
 }
 function swiftCrossing(a,t,d){
   const from=a.depart,to=a.moor;

@@ -3,7 +3,8 @@
 
 /* бьют не разом: второй замахивается, когда первый уже на середине своего удара */
 const STRIKES = new Set(['crouch', 'leap', 'paw', 'rush', 'dive', 'dart', 'aim', 'flare']), striking = f => f.state === 'atk' && f.melee || STRIKES.has(f.state);
-const token = me => { let n = 0; for (const f of G.foes) if (f !== me && !f.dead && striking(f) && Math.abs(f.x - P.x) < 140 && (f.t < .4 && !(f.trick && f.trick.on) || ++n > 1)) return false; return true; };
+/* в большой толпе на броде очередь короче: там бьют втроём */
+const token = me => { let n = 0; const gap = me.fordTroop ? .25 : .4, most = me.fordTroop ? 2 : 1; for (const f of G.foes) if (f !== me && !f.dead && striking(f) && Math.abs(f.x - P.x) < 140 && (f.t < gap && !(f.trick && f.trick.on) || ++n > most)) return false; return true; };
 /* как тело отвечает на удар: сверху — кланяется, снизу — запрокидывается, от укола — складывается */
 const reactTo = o => o.thrust ? 'dFold' : (o.cut || 0) > 24 ? 'dBow' : (o.cut || 0) < -24 ? 'dReel' : 'dHurt';
 class Foe extends Actor {
@@ -30,7 +31,7 @@ class Foe extends Actor {
     this.watch(dt); this.t += dt; this.cool -= dt; this.bar = Math.max(0, this.bar - dt); this.barHp += (this.hp - this.barHp) * Math.min(1, dt * 5); this.poise = Math.min(this.poiseMax, this.poise + dt * this.poiseMax * .25);
     if (this.callT > 0 && (this.callT -= dt) <= 0 && !this.aware && !this.dead) this.called();
     /* полёт: летит, бьётся о землю, может подскочить */
-    if (this.alt > 0 || this.vz > 0) { this.vz -= 900 * dt; this.alt += this.vz * dt; if (this.alt <= 0) { const v = -this.vz; this.alt = 0; this.vz = 0; if ((this.ledge || !inPit(this.x)) && (this.state === 'down' || this.dead)) { if (!this.hitG) { this.hitG = true; this.hitT = this.t; FX.dust(this.x, 9, 13, 50); snd(this.heavyBody ? 'slam' : 'fall', this.x, .8); shake(this.heavyBody ? 3 : 1.6); if (v > 120) this.vz = v * .26; if (this.drop) { const n = this.drop; this.drop = 0; this.hp -= n; this.bar = 4; this.lastDmg = n; this.dmgT = G.t; shake(3); snd('crunch', this.x); if (!this.dead && this.hp <= 0) this.die({ dir: Math.sign(this.vx) || 1, w: 1.8, crit: true }); } } this.vx *= .55; } } this.lift = -this.alt; }
+    if (this.alt > 0 || this.vz > 0) { this.vz -= 900 * dt; this.alt += this.vz * dt; if (this.alt <= 0) { const v = -this.vz; this.alt = 0; this.vz = 0; if ((this.ledge || !inPit(this.x)) && (this.state === 'down' || this.dead)) { if (!this.hitG) { this.hitG = true; this.hitT = this.t; if (this.wading && wetAt(this.x)) { plashAt(this.x, 2.1); snd('splash', this.x, .6); } else { FX.dust(this.x, 9, 13, 50); snd(this.heavyBody ? 'slam' : 'fall', this.x, .8); } shake(this.heavyBody ? 3 : 1.6); if (v > 120) this.vz = v * .26; if (this.drop) { const n = this.drop; this.drop = 0; this.hp -= n; this.bar = 4; this.lastDmg = n; this.dmgT = G.t; shake(3); snd('crunch', this.x); if (!this.dead && this.hp <= 0) this.die({ dir: Math.sign(this.vx) || 1, w: 1.8, crit: true }); } } this.vx *= .55; } } this.lift = -this.alt; }
     if (this.dead) {
       const air = this.alt > 0; this.dis = clamp((this.t - (this.lying || .9)) / 1.1, 0, 1); if (!air) this.vx *= Math.exp(-7 * dt); if (!this.apart && this.dis > .05 && this.dis < .9 && Math.random() < .5) FX.embers(this.x, this.y - 12, 1, 24); if (this.dis >= 1 || this.apart && this.t > .3) this.gone = true;
     }

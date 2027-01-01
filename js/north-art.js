@@ -3308,17 +3308,13 @@ const [northArt, northArtBack, northArtFar, fieldBundle, fieldWatcher, swiftTree
     }
   }
   function smoke(q,x,y,t){
-    const steam=q.kind==='steam', c=steam?'#d1c9a1':'#a08c79';
-    g.save();g.fillStyle=c;
+    const steam=q.kind==='steam', P0=puffs(steam?1:2);
     for(let j=0;j<13;j++){
       const u=(t*.33+j/13+q.x*.11)%1, h=u*q.r;
-      const X=x+round(sin(u*6+t*1.1+j*.2)*7*(q.straw?u:1)+h*.21), Y=y-round(h);
-      const n=round(3+u*5);
-      g.globalAlpha=clamp(.18*sin(PI*u),0,.19);
-      g.fillRect(X-n,Y-n*.5,n*2,n);
-      g.fillRect(X-round(n*.74),Y-n,round(n*1.48),n*2);
+      const X=x+round(sin(u*6+t*1.1+j*.2)*7*(q.straw?u:1)+h*.21);
+      puffAt(P0,X,y-round(h),.2+u*3.4,.2*sin(PI*u),j%3);
     }
-    g.restore();
+    g.globalAlpha=1;
   }
   function spark(q,x,y,t){
     g.save();g.fillStyle=q.color;

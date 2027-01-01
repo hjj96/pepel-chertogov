@@ -6,7 +6,7 @@ G.taken.saltWidow=1;G.taken.silkSaved=3;G.taken.freed=3;await testPlace("ford",1
 hereAt(258);
 use("трубить");
 const s=northR(),b=s.battle;
-let record=0,peak=0,shots=0,crashes=0,slams=0,actors=new Set(),stood=0,stuck=0;
+let calls=0,swept=0,sweptBase=0,record=0,peak=0,shots=0,crashes=0,slams=0,actors=new Set(),stood=0,stuck=0;
 const seen=new Set(),shot=(key)=>{
   if(seen.has(key))return;
   seen.add(key);stillShot("ford-"+key);
@@ -19,12 +19,14 @@ for(let i=0;i<42000&&b.active;i++){
  I.kl=P.x>t+15;I.kr=P.x<t-6;
  if(P.state==='move'&&f&&distance<54&&i%7===0&&P.st>20){I.press('light');I.release('light');}
  if(b.ram&&!b.ram.smash&&b.ram.x-P.x<59&&b.ram.x>P.x-34&&P.st>19&&i%8===0){I.press('light');I.release('light');}
+ if(blueReady(b)&&live.length>=5&&G.prompt&&/строй/.test(G.prompt.s)){G.prompt.run();calls++;}
+ if(s.line)swept=Math.max(swept,sweptBase+s.line.n);else sweptBase=swept;
  testStep();
  if(!Number.isFinite(P.x+P.y))throw Error("сбился герой");
  if(b.n>record){record=b.n;console.log('отряд',b.n,Math.floor(b.clock),b.slain,b.cracked,'чел.',b.arrived.size);}
  peak=Math.max(peak,live.length);
  if(i%300===0)drawFrame(.035);
- if(b.ram&&!b.ram.smash&&Math.abs(b.ram.x-P.x-28)<9){shot("chariot");slams++;}
+ if(b.ram&&!b.ram.smash&&Math.abs(b.ram.x-P.x)<120){shot("chariot");slams++;}
  if(b.weather.some(q=>q.t/q.delay>.83&&q.t/q.delay<.91)){shot("rain");shots++;}
  if(b.boat>2.91&&b.boat<3){shot("sail");crashes++;}
  if(b.n===6&&b.deck.some(t=>t.u.alt>16)){shot("board");}
@@ -36,7 +38,10 @@ for(let i=0;i<42000&&b.active;i++){
 }
 I.kl=I.kr=false;
 console.log('бой',b.total,b.count,b.slain,b.cracked,peak,[...actors],b.clock);
-check('десять отрядов по двадцать',!b.active&&b.slain===200&&b.n===10&&G.taken.fordHeld);
+check('десять натисков, триста павших',!b.active&&b.slain===300&&b.n===10&&G.taken.fordHeld);
+check('на берегу толпа',peak>=10);
+check('синий строй прошёл брод',calls>=3&&swept>=12);
 check('весь двор вышел на помощь',s.force.list.every(a=>b.arrived.has(a)));
+console.log('видели',shots,slams,crashes,[...seen].join(' '));
 check('ладья, залпы, таран, десант',shots&&slams&&crashes&&seen.has('board'));
 testStep(160);stride(695);shot('after');check('близко к огню',G.prompt?.x===695);

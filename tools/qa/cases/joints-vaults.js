@@ -27,9 +27,10 @@ for(const id of __areas.length?__areas:Object.keys(maps)){
       check('ножки на крышке '+x,base&&stems>=4);
     }
     for(const x of [1972,1988]){
-      for(let v=1;v<105;v++)if(![-1,0,1].some(d=>HUE.iron.includes(at(x+d,A+v))))
+      // В напольной скобе последнее звено держит бронзовый палец.
+      for(let v=1;v<105;v++)if(![-1,0,1].some(d=>(v<8?[...HUE.iron,...NAVE_BRONZE]:HUE.iron).includes(at(x+d,A+v))))
         throw Error('Прерванная цепь '+[x,v]);
-      check('цепь в проушине '+x,at(x-2,A+3)===HUE.iron[5]);
+      check('цепь в проушине '+x,at(x-3,A+4)===HUE.iron[5]&&at(x+3,A+4)===HUE.iron[5]);
     }
   }
   if(id==='burrow'){
