@@ -57,10 +57,12 @@ const sagaLordArt = (() => {
     const u=unit(e.anim || 0), act=e.action || 'swing', ranged=['cast','shot','summon','storm','shackle','howl'].includes(act);
     /* Унаследовав стихию, близнец повторяет и жест павшего. */
     const d=e.inheritedCast&&ranged&&lords[e.inherits]||r.d;
-    const move=Array.isArray(d[act]) ? d[act] : (ranged && d.cast) || d.swing;
+    const move=d.own?.[act]||(Array.isArray(d[act]) ? d[act] : (ranged && d.cast) || d.swing);
     const [anim,pre,touch,hold]=move, going=w || hit || cool;
-    const t=w ? pre*u : hit ? u<.3 ? lerp(pre,touch,u/.3) : lerp(touch,hold,(u-.3)/.7)
-      : cool ? lerp(anim==='kgBow'?2.5:hold,animLen(anim),u) : 0;
+    /* q.t0 — с какого мига клипа начинается замах связки, q.flow — удар идёт ровно, без остановки на касании */
+    const q=move.q||{};
+    const t=w ? lerp(q.t0||0,pre,q.ease?q.ease(u):u) : hit ? q.map ? q.map(u,e) : q.flow ? lerp(pre,hold,u) : u<.3 ? lerp(pre,touch,u/.3) : lerp(touch,hold,(u-.3)/.7)
+      : cool ? lerp(anim==='kgBow'?2.5:hold,q.len??animLen(anim),u) : 0;
     const light=w?step(.09,.94,u):hit?1-step(.22,.96,u)*.86:cool?.14*(1-u):0;
     return {u,act,ranged,move,anim,going,w,hit,cool,t,light,die:e.state==='die'?u:0,hurt:e.state==='hurt'?sin(pi*u):0,hot:e.phase>=2};
   }
@@ -89,7 +91,8 @@ const sagaLordArt = (() => {
     a.t=e.t || 0; a.flash=e.flash || 0; a.dis=step(.24,1,die);
     const stride=clamp(a.vx*face/k,-128,128);
     a.ph+=dt*TAU*stride/cycOf(Math.abs(stride)); a.ph=(a.ph+TAU)%TAU;
-    let key=going?anim:d.idle, p=going?sample(anim,s.t):sample(d.idle,time,true);
+    let key=going?anim:d.idle, p=going?(move.q?.pose?move.q.pose(s.t,e):sample(anim,s.t)):sample(d.idle,time,true);
+    if(DUEL[e.saga])duelBreathe(e,p,dt);
     if (!going && !die && Math.abs(stride)>2 && d.walk!==false && !dy && e.saga!=='spinner') {
       gait(p,a.ph,stride,k,{sa:.55,sb:.4,lift:lerp(2.4,6,unit(Math.abs(stride)/90)),sway:.7});
       key+='Walk';
@@ -109,6 +112,7 @@ const sagaLordArt = (() => {
       p.smear={floor:a.oy+1,life:G.calm?.055:.112,c:move[4] || a.L.weapon};
     }
     if (d.pose) d.pose(e,r,s,p);
+    DUEL[e.saga]?.pose?.(e,r,s,p);
     if (e.intent) weighing(e,p);
     if (e.saga==='spinner') swingLegs(e,r,s);
     if (dt) a.simCloth(dt);
@@ -167,7 +171,7 @@ const sagaLordArt = (() => {
   function sparkle(x,y,c,w=2) {
     dot(x-w,y,c,w*2+1); dot(x,y-w,c,1,w*2+1); dot(x,y,'#fffdf2');
   }
-  const windFlash=(e,s)=>s.w?sin(pi*unit((s.u-.48)*(e.dur||.59)/.26)):0;
+  const windFlash=(e,s)=>s.w&&!(e.wait>0)?sin(pi*unit((s.u-(DUEL[e.saga]?e.glintU:.48))*(e.dur||.59)/.26)):0;
   function glintAt(p,unblock,v){
     if(v<=.01)return;
     const c=unblock?'#ff4a2e':'#fffbe6';
@@ -531,7 +535,7 @@ const sagaLordArt = (() => {
      прежний рисунок обходится тремя переносами буфера за кадр. */
   class BoneShip extends Ribship {
     constructor() {
-      super(true);
+      super(true,true);
       this.layers=new Map();
       for(const src of [this.sh,this.b,this.f]) {
         const {width:w,height:h}=src, pad=src===this.sh?16:37;
@@ -543,22 +547,81 @@ const sagaLordArt = (() => {
        контролируем положение длинного клыка в системе самой ладьи. */
     drawHead(ctx) {
       const {bow,low,bite,rear,charge,tilt,shallow}=this;
-      const a=lerp(-.1+.055*sin(this.t*1.6)+.24*low-.16*rear,.69,bite)+.32*charge+.49*this.aground;
+      const aim=this.aim,ak=aim?aim[3]:0;
+      const a=lerp(lerp(-.1+.055*sin(this.t*1.6)+.24*low-.16*rear,.69,bite)+.32*charge+.49*this.aground,aim?aim[2]:0,ak);
       const pull=41*cos(a)-3*sin(a);
       const X=Math.max(-91+11*rear,-bow+pull+2);
       const bend=shallow*(16+5*rear)*(1-charge)*(1-this.aground);
       const [x0,y0]=this.at(X,-73-5*rear+3*sin(this.t*1.86)+25*charge+27*this.aground+bend);
-      const x=lerp(x0,-112+37.2*cos(a)-13.4*sin(a),bite);
-      const y=lerp(y0,-18-37.2*sin(a)-13.4*cos(a),bite);
-      const dx=157,dy=125-rn(this.y);
+      const x=lerp(lerp(x0,-112+37.2*cos(a)-13.4*sin(a),bite),aim?aim[0]:0,ak);
+      const y=lerp(lerp(y0,-18-37.2*sin(a)-13.4*cos(a),bite),aim?aim[1]:0,ak);
+      const dx=205,dy=132-rn(this.y);
       const joint=(u,v)=>{const [i,j]=this.at(u,v);return [i+dx,j+dy,6];};
       const spine=[joint(-58,9),joint(-76,-6),joint(-90,-28),
-        joint(-97+29*tilt,-52-3*tilt+bend*.55),[x+dx+4,y+dy+3,6]];
-      const b=this.neck||(this.neck=new Buf(142,154));
+        joint(lerp(-97+29*tilt,clamp(-97+(x+104)*.42,-112,-74),ak),lerp(-52-3*tilt+bend*.55,clamp(-52+(y-this.y+74)*.3,-66,-34),ak)),[x+dx+4,y+dy+3,6]];
+      const b=this.neck||(this.neck=new Buf(196,164));
       const q=RBS.snout(this.jaw,b.clear(),x+dx,y+dy,a,spine,this.neckCv);
       this.neckCv=q.cv;ctx.drawImage(q.cv,-dx,-dy);
       this.eye=[q.eye[0]-dx,q.eye[1]-dy];
       this.fang=[q.fang[0]-dx,q.fang[1]-dy];
+      this.mouth=[x-31*cos(a)+7*sin(a),y+31*sin(a)+7*cos(a),a];
+    }
+    /* Корма — живой хвост: покачивается, сворачивается для замаха,
+       хлещет позади. lash и coil — доли двух крайних положений. */
+    drawTail(ctx) {
+      const t=this.t,c=this.coil||0,l=this.lash||0,dy=118-rn(this.y),dx=-34;
+      const rest=[[58,9],[76,-6],[92,-29],[99,-54],[94,-74],[82,-77],[77,-67]];
+      const up=[[58,9],[76,-6],[88,-32],[88,-62],[74,-86],[55,-90],[45,-76]];
+      const out=[[58,9],[78,-4],[101,-26],[124,-38],[146,-31],[160,-15],[168,-3]];
+      const P=rest.map(([x,y],i)=>{
+        const w=Math.max(0,i-1)/5*(1-l),s=sin(t*1.35-i*.55)*2.6*w;
+        const X=lerp(lerp(x,up[i][0],c),out[i][0],l)+s,Y=lerp(lerp(y,up[i][1],c),out[i][1],l)+.5*s;
+        /* хлёст догоняет кончик последним */
+        const [u,v]=this.at(X,Y);return [u+dx,lerp(v,Math.min(v,-3+(this.floor||0)),i>4?l:0)+dy,6];
+      });
+      const b=this.tailB||(this.tailB=new Buf(152,136));b.clear();volBegin(b);
+      RBS.spine(P,[5.4,1.7],RBS.j.b,0,[-3,-2.4]);
+      const A=P.at(-2),Z=P.at(-1),n=Math.hypot(Z[0]-A[0],Z[1]-A[1])||1,i=(Z[0]-A[0])/n,j=(Z[1]-A[1])/n;
+      volStrand([Z[0]-i*2,Z[1]-j*2,8],[Z[0]+i*11,Z[1]+j*11,8],3.1,.3,RBS.j.h,.5);
+      volLight({gap:3});volPut(b);b.outline(EDGE);
+      this.tailCv=b.canvas(this.tailCv);ctx.drawImage(this.tailCv,-dx,-dy);
+      this.tip=[Z[0]-dx+i*9,Z[1]-dy+j*9];
+    }
+    /* Вёсла — руки гребцов: плечо в уключине, локоть наружу, растопыренная
+       кисть вместо лопасти. На них же ладья встаёт и ходит. */
+    drawOars(ctx,near) {
+      const {oars,t}=this,dx=190,dy=136-rn(this.y),K=near?'oarN':'oarF',m=near?RBS.j.b:RBS.j.f,fl=this.floor||0;
+      const b=this[K]||(this[K]=new Buf(380,176));b.clear();volBegin(b);
+      for(const o of oars){
+        if(o.near!==near||o.k<.03)continue;
+        const [X,Y]=this.at(o.u*82,RBS.sheer(o.u)+7),A=[X+dx,Y+dy-(near?0:8),near?12:-12];
+        /* пока весло не вышло из борта, кисть прижата к уключине */
+        const fx=lerp(X+(o.u<0?-9:9),o.x,o.k)+dx,fy=lerp(Y+15,fl-o.h-(near?-1:5),o.k)+dy-7;
+        const gx=fx-A[0],gy=fy-A[1],d0=Math.hypot(gx,gy)||1,L=38,M=43,d=Math.min(d0,L+M-1),C=[A[0]+gx/d0*d,A[1]+gy/d0*d,near?17:-9];
+        const ang=Math.atan2(gy,gx)+(o.u<0?1:-1)*Math.acos(clamp((L*L+d*d-M*M)/(2*L*d),-1,1)),E=[A[0]+cos(ang)*L,A[1]+sin(ang)*L,near?20:-6];
+        const q=smooth(o.k),bar=(p,r,a,z,v=0)=>volBar(p,r,a*q,z*q,m,{v});
+        volume(id3,A[0],A[1],A[2]-1,4.2*q,4*q,3.4,m,8,near?.1:-.4);
+        bar(A,E,2.7,2.1,-.1);volume(id3,E[0],E[1],E[2]-1,3.5*q,3.3*q,3,m,8,.2);
+        const nx=(C[1]-E[1])/M,ny=-(C[0]-E[0])/M;
+        for(const s of [-1,1])bar([E[0]+nx*1.5*s,E[1]+ny*1.5*s,E[2]+s],[C[0]+nx*1.9*s,C[1]+ny*1.9*s,C[2]+s],1.6,1.25,s<0?.2:-.3);
+        volume(id3,C[0],C[1],C[2],3*q,2.5*q,2.2,m,7,.1);
+        /* опираясь, пальцы ложатся на землю; в воздухе собраны в лопасть */
+        const open=o.h<3?1:.35,side=o.u<0?-1:1;
+        for(let i=0;i<4;i++){
+          const w=(i-1.5)*lerp(1.7,4.4,open),h=lerp(10,7,open);
+          const J=[C[0]+w*.55+side*.8,C[1]+h*.5,C[2]+1+i*.3];
+          volStrand([C[0]+w*.25,C[1]+1,C[2]+1],J,1.25*q,1.1*q,m,.2-i*.16);
+          volStrand(J,[C[0]+w+side*1.4,C[1]+h,C[2]+1],1.1*q,.55*q,m,.1-i*.16);
+        }
+        if(near)for(const r of [-1.6,.6])bar([A[0]-4,A[1]+r,A[2]+3],[A[0]+4,A[1]+r+.5,A[2]+3],.62,.62,-2);
+      }
+      volLight({gap:3});volPut(b);b.outline(EDGE);
+      this[K+'c']=b.canvas(this[K+'c']);ctx.drawImage(this[K+'c'],-dx,-dy);
+    }
+    drawFront(ctx) {
+      const X=rn(this.x)-RBS.ox,Y=this.y-RBS.oy;
+      this.sheet(ctx,this.f,X,Y);this.drawTail(ctx);if(this.oars)this.drawOars(ctx,true);this.drawHead(ctx);
+      if(this.glow>.02){ctx.globalAlpha=Math.min(1,this.glow);ctx.fillStyle='#d6ff8c';for(const e of RBS.eyes)ctx.fillRect(X+e[0],rn(Y+e[1]+(e[0]-RBS.ox)*this.rock),2,1);ctx.globalAlpha=1;}
     }
     sheet(ctx,src,x,y,w=5) {
       const o=this.layers.get(src), {pad,buf,pix}=o, W=src.width,H=src.height,Y=rn(y);
@@ -579,6 +642,7 @@ const sagaLordArt = (() => {
       o.cv=buf.canvas(o.cv); ctx.drawImage(o.cv,x,Y-pad);
     }
     drawBack(ctx) {
+      if(this.oars)this.drawOars(ctx,false);
       const [x,y]=this.at(-6,-102),o=this.layers.get(this.sh), {pad,buf,pix}=o;
       const W=this.sh.width,H=this.sh.height, wind=Math.min(this.wind,2.4);
       this.sheet(ctx,this.b,rn(this.x)-RBS.ox,this.y-RBS.oy);
@@ -781,6 +845,7 @@ const sagaLordArt = (() => {
     b.wind=.7+1.6*speed;
     b.jaw=unit(.065+.055*sin(t*2)+.92*b.rear+.38*b.charge+.32*b.bite+.5*plunge);
     b.jaw*=1-b.aground;
+    DUEL.ferryman?.helm(e,r,s,b,plunge);
     g.save();g.beginPath();g.rect(-170,-210,350,214);g.clip();
     g.save();g.scale(-1,1);b.drawBack(g);g.restore();
     const [x,y]=b.at(40,-21);
@@ -791,7 +856,7 @@ const sagaLordArt = (() => {
     r.bell=[PX(-x-a.rx)+clapper.x,PX(y-a.ry)+clapper.y+7];
     g.save();g.scale(-1,1);b.drawFront(g);g.restore();
     const X=-b.eye[0],Y=b.eye[1];
-    r.fang=[-b.fang[0],b.fang[1]];
+    r.fang=[-b.fang[0],b.fang[1]];r.tail=b.tip&&[-b.tip[0],b.tip[1]];r.mouth=[-b.mouth[0],b.mouth[1],b.mouth[2]];
     const flame=((swing||rush)?light:.16*light)*(1-b.aground);
     /* Зрачок горит в пустой глазнице и следует за поворотом черепа. */
     if(plunge<.35){
@@ -1066,7 +1131,9 @@ const sagaLordArt = (() => {
     if (X < -330 || X > V.w+330 || Y < -90 || Y > V.h+260) return true;
     const prev=rigs.get(e), r=prev?.name===e.saga?prev:init(e,d), s=timing(e,r);
     r.dt=clamp(G.ft-(r.time??(G.ft-1/60)),0,.067); r.time=G.ft; r.face=e.face<0?-1:1;
-    g.save(); g.translate(X,Y); g.scale(r.face,1); g.globalAlpha*=unit(e.fade??1)*(1-step(.78,1,s.die));
+    /* тяжёлые владыки разворачиваются, а не перещёлкиваются */
+    const turn=e.state==='turn'?Math.max(.14,Math.abs(cos(pi*s.u))):1;
+    g.save(); g.translate(X,Y); g.scale(r.face*turn,1); g.globalAlpha*=unit(e.fade??1)*(1-step(.78,1,s.die));
     if(e.saga==='thunder'&&e.phase<2){
       g.globalAlpha*=e.aero??1;
       g.beginPath();g.rect(-439,-317,880,321-e.y);g.clip();
@@ -4230,6 +4297,7 @@ const sagaLordArt = (() => {
       const x=clamp(e.x+a.offset,lo,hi);
       const face=locked&&!wrap&&a.face||Math.sign(P.x-x)||a.face||1;
       Object.assign(a,{x,y:ground(x)+lift,face,state,action,anim,t,dur,lift,vanish,shifted,unblock,duelT,shimmer});
+      DUEL.noon.double(a,e);
       if(e.daylight!==1)draw(a);
     }
   }
@@ -4461,7 +4529,8 @@ const sagaLordArt = (() => {
       [1.99,{}]
     ]),.83,.99,1.33],
     pose(e,r,s,p) {
-      r.shimmer=unit(e.shimmer||0);
+      r.shimmer=Math.max(unit(e.shimmer||0),unit(e.haze||0));
+      if(e.armless&&(s.act!=='disc'||!s.w)){p.bare=true;if(!s.going){p.two=0;p.ax=8;p.ay=9;p.bx=-6;p.by=10;}}
       if(e.state==='move'&&e.vanish)r.shimmer=Math.max(r.shimmer,e.vanish);
       if(s.w&&e.shifted)r.shimmer=Math.max(r.shimmer,1-step(0,.34,s.u));
       if(s.hot&&!s.die)p.lid=step(.045,.1,Math.abs((e.duelT??r.time)%2.42-.7));
@@ -4480,7 +4549,8 @@ const sagaLordArt = (() => {
           p.gk=s.hit?step(.016,.265,s.u)*(1-step(.4,.82,s.u)):0;
           p.g2x=16;p.g2y=-6;
         }
-        if(s.act==='leap'||s.act==='rush')p.stepping=s.hit&&s.u<.52;
+        if(s.act==='leap'||s.act==='rush'||s.act==='high')p.stepping=s.hit&&s.u<.52;
+        if(s.act==='grain')p.smear=null;
       }
       /* Миражи повторяют только жест косы. Настоящая Полудница
          вздрагивает от раны, на коленях через силу вскидывает взгляд. */
@@ -4513,7 +4583,7 @@ const sagaLordArt = (() => {
         const narrow=unit((149-V.gy)/37),h=step(0,.98,-e.lift/59)*narrow;
         p.hy+=1.3*h;p.sy+=.45*h;
         p.ay+=11.7*h;p.ax=lerp(p.ax,6,h);
-        p.wa=s.act==='leap'&&s.hit&&s.u>=.14?
+        p.wa=(s.act==='leap'||s.act==='high')&&s.hit&&s.u>=.14?
           lerp(p.wa,-177+150*step(.14,.3,s.u),narrow):lerp(p.wa,-177,h);
       }
     },
@@ -4622,7 +4692,7 @@ const sagaLordArt = (() => {
       orb(...r.off,26,'#ffb43d',h*.78);
       if(h>.3)sparkle(...r.off,'#fff3b7',rn(h*5));
     }
-    if(s.act==='cast'&&s.going){
+    if((s.act==='cast'||s.act==='grain')&&s.going){
       // В том числе во время затмения блик зовёт смотреть на руку,
       // которая бросит горящее зерно, а не на отведённую косу.
       r.tip=r.off;
@@ -4902,7 +4972,7 @@ const sagaLordArt = (() => {
         if(load>.3)sparkle(-u,v,'#e1ccff',rn(load*3));
       }
       if(s.w){
-        const mark=shot?r.off:toll?bell:r.fang;
+        const mark=DUEL.ferryman?.mark(e,r,bell)||(shot?r.off:toll?bell:r.fang);
         glintAt(warningPoint(r,r.screenX,r.screenY,mark,shot?r.head:toll?r.hand:[-b.eye[0],b.eye[1]]),
           e.unblock,windFlash(e,s));
       }
@@ -5348,5 +5418,7 @@ const sagaLordArt = (() => {
   };
 
   draw.actor=e=>rigs.get(e)?.a;
+  /* для своих приёмов каждого владыки: таблица, сборка движений, кисти и живой рисунок */
+  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,windFlash,sickle,harvestTool,volume,id3,detail,bulk,D}});
   return draw;
 })();

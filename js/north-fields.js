@@ -195,7 +195,7 @@ function sagaUpdate(dt){
     else P.vx*=.68;
   }else s.rope=null;
   const df=dt*lullNow();
-  northDropStep(s,df);northMagicStep(df);northBones(df);northBattleStep(df);
+  northDropStep(s,df);northMagicStep(df);duelWorld(df);northBones(df);northBattleStep(df);
   if(P.state==='die')return;
   const fighting=G.inBoss,active=(!fighting&&P.state!=='enter'&&P.state!=='stroll'&&P.state!=='wake'&&P.state!=='rest');
   // Гасим конкретный полог. Другой Гаситель, сумерки чащи

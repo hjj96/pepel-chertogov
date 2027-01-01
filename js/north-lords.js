@@ -3,8 +3,8 @@
    остается одинаковой на телефоне и на большом экране. */
 const NORTH_DUELS={
   /* жизнь, радиус, рост, досягаемость, скорость, стойка, угли, трофей */
-  noon:[670,11,44,74,72,78,1120,'scythe'],
-  ferryman:[920,52,65,112,43,122,1510,'bell'],
+  noon:[1980,11,44,74,76,128,1120,'scythe'],
+  ferryman:[2000,52,65,112,43,122,1510,'bell'],
   spinner:[1020,30,68,85,68,95,1620,'fangs'],
   jailer:[1090,15,64,78,52,102,1710,'shield:tower'],
   siege:[1500,37,122,108,32,175,2160,'head:great'],
@@ -81,7 +81,8 @@ class SagaLord extends Champion{
     if(this.state==='wake'&&s==='move')lordEntrance(this);
     if(s==='change')lordSpeak(this,this.dual?'loss':'change');
     if(s==='tide')lordSpeak(this,'tide');
-    this.set(s);this.dur=d;this.anim=0;this.vx=0;this.hit=false;
+    if(DUEL[this.saga]&&(s==='hurt'||s==='kneel'||s==='change'||s==='die'))duelBreak(this,s);
+    this.set(s);this.dur=d;this.anim=0;if(s!=='move')this.vx=0;this.hit=false;
     if(this.warning){this.warning.t=.26;this.warning=null;}
     /* При попадании на взлёте кадр удара уже отменён, но падение ещё идёт. */
     this.dropping=this.lift<-.001&&(s==='kneel'||s==='hurt'||s==='die'||s==='change');
@@ -96,7 +97,7 @@ class SagaLord extends Champion{
       f.aware=true;f.rematch=again;f.spoken=new Set();f.begin('wake',again?.64:1.55);f.cd=f.saga==='mani'?1.5:.38;
     }
     if(!again)northBanner(this.dual?'СОЛЬ И МАНИ':this.title.toUpperCase(),2.13);
-    AU.music(NORTH_LORD_MUSIC[id]||'boss');snd('rumble');saveGame();
+    AU.music(DUEL[id]?.music||NORTH_LORD_MUSIC[id]||'boss');DUEL[id]?.wake?.(this,again);snd('rumble');saveGame();
     if(id==='skadi')huntWake(this);
     if(id==='thunder')thunderWake(this,again);
     if(this.dual)twinsWake();
@@ -245,6 +246,7 @@ class SagaLord extends Champion{
     if(id==='jailer')this.summon('torch',-86);
     if(id==='skadi'&&this.hounds<this.litter){this.callIn=.81;snd('howl',this.x,.74);}
     if(id==='lordking')northBanner('КЛЯТВА ВО ПРАХЕ',1.74);
+    DUEL[id]?.half?.(this);
   }
   fall(){
     if(this.dead)return 'kill';
@@ -254,7 +256,7 @@ class SagaLord extends Champion{
       twinsInherit(this,survivor);return 'kill';
     }
     G.bossDead=true;G.mercy=0;G.taken['slain-'+this.saga]=1;
-    const s=northR();s.marks=[];s.bolts=[];s.snare=0;s.dark=0;s.bones=[];
+    const s=northR();s.marks=[];s.bolts=[];s.snare=0;s.dark=0;s.bones=[];duelClear();DUEL[this.saga]?.end?.(this);
     for(const f of G.foes)if(!f.dead&&f!==this&&f.minion)f.gone=f.dead=true;
     clearField();G.shots=[];G.slow=.75;shake(6);freeze(.21);snd('hitBig');AU.music(null);
     this.victor=true;northCoin(rn(this.souls*MOD.embers));
@@ -489,6 +491,7 @@ class SagaLord extends Champion{
       this.daylight=smooth(age/.22)*(1-smooth((age-2.16)/.44));
       northR().dark=.778*(this.state==='change'?smooth((this.anim-.18)/.5):1-.78*this.daylight);
     }
+    if(duelStep(this,dt))return;
     if(this.state==='move'){this.poise=Math.min(this.poiseMax,this.poise+dt*11);this.decide(dt);return;}
     if(this.state==='wind'){
       if(this.anim<.39&&(this.dual||this.action!=='cast')){this.face=this.toP();this.targetX=P.x;}
@@ -535,6 +538,7 @@ function lashKing(f){
   }else if(P.air)f.floorWave('ice',15,193);
 }
 function northLordFront(X,Y,w){
+  duelDraw('front',X,Y,w);
   const live=G.foes.filter(f=>f.saga&&!f.dead);
   for(const f of live){
     if(f.saga==='spinner')silkLoop(f,X,Y);

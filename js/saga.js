@@ -220,6 +220,7 @@ function northDefine(id,o) {
     far:(...a)=>{if(!hub)northArtFar(...a);},
     back:(...a)=>{if(hub)refugeScene(false);else northArtBack(...a);sagaBehind(...a);},
     front:(...a)=>{if(hub)refugeScene(true);sagaFront(...a);},
+    glow:(SX,SY,w)=>{duelDraw('glow',SX,SY,w);g.globalAlpha=1;g.globalCompositeOperation='lighter';},
     over:(w,h,dt)=>sagaHud(w,h,dt),
     upd:dt=>sagaUpdate(dt),
     hold:x=>northHold(x),

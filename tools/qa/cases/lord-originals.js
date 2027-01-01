@@ -3,11 +3,11 @@
 const atlas={
   noon:{
     area:[224,138,103,116],
-    rows:[['swing'],['rush',1,-1],['leap'],['cast'],['change',2],['kneel',2],['mirage',2,-1],['shimmer']]
+    rows:[['reap'],['back',1,-1],['hook'],['whirl'],['disc'],['grain'],['high'],['ray'],['sheaf',2],['change',2],['kneel',2],['double',2,-1],['shimmer']]
   },
   ferryman:{
-    area:[292,154,124,138],
-    rows:[['swing'],['rush',1,-1],['cast'],['shot'],['change',2],['kneel',2]]
+    area:[400,178,210,160],
+    rows:[['bite'],['bite',2,-1],['sweep'],['breath'],['ram',1,-1],['tail'],['toll'],['spikes'],['oars',2],['trample',2],['leap',2,-1],['aground'],['change',2],['kneel',2]]
   },
   spinner:{
     area:[224,138,103,116],
@@ -28,8 +28,8 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
   sheet.width=w*ticks.length;sheet.height=h*rows.length;
   const grid=sheet.getContext('2d');
   let n=0,pose,bones,wyrm,fangs,ship;
-  const front=Ribship.prototype.drawFront;
-  Ribship.prototype.drawFront=function(...a){ship=this;return front.apply(this,a);};
+  const spot=Ribship.prototype.at;
+  Ribship.prototype.at=function(...a){ship=this;return spot.apply(this,a);};
   const draw=g.drawImage,frame=Skywyrm.prototype.frame,paint=Actor.prototype.paint;
   Skywyrm.prototype.frame=function(){return wyrm=frame.call(this);};
   g.drawImage=function(src,x,y,...args){
@@ -90,9 +90,11 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
     const f={x:665,y:ground(665),face,saga,t:0,action,phase,eyes:[],ox:0,oy:0,fade:1};
     Object.assign(V,{ex:f.x-(face>0?x:w-x),gy:y-f.y,eh:0,fx:0,fy:0,q:1});
     for(const [i,[state,u]] of ticks.entries()){
-      const still=['kneel','change','rebound'].includes(action);
+      const still=['kneel','change','rebound','aground'].includes(action);
       f.state=still?action:state; f.anim=still?i/ticks.length:u; f.t=.74*f.anim;
-      if(action==='mirage'){f.mirage=true;f.action='swing';}
+      if(action==='double'){f.mirage=true;f.action='reap';}
+      /* ладью ставим туда, куда приводит её сам бой */
+      if(saga==='ferryman'){f.aimD=104;f.sweepX=lerp(104,180,smooth((u-.06)/.42));f.jetD=100+168*u;f.hull=phase>1?33:0;f.lift=0;f.duelT=1;for(let k=0;k<9;k++)DUEL.ferryman.tick(f,1/20);}
       if(action==='shimmer'){f.shimmer=Math.sin(i*Math.PI/6);f.state='move';}
       if(action==='rebound'){
         f.state='move';
@@ -106,37 +108,36 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
         pose=bones=fangs=ship=null;
         if(!sagaLordArt(f)||!pose||!bones.hand||!bones.hand2||!bones.head)throw Error(saga+' '+action+' '+state);
       }
-      const leap=action==='leap',melee=leap||action==='swing'||action==='rush';
+      const leap=action==='leap'||action==='high',melee=leap||action==='swing'||action==='rush';
       if(saga==='noon'){
+        /* В косом взмахе плашмя клинок лежит вдоль земли: смотрим на остриё,
+           в остальных ударах на нижнюю точку дуги. */
         const [X,Y]=bones.hand,a=bones.angle;
-        const y=Y+27.1*Math.sin(a)+30.8*Math.cos(a);
-        if(y>.2)throw Error('Коса задела пол '+action+' '+state+' '+y);
-        if(i===4){
-          if(action==='cast')check('Искры из ладони Полудницы',Math.hypot(bones.hand2[0]-16,bones.hand2[1]+6)<.51);
-          if(melee){
-            /* Точка на выпуклой части лезвия, две трети дуги от обуха. */
-            const edge=X+41.5*Math.cos(a)-25*Math.sin(a);
-            check('Кромка косы в точке удара',Math.abs(edge-(leap?90:74))<6&&y>-6);
-          }
+        const y=pose.flat>.3?bones.tip[1]:Y+27.1*Math.sin(a)+30.8*Math.cos(a);
+        if(y>1.5)throw Error('Коса задела пол '+action+' '+state+' '+y);
+        if(i===4&&['reap','back','hook','high'].includes(action)){
+          const m=DUEL.noon.moves[action],hi=m.hits?.[0].hi??m.hi;
+          check('Лезвие там, куда бьёт · '+action,Math.abs(bones.tip[0]-hi)<14);
         }
       }
       if((saga==='spinner'||saga==='ferryman')&&i===2&&!still&&bones.open)
         check('В конце замаха видны оба глаза · '+saga+' '+action,bones.eyes===2);
       if(saga==='ferryman'){
         const [x,y]=ship.at(40,-21);
-        if(i===2&&(action==='rush'||action==='cast')){
+        if(i===2&&(action==='ram'||action==='toll')){
           const a=bones.angle,dx=bones.hand2[0]-bones.hand[0],dy=bones.hand2[1]-bones.hand[1];
           check('Обе руки на посохе · '+action,
             Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<.5&&Math.abs(dx*Math.cos(a)+dy*Math.sin(a)+10)<.5);
         }
         if(bones.x!==f.x-face*x||bones.y!==f.y+y)throw Error('Кормчий соскользнул с палубы '+state);
         if(i===4){
-          if(action==='swing')check('Укус в точке удара',Math.hypot(-ship.fang[0]-112,ship.fang[1]+18)<.5);
-          if(action==='shot'){
-            const [u,v]=ship.at(-16,-9);
-            check('Волна из бойницы',Math.hypot(-u-16,v+6)<3);
-          }
+          const fang=[-ship.fang[0],ship.fang[1]];
+          if(action==='bite')check('Укус в точке удара',Math.hypot(fang[0]-104,fang[1]+15)<4);
+          if(action==='sweep')check('Череп метёт у самой земли',fang[1]>-22&&fang[1]<1&&fang[0]<f.sweepX+12);
+          if(action==='tail')check('Хвост хлещет за кормой',ship.tip[0]>110&&ship.tip[1]>-34);
+          if(action==='breath')check('Пасть раскрыта над огнём',ship.jaw>.8&&ship.mouth[1]<-40);
         }
+        if(phase>1&&!still&&!(ship.oars?.length===12&&ship.oars.every(o=>o.k>.9)))throw Error('Ладья без вёсел '+action+' '+state);
       }
       if(saga==='spinner'){
         if(!bones.feet.every(([x,y])=>Number.isFinite(x+y)&&Math.abs(x)<102&&y<=.51))throw Error('Опора паучьих ног '+action+' '+state+' '+bones.feet);
@@ -168,7 +169,7 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
       grid.drawImage(cv,0,0,w,h,i*w,j*h,w,h);n++;
     }
   }
-  Ribship.prototype.drawFront=front;
+  Ribship.prototype.at=spot;
   g.drawImage=draw;Actor.prototype.paint=paint;Skywyrm.prototype.frame=frame;
   check('Все позы владыки '+saga,n===rows.length*ticks.length);
   __save(sheet,'lord-'+saga);

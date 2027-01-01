@@ -142,9 +142,12 @@ function northWheat(X,Y,w,front) {
     northPixel(a-2,v-10,4,4,r);northPixel(a-1,v-9,2,2,'#eeaa94');
     northPixel(a-5,v-2,2,2,r);northPixel(a+2,v-2,2,2,r);
   }
-  for(const i of s.flare||[])if(X(i.x)>-20&&X(i.x)<w+20){
-    g.globalAlpha=clamp(2-i.t*2,0,1);
-    fireSm.put(X(i.x),Y(ground(i.x))+3,i.x);g.globalAlpha=1;
+  // Рожь горит язычками разного роста: каждый занимается и гаснет в свой срок.
+  for(const i of s.flare||[]){
+    const h=hash2(i.x,5,9);
+    if(h<.44||X(i.x)<-20||X(i.x)>w+20)continue;
+    const t=i.t-h*.2,k=(.26+.9*(h-.44))*smooth(t/.16)*(1-smooth((t-.42)/.36));
+    if(k>.06)fireSm.put(X(i.x),Y(ground(i.x))+3,i.x,k);
   }
 }
 /* У рукояти косы нет щита. Один низкий взмах вместо уколов копейщика.

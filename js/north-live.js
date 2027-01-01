@@ -148,7 +148,7 @@ function sagaBehind(X,Y,w,dt,SX,SY){
   if(id==='wild')northWeave(X,Y,w);
   if(id==='prison')gaolBack(s,X,Y,w);
   if(id==='bone')naveBack(s,X,Y,w);
-  northStoryDraw(X,Y,w);
+  northStoryDraw(X,Y,w);duelDraw('back',X,Y,w);
   if(id==='web'||id==='prison')northCaches(X,Y,w,true);
 }
 function sagaFront(X,Y,w,dt,SX,SY,show,vis){

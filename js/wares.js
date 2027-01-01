@@ -98,7 +98,7 @@ class Fire {
 }
 Fire.pal = [hex('#8f2a10'), hex('#c9481a'), hex('#ec7c24'), hex('#fbb044'), hex('#ffdc82'), hex('#fff5cc')];
 const fireBig = new Fire(28, 40, 5), fireSm = new Fire(17, 24, 11), fireMid = new Fire(26, 27, 19);
-const stepFires = dt => { for (const f of [fireBig, fireSm, fireMid, fireCold, fireWee, fireTip, fireWide]) f.step(dt); };
+const stepFires = dt => { for (const f of [fireBig, fireSm, fireMid, fireCold, fireWee, fireTip, fireWide, fireDead, fireDeadWee]) f.step(dt); };
 
 /* ---------- холодный огонь ---------- */
 const FROST = [hex('#0d3a5a'), hex('#17648c'), hex('#2f9cc8'), hex('#7fd4ec'), hex('#c4f4fa'), hex('#f2ffff')], FROSTY = FROST.slice(1), CHILLF = '#6fc8ec', fireCold = new Fire(17, 24, 77, FROST), fireWee = new Fire(11, 15, 3, FROST), /* язычок одной свечи */ fireTip = new Fire(5, 9, 8, FROST), fireWide = new Fire(30, 31, 41, FROST);

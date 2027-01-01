@@ -99,7 +99,7 @@ function drawPassage(X, Y, w, front, dt) {
   if (!front) {
     if (W.jamb && W.jamb.drop !== lintelDrop()) buildPassage(W.jamb.trim);
     const to = G.bossDead && !G.inBoss ? 0 : LAND.mist ? LAND.mist() : 1;
-    G.passK += (to - k) * Math.min(1, dt * 1.5);
+    G.passK += (to - k) * Math.min(1, dt * 1.5); { const s = LAND.north ? G.inBoss ? .5 : .78 : 1; G.passS = (G.passS ?? s) + (s - (G.passS ?? s)) * Math.min(1, dt * 2); }
     // В свободном пути можно прийти из побеждённой области к живому
     // владыке. Обе половины должны читать один и тот же кадр пелены.
     if(LAND.north)k=G.passK;
@@ -109,9 +109,10 @@ function drawPassage(X, Y, w, front, dt) {
     if(W.jamb?.light)lintelLight();
     if (k > .02) { mistBuf.clear(); const edge = W.mistFrame, a0 = edge?.left ?? passX(0) + 6, a1 = edge?.right ?? passX(.79); for (let x = a0 | 0; x < a1; x++) { const t = passT(x), ya = edge ? edge.top[x-ox] : passY(t, .8) | 0, yb = edge ? edge.floor[x-ox] : passY(t, 0) | 0, near = 1 - smooth((Math.abs(x - P.x) - 3) / 9); for (let y = ya; y < yb; y++) { const n = fbm(x / 8 + Math.sin(T * .6 + y * .045) * .7, y / 19 + T * .5, 12, 2), out = x < a0 + 9 ? fbm(y / 13 - T * .35, 3, 14, 2) * 14 - 5 : 9, e = smooth((x - a0 + out - 6) / 5) * Math.min(1, (a1 - x + 1) / 4), low = smooth((y - yb + 40) / 40) * .14, part = near * smooth((y - P.y + 50) / 12) * .3, a = (n * .95 + .22 + low - part) * e; if (a > .28) { const q = clamp((a - .28) * 9 | 0, 0, 5); mistBuf.d[(y - oy | 0) * PASS.w + x - ox] = rgb(FOGR[q][0], FOGR[q][1], FOGR[q][2], (46 + q * 36) * k); } } } mistBuf.canvas(mistCv); }
     const flame=W.jamb?lerp(passY(.5,0),passY(.5,.8),.5):PASS.eye-2;
-    addLight(mid, flame, 92, '#d8cfa8', .7 * k, .13);
+    /* у дальних земель пелена сумрачная: светит только то, что горит */
+    const shy = LAND.north ? (G.passS - .5) + .22 : 1; addLight(mid, flame, 92, '#d8cfa8', .7 * k * shy, .13 * shy);
   }
-  if (k > .02) { const m = X(mid) - x0; if (front) g.drawImage(mistCv, m, 0, PASS.w - m, PASS.h, x0 + m, y0, PASS.w - m, PASS.h); else g.drawImage(mistCv, 0, 0, m, PASS.h, x0, y0, m, PASS.h);
+  if (k > .02) { const m = X(mid) - x0; g.globalAlpha = G.passS ?? 1; if (front) g.drawImage(mistCv, m, 0, PASS.w - m, PASS.h, x0 + m, y0, PASS.w - m, PASS.h); else g.drawImage(mistCv, 0, 0, m, PASS.h, x0, y0, m, PASS.h);
     for (let i = 0; i < 4; i++) { const f = i & 1 ? 1 : 0; if (f !== (front ? 1 : 0)) continue; const u = (T * (.05 + i * .012) + i * .27) % 1, s = i < 2 ? -1 : 1; g.globalAlpha = Math.sin(u * Math.PI) * .62 * k; g.drawImage(wispArt, PX(X(mid) + s * u * 66 - 48), Y(PASS.eye + 52) - 19 + (f ? 7 : 0) + (i & 2)); } g.globalAlpha = 1; }
   LAND.door?.(front, x0, y0, X(mid) - x0); if (front) g.drawImage(nearPassage(X, Y, x0, y0), x0, y0);
   if(front)W.mistFrame?.crest?.(x0,y0);
