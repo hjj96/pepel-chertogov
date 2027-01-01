@@ -8,7 +8,7 @@ f.rouse();testStep(96);
 function cast(d){
   I.clear();s.bolts=[];f.begin('recover',3);
   Object.assign(f,{x:2218-d*81,y:-GAOL.D,face:d,beat:d>0?0:3,phase:d>0?1:2});
-  hereAt(f.x+d*162,GAOL.D);P.face=-d;P.hp=P.chip=maxHp();P.inv=0;P.st=maxSt();f.pick();
+  hereAt(f.x+d*162,GAOL.D);P.face=-d;P.hp=P.chip=maxHp();P.inv=0;P.st=maxSt();f.begin('move',1);duelGo(f,d>0?'shackle':'cast');
   check('Готовит кандалы',waitFor(()=>f.state==='wind'&&f.anim>.86,100));drawFrame(.016);
 }
 for(const d of [1,-1]){

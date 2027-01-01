@@ -1643,15 +1643,27 @@ const sagaLordArt = (() => {
     volBar(at(-7,0),at(10,0),2.24,2.25,D.iron,{v:-.54});
     for(const u of [-6,7])volBar(at(u-1,0,1.15),at(u+1,0,1.15),2.92,2.91,D.brass);
     q.rim(10,0,1.22,2.21,2.48,1.05,D.iron);
-    const [x,y]=at(10,0), theta=Math.atan2(p.keyY,p.keyX), f=p.castKeys;
-    const X=x+cos(theta)*29,Y=Math.min(c.Y-17,y+sin(theta)*29);
-    const slack=(1-f)*Math.min(11,Math.max(1,31-Math.hypot(X-x,Y-y)));
+    /* keyR — сколько цепи выпущено из кулака. keyFlat кладёт круг плашмя:
+       дальняя половина уходит за спину. keyTo и keyK ведут связку к точке
+       от ступней: туда, где она ляжет на плиты. */
+    const [x,y]=at(10,0), f=p.castKeys, R=p.keyR||29, flat=p.keyFlat||0;
+    let theta=Math.atan2(p.keyY,p.keyX), Z=flat*sin(theta)*34;
+    let X=x+cos(theta)*R, Y=y+sin(theta)*R*lerp(1,.24,flat)+flat*cos(theta)*(p.keyTilt||0);
+    if(p.keyK>0){
+      const [u,v,w=0]=p.keyTo;
+      X=lerp(X,c.X+u,p.keyK);Y=lerp(Y,c.Y+v,p.keyK);Z=lerp(Z,w,p.keyK);
+    }
+    Y=Math.min(c.Y-(p.keyLow?9:17),Y);
+    if(p.keyK>0||flat>0)theta=Math.atan2(Y-y,X-x);
+    const far=Math.hypot(X-x,Y-y), slack=(1-f)*Math.min(11,Math.max(1,R+2-far));
     const along=t=>[lerp(x,X,t)+sin(pi*t)*(-slack*.57+3.1*sin(theta)*f),
       Math.min(c.Y-3,lerp(y,Y,t)+sin(pi*t)*(slack+4*cos(theta))),
-      z+3+sin(pi*t)*cos(theta)*6];
-    for(let j=0;j<7;j++){
-      const A=along(j/7),B=along((j+1)/7),dx=B[0]-A[0],dy=B[1]-A[1];
-      if(j%2) {
+      z+3+Z*t+sin(pi*t)*cos(theta)*6];
+    /* Звенья отсчитываем от связки: цепь выходит из кулака, а не тянется. */
+    const L=Math.max(R,far), n=Math.ceil(L/4.2), root=j=>Math.max(0,1-(n-j)*4.2/L);
+    for(let j=0;j<n;j++){
+      const A=along(root(j)),B=along(root(j+1)),dx=B[0]-A[0],dy=B[1]-A[1];
+      if((n-j)%2===0) {
         const d=Math.hypot(dx,dy)||1;
         for(const v of [-1,1]){
           const M=move3(interp3(A,B,.5),dy/d*v*1.62,-dx/d*v*1.62,.21);
@@ -1662,11 +1674,14 @@ const sagaLordArt = (() => {
     }
     const lag=sin(G.ft*4)*.1, jostle=.14+.18*f;
     for(let i=0;i<3;i++){
-      const t=theta+lag+(i-1)*.98+sin(G.ft*(3+i)+i*4)*jostle;
-      jailerKey(c,X+cos(t)*3.95,Y+sin(t)*3.95,z+4+i,t,10+i*.91,i===1?D.iron:D.brass);
+      let t=theta+lag+(i-1)*.98+sin(G.ft*(3+i)+i*4)*jostle;
+      /* на полу ключи ложатся веером, а не уходят бородками в плиты */
+      const most=Math.asin(clamp((c.Y-2-Y)/16,.1,1));
+      if(sin(t)>sin(most))t=cos(t)<0?pi-most:most;
+      jailerKey(c,X+cos(t)*3.95,Y+sin(t)*3.95,z+Z+4+i,t,10+i*.91,i===1?D.iron:D.brass);
     }
-    detail(id3).rim(X,Y,z+6,4.26,4.74,1.42,D.brass);
-    c.b.sgCluster=[X-c.X,Y-c.Y];
+    detail(id3).rim(X,Y,z+Z+6,4.26,4.74,1.42,D.brass);
+    c.b.sgCluster=[X-c.X,Y-c.Y];c.b.sgBehind=Z<-7;
   }
   WEAPON.sgKeys={len:11,hw:2};
   bulk('sgJailer',{k:1.55,headY:15.38,neckY:15,headX:0,w:7.6,sh:1.23,palm:.86,weapon:'sgKeys',
@@ -1688,7 +1703,7 @@ const sagaLordArt = (() => {
   });
   const J0={hy:.9,ln:2,hdx:1.8,ax:-9,ay:11,ab:1,wa:174,bx:15,by:7,bb:1,f1x:-6,f2x:7,nod:5};
   lords.jailer={
-    look:'sgJailer',glow:'#ffac42',trail:false,size:[216,151,98,126],
+    look:'sgJailer',glow:'#ffac42',trail:false,size:[252,178,112,152],
     idle:idle('sgJIdle',J0,{hy:.3,ln:1.1,ax:-10,ay:10,by:6.3,nod:0,wa:179},{ln:2.3,ay:11.5,wa:174,nod:7}),
     swing:[keyframes('sgJSwing',J0,[
       [0,{}],[.28,{hx:-2,hy:3,ln:5,tw:.63,ax:8,ay:6,wa:18,nod:7}],
@@ -1706,22 +1721,6 @@ const sagaLordArt = (() => {
       [1.18,{hx:5,ln:6,hy:3,tw:-1,ax:-7,ay:12,bx:16,by:5,op2:1,wa:120,f2x:10}],
       [1.64,{}]
     ]),.68,.82,1.18],
-    rush:[keyframes('sgJCharge',J0,[
-      [0,{}],[.38,{hx:-2,hy:3,ln:5,tw:.47,ax:7,ay:9,wa:33,nod:8}],
-      [.68,{hx:-5,hy:4,ln:3,ax:2,ay:8,wa:-38,tw:-.42,bx:8,by:4,f1x:-8,nod:4}],
-      [.83,{hx:4,hy:4,ln:7,ax:16,ay:6,wa:3,tw:1,bx:-9,by:9,nod:9,f1x:-9,f1y:-4,f2x:11}],
-      [1.06,{hx:4,hy:4,ln:8,ax:12,ay:11,wa:25,tw:.86,bx:-5,by:9,nod:13,f1x:-7,f2x:11}],
-      [1.52,{}]
-    ]),.68,.83,1.06],
-    leap:[keyframes('sgJDrop',J0,[
-      [0,{}],[.31,{hx:-2,hy:3,ln:4,tw:.63,ax:7,ay:6,wa:22,nod:7}],
-      [.71,{hx:-4,hy:5,ln:4,tw:-.77,ax:-6,ay:-7,wa:-127,bx:12,by:7,f1x:-8,f2x:9,nod:7}],
-      [.79,{hx:-1,ln:2,tw:-.49,ax:-4,ay:-13,wa:-106,bx:11,by:2,f1x:-10,f1y:-6,f2x:9,f2y:-5,nod:11}],
-      [.88,{hx:6,hy:5,ln:8,tw:1,ax:19,ay:7,wa:11,bx:-5,by:9,f1x:-8,f2x:11,nod:17}],
-      [1.13,{hx:5,hy:6,ln:8,tw:1,ax:14,ay:10,wa:27,bx:-6,by:11,f1x:-7,f2x:11,nod:20}],
-      [1.38,{hx:2,hy:4,ln:7,ax:11,ay:12,wa:59,bx:8,by:9,nod:12,f2x:9}],
-      [1.68,{}]
-    ]),.71,.88,1.15],
     cast:[keyframes('sgJCast',J0,[
       [0,{}],[.19,{hx:-1,ln:1,tw:-.54,ax:-6,ay:10,bx:17,by:-8,bb:-1,wa:115}],
       [.324,{hx:-2,ln:-2,tw:.21,ax:2,ay:10,bx:4,by:-19,bb:-1,wa:57,f1x:-7}],
@@ -1734,19 +1733,9 @@ const sagaLordArt = (() => {
     ]),.64,.79,1.1],
     pose(e,r,s,p) {
       const t=r.time,u=s.u, field=northR();
-      const flail=s.going&&!s.ranged, base=2.04+.13*sin(t*3);
-      let angle=base;
-      if (flail) {
-        if (s.w) angle=lerp(base,3.32,step(0,.27,u))+TAU*step(.17,.95,u);
-        if (s.hit) angle=TAU+lerp(3.32,6.61,step(0,.31,u))+.55*step(.38,1,u);
-        if (s.cool) angle=TAU*2+lerp(.88,base,step(0,.8,u))+.24*sin(u*TAU)*(1-u);
-        const tuck=tuckJump(e,r,s);
-        p.hy+=6*tuck;p.sy+=1.5*tuck;p.ax+=18*tuck;p.ay+=21*tuck;
-        p.f1y+=6*tuck;p.f2y+=9*tuck;p.f1x-=3*tuck;
-        p.wa+=92*tuck;
-        angle+=2.08*tuck;
-      }
-      p.keyX=cos(angle); p.keyY=sin(angle); p.castKeys=flail?s.light:0;p.embers=s.hot;
+      /* в покое связка висит на цепи и чуть качается, в приёмах её ведёт verdict.js */
+      const base=2.04+.13*sin(t*3);
+      p.keyX=cos(base); p.keyY=sin(base); p.castKeys=0;p.embers=s.hot;
       p.spread=s.ranged?s.light:0;
       p.reel=s.ranged&&s.hit?step(.025,.27,u):0;
       p.overhead=s.act==='cast'?(s.w?step(.18,.52,u):s.hit?1:0):0;
@@ -1788,7 +1777,6 @@ const sagaLordArt = (() => {
         p.lid=1-p.shrug;
         if(p.resent>.2)p.face='fury,0,-1';
       }
-      if(s.hit&&(s.act==='rush'&&u<.44||s.act==='leap'&&u<.31))p.stepping=true;
       if(e.state==='kneel'||e.state==='change'){
         const low=e.state==='kneel',z=step(0,.19,u)*(1-step(.74,1,u));
         p.hy+=z*(low?7.2:1.6);p.ln+=z*(low?4:-6);p.nod+=z*(low?26:-25);
@@ -1810,24 +1798,16 @@ const sagaLordArt = (() => {
       /* Через след идут настоящие положения кольца в мире, в том числе
          при разбеге. На развороте петля обрывается вместе с замахом. */
       const tail=r.tail||(r.tail=[]),t=r.time;
-      if(!s.going||s.ranged||s.cool||e.face!==r.lastDir)tail.length=0;
+      if(!s.going||s.ranged||e.face!==r.lastDir)tail.length=0;
       r.lastDir=e.face;
+      while(tail.length&&t-tail[0][2]>.11)tail.shift();
       if(!s.ranged&&(s.w||s.hit)){
-        while(tail.length&&t-tail[0][2]>.1)tail.shift();
         if(tail.at(-1)?.[2]===t)tail.pop();
-        tail.push([e.x+e.face*r.tip[0],e.y+r.tip[1],t]);
+        tail.push([e.x+e.face*r.tip[0],e.y+r.tip[1],t,r.a.buf.sgBehind]);
       }
-      if(tail.length>1&&s.light>.56&&!G.calm) {
-        g.save();
-        const opacity=g.globalAlpha*.58;
-        for(let i=1;i<tail.length;i++){
-          const [x,y]=tail[i-1],[X,Y]=tail[i];
-          g.globalAlpha=opacity*i/tail.length;
-          stroke((x-e.x)*e.face,y-e.y,(X-e.x)*e.face,Y-e.y,'#ffc471',1);
-        }
-        g.restore();
-      }
-    }
+      DUEL.jailer.over(e,r,s);
+    },
+    back(e,r,s){DUEL.jailer.under(e,r,s);}
   };
 
   /* Повариха. Черпак из клёпаной меди, следы золы на фартуке,

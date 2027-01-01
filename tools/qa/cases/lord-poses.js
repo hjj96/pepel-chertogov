@@ -8,7 +8,7 @@ const cases={
   sol:{look:'sol',area:[210,142,95,126],
     rows:[['cast'],['swing',0,-1],['rush'],['leap'],['cross'],['change'],['inherited']]},
   jailer:{look:'sgJailer',area:[230,133,103,116],
-    rows:[['shot'],['cast',0,-1],['swing'],['rush'],['leap'],['kneel'],['change']]},
+    rows:[['shackle'],['cast',0,-1],['keys'],['back',0,-1],['low'],['round'],['butt'],['kneel'],['change']]},
   siege:{look:'sgSiege',area:[296,201,146,181],rows:[['swing'],['shot',0,-1],['cast'],['leap'],['kneel'],['change'],['rush',0,-1]]},
   cook:{look:'sgCook',area:[296,201,146,181],rows:[['cast'],['shot',0,-1],['swing'],['rush'],['leap'],['taste'],['kneel']]},
   skadi:{look:'sgSkadi',area:[136,102,55,90],
@@ -78,7 +78,7 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         const {x:X,y:Y}=f.warning;
         if(!Number.isFinite(X+Y))throw Error('Блик '+saga+' '+action);
         let point;
-        if(saga==='jailer')point=action==='cast'||action==='shot'?bones.hand2:bones.cluster;
+        if(saga==='jailer')point=action==='cast'||action==='shackle'?bones.hand2:action==='butt'?null:bones.cluster;
         if(saga==='cook')point=action==='shot'?[bones.hand2[0],bones.hand2[1]-9]:
           bones.hand.map((q,i)=>lerp(q,bones.tip[i],49/63));
         if(saga==='siege'&&action==='shot')point=bones.archer;
@@ -118,11 +118,11 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         if(action==='cross')check('Соль пролетает без удара',!pose.smear&&pose.stepping);
       }
       if(saga==='jailer'&&i===4) {
-        if(['shot','cast'].includes(action))check('Кандалы оторвались от руки',pose.thrown&&Math.hypot(
+        if(['shackle','cast'].includes(action))check('Кандалы оторвались от руки',pose.thrown&&Math.hypot(
           bones.hand2[0]-f.fetterHand[0],bones.hand2[1]-f.fetterHand[1])<.9);
-        if(['swing','rush','leap'].includes(action)){
+        if(action==='keys'||action==='low'){
           const [x,y]=bones.cluster;
-          check('Связка ключей в точке удара',Math.abs(x-(action==='leap'?86:78))<4&&y<=-17&&y>-27);
+          check('Связка ключей у самых плит · '+action,x>58&&x<112&&y<=0&&y>-14);
         }
       }
       if(saga==='siege'&&f.kneeling&&i===3)

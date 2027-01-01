@@ -19,7 +19,7 @@ const sheet=document.createElement('canvas'),w=140,h=100;
 sheet.width=w*10;sheet.height=h*2;
 const g2=sheet.getContext('2d');
 g.save();g.resetTransform();g.imageSmoothingEnabled=false;
-for(const [row,action] of ['shot','cast'].entries()){
+for(const [row,action] of ['shackle','cast'].entries()){
   const f={x:665,y:ground(665),face:row?-1:1,saga:'jailer',action,phase:row+1,eyes:[],ox:0,oy:0,fade:1};
   Object.assign(V,{w,ex:f.x-w/2,gy:h-6-f.y,eh:0,fx:0,fy:0,q:1});
   let clear=Infinity;

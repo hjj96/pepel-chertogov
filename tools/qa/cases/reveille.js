@@ -50,8 +50,8 @@ ferry.release();testStep(6);check('новых мертвецов нет',G.foes.
 G.inBoss=false;
 await testPlace('prison',2250,'move',-GAOL.D);
 const cell=northR(),boss=G.foes.find(v=>v.saga==="jailer");G.foes=[boss];G.inBoss=true;
-hereAt(boss.x-161);boss.aware=true;boss.face=-1;boss.action='cast';boss.begin('recover',8);
-stillShot('chain-idle');boss.release();testStep(25);stillShot('chain-fly');
+G.taken.jailed=1;hereAt(boss.x-161);boss.aware=true;boss.face=-1;boss.begin('move',1);duelGo(boss,'shackle');
+stillShot('chain-idle');waitFor(()=>cell.bolts.length,90);testStep(8);stillShot('chain-fly');boss.begin('recover',8);
 check('брошены кандалы',cell.bolts.length===1&&cell.bolts[0].kind==='shackle');
 P.inv=0;G.god=false;testStep(35);stillShot('chain-grab');
 check('цепь натянулась',cell.rope===boss&&cell.snare>1.3);
@@ -62,7 +62,7 @@ check('вырвался рывком и ударом',cell.snare<=0&&!cell.rope)
 G.god=true;
 
 hereAt(boss.x-165);P.wardT=1;P.inv=0;P.st=maxSt();G.god=false;
-boss.begin('recover',7);boss.action='cast';boss.release();
+boss.face=-1;boss.begin('move',1);duelGo(boss,'shackle');waitFor(()=>cell.bolts.length,90);boss.begin('recover',7);
 const hp=boss.hp;
 check('летит к герою',waitFor(()=>cell.bolts[0]&&cell.bolts[0].x-P.x<31,70));
 press('block');testStep(11);

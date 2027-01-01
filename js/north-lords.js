@@ -6,7 +6,7 @@ const NORTH_DUELS={
   noon:[1980,11,44,74,76,128,1120,'scythe'],
   ferryman:[2000,52,65,112,43,122,1510,'bell'],
   spinner:[2000,30,68,85,68,118,1620,'fangs'],
-  jailer:[1090,15,64,78,52,102,1710,'shield:tower'],
+  jailer:[2000,15,64,78,60,148,1710,'shield:tower'],
   siege:[1500,37,122,108,32,175,2160,'head:great'],
   cook:[1210,23,106,98,58,136,1880,'ladle'],
   skadi:[1120,12,49,59,103,91,2240,'feet:ice'],
@@ -21,7 +21,6 @@ const NORTH_ORDER={
   noon:['swing','rush','cast','swing','leap'],
   ferryman:['rush','swing','cast','rush','shot'],
   spinner:['cast','swing','shot','leap','cast'],
-  jailer:['shot','swing','rush','cast','swing'],
   siege:['shot','swing','cast','swing','shot'],
   cook:['shot','swing','leap','cast','rush'],
   skadi:['shot','rush','shot','cast','swing'],
@@ -34,7 +33,6 @@ const NORTH_ORDER={
    сколько бы стрел ни было на тетиве. У башни и близнецов свой строй. */
 const LORD_COUNTERS={
   spinner: (shield,d)=>shield&&d<160?'leap':'cast',
-  jailer: (shield,d)=>shield||d<82?'leap':'cast',
   cook: (shield,d)=>d<92?'cast':shield||d<175?'leap':'shot',
   skadi: (shield,d)=>shield&&d<99?'leap':'cast',
   thunder: (shield,d)=>shield||d>149?'cast':'leap',
@@ -243,7 +241,6 @@ class SagaLord extends Champion{
     }
     if(id==='surt')surtStart(this);
     if(id==='ferryman')this.toll();
-    if(id==='jailer')this.summon('torch',-86);
     if(id==='skadi'&&this.hounds<this.litter){this.callIn=.81;snd('howl',this.x,.74);}
     if(id==='lordking')northBanner('КЛЯТВА ВО ПРАХЕ',1.74);
     DUEL[id]?.half?.(this);
@@ -322,7 +319,7 @@ class SagaLord extends Champion{
       // Не навязываем третий подряд одинаковый приём.
       if(reply!==this.action)key=reply;
     }
-    if(key==='swing'&&this.dist()>this.reach+16)key=d>182?(id==='jailer'?'shot':'cast'):'rush';
+    if(key==='swing'&&this.dist()>this.reach+16)key=d>182?'cast':'rush';
     if(id==='ferryman'&&key==='rush'){
       const bank=this.toP()>0?ARENA.x1-this.x:this.x-ARENA.x0;
       if(d<48||bank<FERRY_BANK+54)key=d>this.reach+16?'shot':'swing';
@@ -363,7 +360,6 @@ class SagaLord extends Champion{
     const shot=(k,v,n,i=0)=>northAtP(this,k,v,n,i);
     if(a==='shot'){
       switch(id){
-        case 'jailer':ironsCast(this,181,13);break;
         case 'siege':siegeShoot(this);break;
         case 'ferryman':this.floorWave('dark',18,198);break;
         case 'surt':surtFire(this,this.face,true);break;
@@ -379,7 +375,6 @@ class SagaLord extends Champion{
       switch(id){
         case 'noon':this.floorWave('fire',20,195);break;
         case 'ferryman':this.toll();break;
-        case 'jailer':ironsCast(this,204,12);if(hot)this.floorWave('blood',15,188);break;
         case 'skadi':huntRain(this);return;
         case 'thunder':if(hot)this.floorWave('storm',17,192);break;
         case 'siege':siegeStone(this);break;
@@ -397,7 +392,7 @@ class SagaLord extends Champion{
     }
     if(id==='ferryman'&&a==='rush')return;
     const drop=a==='leap',bulk=['siege','cook','surt','thunder'].includes(id);
-    const dmg=rn((bulk?25:id==='lordking'?24:id==='ferryman'||id==='jailer'?22:19)*c*(drop?1.15:1));
+    const dmg=rn((bulk?25:id==='lordking'?24:id==='ferryman'?22:19)*c*(drop?1.15:1));
     this.swingHit(dmg,drop?this.reach+(id==='surt'?15:16):this.reach,{back:drop?(id==='surt'?18:46):id==='noon'?22:9,stam:bulk?44:32,fell:drop||bulk&&hot&&a==='rush'});
     if(drop||bulk){
       const v=northArenaX(x+this.face*(id==='surt'?(drop?139:124):drop?24:this.reach-18),0);

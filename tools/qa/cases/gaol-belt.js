@@ -12,7 +12,7 @@ for (const face of [1, -1]) {
   I.clear(); hereAt(2218 - face * 77.5, GAOL.D);
   P.face = face; P.st = maxSt(); P.hp = P.chip = maxHp(); P.inv = 0;
   Object.assign(f, { x: 2218 + face * 77.5, face: -face, beat: face > 0 ? 0 : 3, y: P.y, lift: 0, phase: face > 0 ? 1 : 2 });
-  f.begin('move', 1); f.pick();
+  f.begin('move', 1); duelGo(f, face > 0 ? 'shackle' : 'cast');
   check('замах · ' + face, waitFor(() => f.state === 'attack' && f.anim > .22, 100));
   testShot('gaol-cast-' + face);
   check('захват · ' + face, waitFor(() => s.rope === f && s.snare > 2, 65) && P.hp < maxHp());

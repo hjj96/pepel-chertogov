@@ -159,7 +159,7 @@ const duelDraw = (k, X, Y, w) => { for (const q of northR()?.things || []) if (!
 const duelClear = () => { const s = northR(); if (s) s.things = []; };
 
 /* клинок рыцаря задел предмет боя: box() → [x, полуширина, низ, верх], cut(q, o) → true, если поддался */
-function duelCut(x0, x1, y0, y1, o) { let n = 0; for (const q of northR().things || []) { if (q.gone || !q.cut) continue; const [x, w, lo, hi] = q.box(q), y = ground(x); if (x + w < x0 || x - w > x1 || y - lo < y0 || y - hi > y1) continue; if (q.cut(q, o)) n++; } return n; }
+function duelCut(x0, x1, y0, y1, o, seen) { let n = 0; for (const q of northR().things || []) { if (q.gone || !q.cut || seen?.has(q)) continue; const [x, w, lo, hi] = q.box(q), y = ground(x); if (x + w < x0 || x - w > x1 || y - lo < y0 || y - hi > y1) continue; if (q.cut(q, o)) { n++; seen?.add(q); } } return n; }
 /* урон от предмета боя: через него же владыка узнаёт, чем спасается рыцарь */
 function duelBurn(f, kind, o) { const r = northDamage(kind, { src: f, parry: false, stam: 22, push: 70, ...o, dmg: rn(o.dmg * (DUEL[f.saga]?.power ?? 1)) }); duelLearn(f, r); return r; }
 /* коснулся ли рыцарь полосы [x−w, x+w] на высотах lo…hi над землёй */
