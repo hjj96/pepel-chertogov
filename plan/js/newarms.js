@@ -2,7 +2,7 @@
 /* Девять видов оружия большого плана: клинки лежат остриём вправо, хват в точке px, py — как у всех прочих. */
 {
   const w = PAL.wood, br = ramp('#3e260d #6b4414 #a5751f #dcae45 #ffe49a'), st = ramp('#23282c #4b5459 #7e898b #b7c0bc #eef2e6'), bn = ramp('#4c3d2b #8a7655 #bfab82 #e6d9b4 #fffbe6'), ru = ramp('#33180d #6a3216 #a65424 #d2813e');
-  const put = (n, b, px, py, len, hw, grip, trail) => { WEAPON[n] = { b, px, py, len, hw }; GRIP[n] = grip; TRAIL[n] = trail; };
+  const put = (n, b, px, py, len, hw, grip, trail) => { if ((n === 'anchor' || n === 'crossbow') && WEAPON[n]) return; WEAPON[n] = { b, px, py, len, hw }; GRIP[n] = grip; TRAIL[n] = trail; };
   /* обмотка рукояти: косые витки, свет сверху */ const wrap = (b, x0, x1, y, h, R) => { for (let x = x0; x < x1; x++) for (let j = 0; j < h; j++) { const s = (x + j) % 4; b.set(x, y + j, R[clamp((s === 0 ? 0 : s === 1 ? 2 : 1) + (j === 0 ? 1 : j === h - 1 ? -1 : 0), 0, R.length - 1)]); } };
   /* тело по двум кромкам: верх и низ заданы функциями, грань делит на свет и тень */
   const form = (b, x0, x1, top, bot, paint) => { for (let x = x0; x <= x1; x++) { const u = (x - x0) / (x1 - x0), a = top(u), z = bot(u); for (let y = Math.round(a); y <= Math.round(z); y++) { const c = paint(u, (y - a) / Math.max(1, z - a), x, y, Math.round(z) - y, y - Math.round(a)); if (c) b.set(x, y, c); } } };

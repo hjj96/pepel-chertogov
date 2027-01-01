@@ -1,0 +1,20 @@
+G.won.throne=true;
+G.lastFire=northFires('throne')[1].i;G.fires[G.lastFire]=true;
+G.taken.jump=G.taken.parry=G.taken.lastKing=1;
+await testPlace("throne",LASTHALL.seat);
+hereAt(LASTHALL.seat);G.god=false;
+
+G.roam=true;G.fires.fill(true);G.taken.crown=0;localStorage.setItem(KEY,'Путь');
+use('Судьба');clickText("Остаться у огня");
+check('свободная судьба',!$('b-retell').hidden&&readSave(null,ROAM_KEY).taken.ending==='keep');
+clickText("Сменить исход");clickText("Разомкнуть");
+check('свободное утро',G.mode==='end'&&!G.taken.crown&&G.taken.ending==='dawn');
+clickText("Сменить исход");clickText("Дать огню");
+check('зола',readSave(null,ROAM_KEY).taken.ending==='ash'&&localStorage.getItem(KEY)==='Путь');
+clickText('Новый круг');clickText('Начать новый круг');await travelTo("road");
+check('все огни',G.roam&&G.fires.every(Boolean)&&G.fires.length===FIRES.length&&!G.won.throne);
+check("только своя запись",localStorage.getItem(KEY)==='Путь'&&readSave(null,ROAM_KEY).taken.cycle===1);
+openAtlas('throne');
+check('выбор',G.mode==='saga'&&SAGA_SHEET.selected==='throne');
+clickText(northFires('throne')[1].name);await travelTo("throne");
+check('новая дуэль',G.roam&&northCircle()===1&&G.foes.some(f=>f.saga==='lordking'&&!f.dead));

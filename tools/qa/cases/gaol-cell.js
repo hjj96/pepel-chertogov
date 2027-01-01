@@ -1,0 +1,24 @@
+await testPlace("prison",1934,"move",-GAOL.D);
+const {A,B,C:low,D}=GAOL,blade=BAG.arm,hearth=northFires('prison')[2];
+G.lastFire=hearth.i;G.fires[hearth.i]=true;G.taken.jump=G.taken.parry=1;G.banner=null;
+hereAt(1943,D);use("туман");check('пришёл на суд',waitFor(()=>G.inBoss&&P.state==='move',360));testStep(98);stillShot('gaol-lord');
+G.god=false;P.hp=1;P.inv=0;
+const boss=G.foes.find(v=>v.saga==="jailer");strikePlayer({x:boss.x,src:boss,dmg:12,stam:14});
+check('первый проигрыш',G.taken.inCell&&G.taken.jailed&&G.trans);
+check('очнулся',waitFor(()=>!G.trans&&P.state==='move',360));testStep(36);stillShot('gaol-fettered');
+check('нет оружия',P.L.weapon==='bareHand'&&P.x>445&&P.x<836&&P.y===-D&&!wallBy('cell-door').off);
+press('light');press('heavy');testStep(15);check('запрещены атаки',P.state==='move');
+const gaolSave=JSON.parse(JSON.stringify(readSave()));
+function reload(q){begin(JSON.parse(JSON.stringify(q||readSave())));G.god=true;testStep(29);}
+stride(820);use("проверить замок");check("крючок нужен",!G.taken.cellOpen);
+stride(735);use('крысе');check("крючок",G.taken.cellPin);testStep(81);reload();
+check("помнит крючок",G.taken.inCell&&G.taken.cellPin&&!G.taken.cellOpen&&P.y===-D);
+stride(820);use('поддеть');testStep(53);check("решётка",G.taken.cellOpen&&wallBy('cell-door').off);
+reload();check("помнит замок",G.taken.cellOpen&&wallBy('cell-door').off);
+stride(892);stillShot("gaol-steel");use("оружие");
+check('оружие вернулось',P.L.weapon!=='bareHand'&&BAG.arm===blade&&!G.taken.inCell);
+gaolSave.taken.freed=2;reload(gaolSave);stride(595);use("под солому");check("помощь",G.taken.cellPin);
+stride(830);use("поддеть");testStep(48);stride(892);use("оружие");
+G.foes=G.foes.filter(f=>f.boss);
+stride(1936);use("туман");check("повторный бой",waitFor(()=>G.inBoss,270));testStep(128);
+killPlayer(1,false);check("повторное поражение",!G.taken.inCell&&P.state==='die');

@@ -81,7 +81,7 @@ function deepCam(dt) {
 /* {id, x0, x1, lo(x), hi(x), name, air, open: 'lr'} — пол, свод и воздух. Где ещё не был — темно, откуда ушёл — сумрак */
 let ROOM = null; const inRoom = (r, x, h) => x >= r.x0 && x < r.x1 && h >= r.lo(x) - 8 && h < r.hi(x) + 4, roomAt = (x, h) => ROOMS.find(r => inRoom(r, x, h)), been = r => !!G.taken['r.' + r.id], DIM = .4;
 function updRooms(dt) {
-  const r = roomAt(P.x, 16 - P.y); if (r && r !== ROOM) { ROOM = r; if (!been(r) && P.state !== 'ride') { G.taken['r.' + r.id] = 1; if (r.name && !(G.banner && G.banner.t < 1.2)) G.banner = { s: r.name, short: r.short, c: 'area', t: 0, dur: 2.6 }; } LAND.entered?.(r); }
+  const r = roomAt(P.x, 16 - P.y); if (r && (r !== ROOM || !been(r) && P.state !== 'ride')) { ROOM = r; if (!been(r) && P.state !== 'ride') { G.taken['r.' + r.id] = 1; if (r.name && !(G.banner && G.banner.t < 1.2)) G.banner = { s: r.name, short: r.short, c: 'area', t: 0, dur: 2.6 }; } LAND.entered?.(r); }
   for (const q of ROOMS) { const to = q === ROOM || LAND.seen?.(q) ? 1 : been(q) ? DIM : 0; q.k = q.k === undefined ? to : q.k + clamp(to - q.k, -dt * 1.6, dt * 2.6); }
 }
 const _air = { m: null, s: [0, 0, 0], dark: 1, rain: 0 };
@@ -94,10 +94,16 @@ function roomAir(dt) {
 function roomLine(c, r, X, Y) { const n = r.pts ? r.pts.length : 0; if (n) { r.pts.forEach(([x, h], i) => i ? c.lineTo(X(x), Y(-h)) : c.moveTo(X(x), Y(-h))); c.closePath(); } else c.rect(X(r.x0), Y(-r.top), r.x1 - r.x0, r.top - r.bot); }
 const beside = (r, s) => (r.nb ??= {})[s] ??= (r.open || '').includes(s) ? ROOMS.filter(q => q !== r && Math.abs(s === 'l' ? q.x1 - r.x0 : q.x0 - r.x1) < 24 && q.bot < r.top && q.top > r.bot) : [], lightIn = (r, s) => beside(r, s).reduce((m, q) => Math.max(m, q.k ?? 1), 0);
 /* проём: дверь между палатами или шахта между ярусами */
-const cutEnds = c => c.ends ??= (() => { const y = c[2] + 12, m = (c[0] + c[1]) / 2, a = roomAt(c[0] - 6, y), b = roomAt(c[1] + 6, y); return a && b ? { a, b } : { a: roomAt(m, c[2] - 12), b: roomAt(m, c[3] + 12), up: true }; })();
+const cutEnds = c => c.ends ??= (() => {
+  const y = c[2] + 12, m = (c[0] + c[1]) / 2, a = roomAt(c[0] - 6, y), b = roomAt(c[1] + 6, y);
+  /* В Норах по краям лаза свод выгнут до уровня обеих проб.
+     Один зал с двух сторон ещё не означает боковую дверь. */
+  if (a && b && (!LAND.north || a !== b)) return { a, b };
+  return { a: roomAt(m, c[2] - 12), b: roomAt(m, c[3] + 12), up: true };
+})();
 const GLOAM = v => `rgb(${Math.round(29 + 226 * v)},${Math.round(35 + 220 * v)},${Math.round(43 + 212 * v)})`, FALLOFF = [[124, .1], [104, .17], [86, .26], [70, .37], [55, .5], [42, .64], [30, .78], [19, .9], [10, 1]];
 let ROCKL = null;
-function shadeRooms(X, Y, w, h) {
+function shadeRooms(X, Y, w, h, heroLight) {
   const kOf = r => r ? r.k ?? 1 : 1, seen = ROOMS.filter(r => X(r.x1) > -130 && X(r.x0) < w + 130 && Y(-r.bot) > -130 && Y(-r.top) < h + 130), out = LAND.out && Y(-LAND.out.bot) > -140 ? LAND.out : null, cuts = (LAND.cuts || []).filter(c => X(c[1]) > -20 && X(c[0]) < w + 20 && Y(-c[2]) > -20 && Y(-c[3]) < h + 20);
   if (out) seen.push(out);
   /* порода: малая карта, растянутая мягко */
@@ -107,7 +113,19 @@ function shadeRooms(X, Y, w, h) {
   for (const r of seen) { const k = kOf(r); if (k > .985) continue; const x0 = X(r.x0), x1 = X(r.x1), e = Math.min(.45, 80 / (x1 - x0)), q = lg.createLinearGradient(x0, 0, x1, 0), L = lightIn(r, 'l'), R = lightIn(r, 'r'), up = v => GLOAM(k + (1 - k) * v); q.addColorStop(0, up(L)); q.addColorStop(e * .5, up(L * .42)); q.addColorStop(e, up(0)); q.addColorStop(1 - e, up(0)); q.addColorStop(1 - e * .5, up(R * .42)); q.addColorStop(1, up(R)); lg.beginPath(); roomLine(lg, r, X, Y); lg.fillStyle = q; lg.fill(); }
   for (const q of cuts) { const { a, b, up } = cutEnds(q), A = kOf(a), B = kOf(b), y1 = Y(-q[2]), y0 = Y(-q[3]); if (up) { if (A > .985 && B > .985) continue; const l = lg.createLinearGradient(0, y1, 0, y0); l.addColorStop(0, GLOAM(A)); l.addColorStop(1, GLOAM(B)); lg.fillStyle = l; } else { const k = Math.max(A, B); if (k > .985) continue; lg.fillStyle = GLOAM(k); } lg.fillRect(X(q[0]), y0, q[1] - q[0], y1 - y0); }
   if (out) { lg.globalCompositeOperation = 'source-over'; lg.fillStyle = lg.strokeStyle = out.sky; lg.beginPath(); roomLine(lg, out, X, Y); lg.fill(); lg.lineJoin = 'round'; for (const [q, a] of [[70, .12], [34, .2], [14, .3]]) { lg.globalAlpha = a; lg.lineWidth = q; lg.stroke(); } lg.globalAlpha = 1; }
-  lg.globalCompositeOperation = 'lighter'; for (const l of lights) { const r = roomAt(l.x, -l.y); if (r) { const k = r === ROOM ? 1 : r.k ?? 1; l.a *= k; if (l.glow) l.glow *= k; } }
+  lg.globalCompositeOperation = 'lighter';
+  for (const l of lights) {
+    /* У люка свет на груди уже в следующей палате, а ноги ещё на скобах.
+       Не гасим его на этом коротком участке. Сами залы остаются в тени. */
+    if (LAND.north && l === heroLight) continue;
+    const r = roomAt(l.x, -l.y);
+    if (r) {
+      // У ворот бойница видна из обоих залов. Её свет остаётся
+      // местным, затемнение самих комнат от этого не меняется.
+      const k = r === ROOM || (l.hall && l.hall === ROOM) ? 1 : Math.max(kOf(r), l.hall?.k ?? 0);
+      l.a *= k; if (l.glow) l.glow *= k;
+    }
+  }
 }
 const roomK = f => { if (!DEEP) return 1; const r = roomAt(f.x, 14 - f.y); return r && r !== ROOM ? .25 + (r.k ?? 1) * .75 : 1; };
 

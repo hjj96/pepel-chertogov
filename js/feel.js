@@ -75,7 +75,11 @@ function stepFeel(dt) {
 const SOULS = ['bold', 'wary', 'coward', 'cold'], soulOf = f => f.soul || (f.soul = { huscarl: 'bold', berserk: 'bold', warden: 'bold', copper: 'cold', ashen: 'cold', torcher: 'coward', levy: 'wary', sapper: 'coward' }[f.type] || SOULS[Math.floor(hash2(f.home | 0, 7, 5) * 4)]);
 const foeFeels = (f, m, d, p = 3) => { const q = f.felt || (f.felt = { m: null, t0: -9, d: 0, p: 0 }); if (G.ft - q.t0 < q.d && q.p > p) return; Object.assign(q, { m, t0: G.ft, d, p }); };
 /* кто-то рядом увидел: друг упал, удар отбит, герой ранен */
-const foesSee = (x, r, fn) => { for (const f of G.foes) if (!f.dead && !f.apart && f.aware && Math.abs(f.x - x) < r) fn(f); };
+const seesFallen = (f,o) => Math.abs(f.y-o.y)<55 && !(DEEP&&walled(f.x,o.x,f.y,o.y));
+function foesSee(o,r,fn){
+  for(const f of G.foes)if(f!==o&&!f.dead&&!f.apart&&f.aware&&Math.abs(f.x-o.x)<r&&seesFallen(f,o))fn(f);
+}
+const seesCharge = f => P.face!==f.face && f.toP()===f.face && !f.far() && !(DEEP&&walled(f.x,P.x,f.y,P.y));
 function foeMind(f, s) {
   const u = f.hp / f.hpMax, soul = soulOf(f), q = f.felt || (f.felt = { m: null, t0: -9, d: 0, p: 0 }), live = G.ft - q.t0 < q.d;
   if (f.dead) return f.t < .22 ? 'pain' : f.t < .8 ? 'dim' : 'shut'; if (s === 'stun') return f.t < (f.broke ? .5 : .16) ? 'wow' : 'dizzy'; if (s === 'flee' || s === 'cringe') return 'fear'; if (s === 'bluff') return 'glad'; if (s === 'atk' && f.trick && f.trick.on) return 'keen'; if (f.stalkT > 0 && s === 'chase') return 'keen'; if (s === 'impaled') return 'pain'; if (s === 'down') return f.t < .4 ? 'pain' : 'dizzy'; if (s === 'hurt') return 'pain';
@@ -83,13 +87,31 @@ function foeMind(f, s) {
   if (live) return q.m; if (s === 'alert') return f.t < .28 ? 'wow' : soul === 'coward' ? 'fear' : 'mad'; if (s === 'fend' || s === 'crouch') return 'keen'; if (s === 'leap') return 'mad'; if (s === 'foil') return f.t < .22 ? 'mad' : 'glad'; if (s === 'rise') return f.t < .5 ? 'shut' : 'mad';
   if (!f.aware) { if (s === 'back') return 'doubt'; return null; }
   if (P.state === 'die') return 'glad'; const near = f.dist() < 84;
-  if (soul === 'coward' && u < .45 && !G.foes.some(o => o !== f && o.aware && !o.dead && Math.abs(o.x - f.x) < 150)) return 'fear'; if (near && P.state === 'charge' && P.charge > .5) return soul === 'bold' ? 'mad' : 'wow';
+  if (soul === 'coward' && u < .45 && !G.foes.some(o => o !== f && o.aware && !o.dead && Math.abs(o.x - f.x) < 150)) return 'fear';
+  if (near && P.state === 'charge' && P.charge > .5 && seesCharge(f)) return soul === 'bold' ? 'mad' : 'wow';
   if (s === 'pant') return 'tired'; return near ? { bold: 'mad', wary: 'keen', coward: null, cold: null }[soul] : null;
 }
 /* павший друг: одни цепенеют, другие звереют. Отбитый удар видят все вокруг */
 { const die = Foe.prototype.die, par = Foe.prototype.parried;
-  Foe.prototype.die = function (o) { die.call(this, o); if (!this.boss) foesSee(this.x, 150, f => { const s = soulOf(f); foeFeels(f, s === 'coward' ? 'fear' : s === 'bold' ? 'fury' : 'wow', s === 'coward' ? 1.5 : .8, 4); }); };
-  Foe.prototype.parried = function (line) { par.call(this, line); foesSee(this.x, 130, f => { if (f !== this) foeFeels(f, 'wow', .6, 3); }); }; }
+  Foe.prototype.die = function (o) {
+    die.call(this,o);
+    if(this.boss)return;
+    let witness,near=120;
+    foesSee(this,150,f=>{
+      const s=soulOf(f),d=Math.abs(f.x-this.x);
+      foeFeels(f,s==='coward'?'fear':s==='bold'?'fury':'wow',s==='coward'?1.5:.8,4);
+      // Вздрогнуть могут все. Только ближайший, кто видел падение,
+      // успеет опустить взгляд и сменить стойку.
+      if(d<near&&(this.x-f.x)*f.face>=-18&&canReflect(f)){
+        witness=f;near=d;
+      }
+    });
+    if(witness)reflectOn(witness,'loss',this.x);
+  };
+  Foe.prototype.parried = function (line) {
+    par.call(this,line);foesSee(this,130,f=>foeFeels(f,'wow',.6,3));
+  };
+}
 /* ---------- люди ---------- */
 /* говорит — и лицо под стать словам: вопрос, печаль, окрик, радость */
 const SAYS = [[/^(Эй|Прочь|Руки|Попался|Изба)/, 'mad'], [/\?$/, 'doubt'], [/мертв|мёртв|умер|уснул|сгорел|погиб|могил|похорон|жаль|никого|привыкла|один остал|не проснул/i, 'sad'], [/тс-с|тише/i, 'keen'], [/!$/, 'glad'], [/…/, 'tired']];

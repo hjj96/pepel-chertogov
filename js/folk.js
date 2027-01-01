@@ -194,7 +194,9 @@ function stakeArt(look, sh, off) {
 }
 const _stakes = new Map();
 function drawStake(X, Y) {
-  if (!unarmed()) return; const l = ledgeAt(P.x, P.y); let x = P.x - P.face * 17; if (l) x = clamp(x, l.x0 + 5, l.x1 - 5); else if (inPit(x)) return;
+  // У лавки под ясенем рыцарь убирает оружие и оставляет щит за спиной.
+  if (!unarmed() || (P.state === 'pet' && LAND.id === 'refuge')) return;
+  const l = ledgeAt(P.x, P.y); let x = P.x - P.face * 17; if (l) x = clamp(x, l.x0 + 5, l.x1 - 5); else if (inPit(x)) return;
   const e = x - P.face * 16, sh = l ? e > l.x0 && e < l.x1 : !inPit(e), key = (arm().stake || arm().look) + sh + BAG.on.shield; /* у края щиту нет места */ let o = _stakes.get(key); if (!o) _stakes.set(key, o = arm().rack ? arm().rack(sh) : stakeArt(arm().stake || arm().look, sh, arm().off)); const ox = o.ox || 13;
   const y = Y(l ? P.y : ground(x)) - o.oy; if (P.face > 0) { g.save(); g.translate(X(x), 0); g.scale(-1, 1); g.drawImage(o, -ox, y); g.restore(); } else g.drawImage(o, X(x) - ox, y);
 }

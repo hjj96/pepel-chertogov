@@ -6,7 +6,25 @@
 /* ---------- общий приём ---------- */
 /* {id, x0, x1, under(x) — ниже этой высоты ты внутри, face() → {cv, x, y}, near() — ближние столбы, видны только изнутри} */
 const HOMES = []; const homeAt = x => HOMES.find(q => q.land === LAND.id && x > q.x0 - 3 && x < q.x1 + 3 && -P.y < q.under(x));
-function stepHomes(dt) { const inn = homeAt(P.x); for (const q of HOMES) { if (q.land !== LAND.id) { q.k = 0; q.was = false; continue; } const to = inn === q && P.state !== 'gone' ? 1 : 0; if (to && !q.was) { q.was = true; q.enter?.(); } else if (!to && q.was) { q.was = false; q.leave?.(); } q.k = clamp((q.k || 0) + (to ? 1 : -1) * dt * 3.4, 0, 1); } }
+function stepHomes(dt) {
+  const inn = homeAt(P.x);
+  for (const q of HOMES) {
+    if (q.land !== LAND.id) { q.k = 0; q.was = false; continue; }
+    const to = inn === q && P.state !== 'gone' ? 1 : 0;
+    if (to && !q.was) { q.was = true; q.enter?.(); }
+    else if (!to && q.was) { q.was = false; q.leave?.(); }
+    q.k = clamp((q.k || 0) + (to ? 1 : -1) * dt * 3.4, 0, 1);
+    /* Щит касается выступающей стены на несколько кадров раньше, чем
+       ступни пересекут порог. Свет в окне гаснет вместе со стеной,
+       а разговор и прочие события по-прежнему ждут шага внутрь. */
+    if (q.reveal && P.state !== 'gone') {
+      const x = P.x + clamp(P.vx * .05, -7, 7);
+      const d = Math.max(q.x0 - x, x - q.x1);
+      const h = q.under(x) + P.y;
+      q.k = Math.max(q.k, clamp(Math.min(q.reveal - d, h) / q.reveal, 0, 1));
+    }
+  }
+}
 function drawHomes(X, Y, w) { for (const q of HOMES) { if (q.land !== LAND.id || X(q.x0 - 60) > w || X(q.x1 + 60) < 0) continue; const k = smooth(q.k || 0); if (k > .01 && q.near) { const n = q.near(); g.globalAlpha = k; g.drawImage(n.cv, X(n.x), Y(n.y)); } if (k < .99) { const f = q.face(); g.globalAlpha = 1 - k; g.drawImage(f.cv, X(f.x), Y(f.y)); } g.globalAlpha = 1; } }
 
 /* ---------- утонувший чертог ---------- */
@@ -41,17 +59,50 @@ function feastHouse(A, B, Y) {
   /* обвязка по верху стены и прогон под стропилами: столбы держат прогон, торцы поперечных балок лежат на обвязке */
   for (let x = x0; x < x1; x++) for (const [y, h] of [[wt - 3, 7], [purl(x), 5]]) { if (y < wt - 9 && torn(x, y - y9(x), 50, 5, 931)) continue; for (let j = 0; j < h; j++) B.set(x, y + j, r[clamp((j < 1 ? 5 : j > h - 2 ? 1 : 3) + (vnoise(x / 15, h, 926) > .66 ? 1 : 0), 0, 7)]); }
   for (let x = x0 + 38; x < x1 - 20; x += 76) { if (holed(x, 14)) continue; hallPost(B, x, U - 10, purl(x) + 4, 10, 930 + x, 0); B.rect(x - 7, wt - 12, 14, 11, r[2]); B.ellipse(x, wt - 6.5, 5.6, 5, RING[1]); B.ellipse(x + .4, wt - 7, 4.4, 3.8, RING[3]); B.ellipse(x + .8, wt - 7.4, 2.2, 1.8, RING[4]); B.set(x, wt - 7, RING[1]); }
+  // Две фермы, между которыми провалилась крыша, и короткие
+  // подкосы над остальными столбами. Сам пролом оставлен открытым.
+  for(let x=x0+38;x<x1-20;x+=76){
+    if(holed(x,14))continue;
+    const y=purl(x);
+    for(const s of [-1,1]){
+      if(!holed(x+s*26,6))shoreKnee(B,x,y+3,s,21,r,x);
+    }
+    if(x===1532||x===1684){
+      const a=x===1532?1551:1620;
+      brace(B,x,y,a,y9(a)+5,7,x,{r});
+      stanchion(B,a,y+2,y9(a)+3,7,x,{r});
+      joist(B,a-5,a+6,y9(a)+4,5,x,{r});
+      raftPin(B,a,y9(a)+6);
+    }
+  }
   /* щиты гостей, гобелен, рога: всё, что не всплыло */
   { const Pn = PAINT, L = [[1361, 0, 'red', 'bone'], [1576, 1, 'blue', 'ochre'], [1601, 3, 'ochre', 'black'], [1680, 4, 'bone', 'blue'], [1708, 5, 'red', 'black']]; for (const [x, i, a, c] of L) wallShield(B, x, U - 41, 9.4, Pn[a], Pn[c], 40 + i); } tapestry(B, 1476, U - 57, 42, 34, 941, { c: ramp('#1c2426 #2f3f40 #48605a #6c8474') }); tapestry(B, 1636, U - 57, 30, 30, 942, {});
   highSeat(B, FEAST.seat, U - 9); toppled(B, 1652, U - 6);
   /* полати у пролома: доски на двух балках, столб с подкосами до самого настила */
   { const [a, z, h] = FEAST.loft, y = U - h, w = HUE.wood, m = (a + z) >> 1; for (const x of [a + 5, z - 5]) { B.rect(x - 3, y + 3, 7, 7, w[2]); B.rect(x - 3, y + 3, 7, 1, w[5]); } B.rect(a, y, z - a, 4, (x, py) => w[py === y ? 6 : py > y + 2 ? 1 : (x - a) % 14 < 1 ? 1 : 4]); B.rect(m - 5, y + 4, 10, h - 10, (x) => w[x < m - 3 ? 2 : x < m + 2 ? 4 : 5]); for (const q of [-1, 1]) for (let i = 0; i <= 22; i++) for (let e = 0; e < 5; e++) B.set(m + q * (4 + i), y + 27 - i + e - 2, w[e < 1 ? 5 : e > 3 ? 1 : 3]); B.rect(m - 7, y + 4, 14, 4, w[5]); B.rect(m - 6, y + 26, 12, 4, w[2]); }
-  /* обломки стропил торчат в проломе, с краёв свисает дёрн */
-  for (const [x, l, a] of [[1556, 22, .5], [1564, 15, 1], [1611, 26, 2.6], [1602, 13, 2.1]]) { const y = y9(x) + 6; B.path([x, y, x + Math.cos(a) * l, y + Math.sin(a) * l], r[4], 4); B.path([x, y - 1, x + Math.cos(a) * l, y + Math.sin(a) * l - 1], r[6]); }
+  /* Внутри вылом шире, чем в дёрне. Обе половины сломанной балки
+     начинаются на целых стропилах. Щепа отходит от самой балки. */
+  for (const [x, s, len] of [[x0 + 9 * 23 + 2, 1, 18], [x0 + 12 * 23 + 2, -1, 23]]) {
+    const y = y9(x) + 6, end = x + s * len;
+    B.path([x, y, end, y + 13], r[1], 6);
+    B.path([x, y, end, y + 13], r[4], 4);
+    B.line(x, y - 2, end, y + 11, r[6]);
+    B.path([end - s * 10, y + 7, end - s * 3, y + 17], r[4], 3);
+    B.line(end - s * 9, y + 7, end - s * 2, y + 17, r[5]);
+    B.rect(x - 1, y - 1, 3, 3, r[1]); B.rect(x - 1, y - 1, 2, 1, HUE.iron[4]);
+  }
   /* правый торец вывален: косые доски, за ними вода */
   for (const [x, s] of [[1786, -1], [1798, 1]]) { B.rect(x - 3, wt - 6, 7, wall + 4, (px, py) => r[clamp(px < x - 1 ? 2 : px < x + 2 ? 4 : 5, 0, 7)]); } B.path([1790, wt + 6, 1772, U - 8], r[3], 5); B.path([1791, wt + 5, 1773, U - 9], r[6]); B.path([1756, U - 7, 1796, U - 30], r[2], 5); B.path([1756, U - 9, 1796, U - 32], r[5]);
   /* порог и косяк у входа */
-  B.rect(x0 - 2, wt - 4, 9, wall + 10, (px, py) => r[clamp(px < x0 ? 2 : px < x0 + 4 ? 4 : 6, 0, 7)]); B.rect(x0 - 14, wt - 7, 26, 5, r[4]); B.rect(x0 - 14, wt - 7, 26, 1, r[6]); B.rect(x0 - 34, wt + 1, 5, wall + 6, r[3]); B.rect(x0 - 30, wt + 1, 1, wall + 6, r[5]);
+  B.rect(x0 - 2, wt - 4, 9, wall + 10, (px, py) => r[clamp(px < x0 ? 2 : px < x0 + 4 ? 4 : 6, 0, 7)]);
+  const post = x0 - 32;
+  stanchion(B, post, U + 7, wt - 4, 6, 947, { r });
+  brace(B, post, wt + 14, post + 16, wt - 4, 4, 948, { r, k: -1 });
+  joist(B, post - 6, x0 + 12, wt - 7, 6, 949, { r });
+  for (const x of [post, x0 + 2]) {
+    B.rect(x - 5, wt - 1, 11, 3, r[3]); B.rect(x - 5, wt - 1, 11, 1, r[5]);
+    B.rect(x - 1, wt - 5, 3, 3, r[1]); B.rect(x - 1, wt - 5, 2, 1, HUE.iron[4]);
+  }
   /* вода внутри чернее, в ней стоят столбы */
   const band = stillWater(x1 - x0, 34, -13, [{ b: Bshift(B, x0, x1), up: U, ax: -13, m: .5 }], { r: ramp('#070b0c #0b1213 #101a1b #172625 #203331 #2e4540 #44605a #6d8a7e'), seed: 951, k0: 5, k1: 2.6, shore: -13, span: 40, sq: 1.1 }); B.blit(band, x0, U - 13);
   sunkHearth(B, 1584, U - 3);
@@ -90,7 +141,6 @@ const feastFace = () => made('feastface', () => {
   /* столбы обвязки и окошки-продухи с заслонками */
   for (let x = x0 + 4; x < x1; x += 92) { b.rect(X(x) - 4, up - wall, 9, wall + 14, (px, py) => r[clamp((px < X(x) - 2 ? 2 : px < X(x) + 3 ? 4 : 6) - (py > up - 6 ? 1 : 0), 0, 7)]); b.rect(X(x) - 5, up - 20, 11, 3, r[2]); b.rect(X(x) - 5, up - 21, 11, 1, r[6]); }
   for (const x of [1396, 1488, 1672]) { b.rect(X(x) - 8, up - 33, 17, 13, r[1]); b.rect(X(x) - 6, up - 31, 13, 9, hex('#07090a')); b.rect(X(x) - 9, up - 34, 19, 2, r[6]); b.rect(X(x) - 9, up - 21, 19, 2, r[5]); b.rect(X(x) - 9, up - 19, 19, 1, r[1]); b.rect(X(x), up - 31, 1, 9, r[2]); }
-  { const Pn = PAINT; for (const [x, a, c, i] of [[1436, 'red', 'bone', 1], [1528, 'blue', 'black', 2], [1622, 'ochre', 'red', 3], [1712, 'bone', 'blue', 4]]) wallShield(b, X(x), up - 25, 10, Pn[a], Pn[c], 60 + i); }
   /* скат: рядами лежат куски дёрна, каждый ряд чуть нависает над следующим */
   for (let x = x0 - 30; x < x1 + 28; x++) {
     const top = up - Math.round(feastRidge(x)), low = up - Math.round(eave(x) - vnoise(x / 5, 4, 992) * 5 - vnoise(x / 17, 6, 992) * 4), H = low - top; for (let y = top; y < low; y++) {
@@ -109,8 +159,32 @@ const feastFace = () => made('feastface', () => {
     const xr = s < 0 ? x0 - 30 : x1 + 28, xe = s < 0 ? x0 - 13 : x1 + 10, yr = up - feastRidge(xr), ye = up - eave(xe) + 5; for (let y = Math.round(yr) - 2; y < ye; y++) { const u = clamp((y - yr) / (ye - yr), 0, 1), x = X(L(u)), kn = (y - yr) % 9; for (let e = -3; e < 4; e++) b.set(x + e, y, r[clamp((e < -2 ? 2 : e < 1 ? 5 : e < 3 ? 6 : 3) - (Math.abs(e) < 2 && (kn + e * (kn > 4 ? 1 : -1) | 0) % 5 === 0 ? 2 : 0), 0, 7)]); }
     const P2 = wayOf([[X(xr) - s * 1, yr + 5], [X(xr) + s * 1, yr - 8], [X(xr) + s * 9, yr - 19], [X(xr) + s * 12, yr - 31]]); spar(b, P2, t => lerp(5, 4, t), (q, S2, l) => r[clamp(5 + (l > .3 ? 1 : l < -.3 ? -2 : 0), 0, 7)]); dragonFace(b, X(xr) + s * 14, yr - 34, s, .66, r, { mono: true, k: 5, eye: hex('#e8d08a') });
   }
-  /* навес над входом: передний столб */
-  { const x = x0 - 32; b.rect(X(x) - 3, up - wall + 2, 7, wall + 14, (px) => r[px < X(x) - 1 ? 2 : px < X(x) + 2 ? 4 : 6]); b.rect(X(x) - 5, up - wall - 2, 11, 5, r[5]); b.rect(X(x) - 5, up - wall - 2, 11, 1, r[7]); b.rect(X(x) - 4, up - 14, 9, 2, r[2]); }
+  // Настоящий навес над крыльцом. Короткий скат примыкает
+  // к боковой доске, на передней стойке видна опора прогона.
+  const gate=X(x0-32),t=up-wall;
+  stanchion(b,gate,up+16,t-3,8,950,{r});
+  shoreKnee(b,gate,t,1,17,r,951);
+  joist(b,gate-8,gate+29,t-6,7,952,{r});
+  for(let i=-9;i<=25;i++){
+    const y=t-10-rn((i+9)*.35),u=gate+i;
+    b.rect(u,y,1,t-6-y,(_,v)=>r[(i+9)%7?3:1]);
+    b.rect(u,y-3,1,7,(_,v)=>r[[6,5,4,3,3,2,1][v-y+3]]);
+    b.rect(u,y-5,1,2,M[i%4?4:5]);
+  }
+  for(const a of [gate,gate+16])raftPin(b,a,t-3);
+  joist(b,gate-6,gate+7,up-19,6,953,{r});
+  // Под грузом мокрого дёрна венцы распирает. Их стягивают
+  // вертикальные брусья, врубленные в открытые концы балок.
+  for(let p=x0+4;p<x1-20;p+=92){
+    const u=X(p),v=up-rn(eave(p));
+    for(const s of [-1,1]){
+      if(p===x0+4&&s<0)continue;
+      brace(b,u,v+22,u+20*s,v+2,5,p,{r,k:0});
+    }
+    joist(b,u-10,u+11,v,6,p,{r});
+    b.ellipse(u,v,6,6,r[1]);b.ellipse(u,v-1,5,5,r[4]);raftPin(b,u,v-1);
+  }
+  { const Pn = PAINT; for (const [x, a, c, i] of [[1436, 'red', 'bone', 1], [1528, 'blue', 'black', 2], [1622, 'ochre', 'red', 3], [1712, 'bone', 'blue', 4]]) wallShield(b, X(x), up - 25, 10, Pn[a], Pn[c], 60 + i); }
   calm(b); b.outline(rgb(9, 10, 8, 130)); FEAST.faceBuf = b; return { cv: b.canvas(), x: ox, y: -up };
 });
 /* то, что ближе героя, пока он внутри: столбы ближнего ряда */

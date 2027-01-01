@@ -1,0 +1,142 @@
+'use strict';
+/* Фраза принадлежит участнику боя. Первый выход, ответ на действие
+   рыцаря и поворот поединка. У каждого события один шанс за попытку.
+   Второй вариант той же строки помещается рядом с узким камнем. */
+const LORD_WORDS={
+  noon:{
+    again:['Не догнал закат?','Опять?'],
+    meet:['По чью душу жнёшь?','Чья жатва?'],
+    change:['Ищи меня во ржи.','Ищи меня.'],
+    sun:['Солнце режет глаза!','Глаза…'],
+  },
+  ferryman:{
+    again:['Обратный путь дороже.','Без сдачи.'],
+    meet:['Медяк под язык положил?','Где медяк?'],
+    change:['Гребцы, на вёсла!','К вёслам!'],
+    silence:['Хоть бы один отозвался…','Ни души…'],
+    aground:['Снимай с мели!','На мели!']
+  },
+  spinner:{
+    again:['Опять распускать…','Снова ты.'],
+    meet:['Сниму с тебя мерку.','Замри.'],
+    change:['Теперь в две нити.','Вдвое.'],
+    cut:['Пошла петля…','Петля…']
+  },
+  jailer:{
+    again:['Нары ещё тёплые.','Вернулся.'],
+    meet:['Руки за спину.','Руки!'],
+    change:['Света сюда!','Огня!'],
+    loose:['Кузнец за это сядет.','Кузнец…']
+  },
+  siege:{
+    again:['Второй заход!','Ещё!'],
+    meet:['Щиты над головой!','Щиты!'],
+    change:['Знамя выше!','Выше!'],
+    brace:['Держи башню!','Держи!'],
+    pin:['Тяни, увяз!','Тяни!']
+  },
+  cook:{
+    again:['За добавкой?','Ещё?'],
+    meet:['Сапоги хоть сними.','Разуйся.'],
+    change:['На второе пойдёшь.','В котёл!'],
+    escape:['Да я ж посолила!','Стой!']
+  },
+  skadi:{
+    again:['Всё по старым следам.','Знакомо.'],
+    meet:['Снег тебя выдаёт.','Слышу.'],
+    alone:['Стаю мою прошёл…','Вдвоём.'],
+    change:['На выдохе.','Выдох.'],
+    parried:['И след простыл.','Ушёл.'],
+    floe:['Подо мной?!','Лёд!']
+  },
+  sol:{
+    again:['Мани, он жив!','Жив!'],
+    meet:['Брат, ниже!','Ниже!'],
+    turn:['Мне рассвет!','Свет!'],
+    loss:['Кто же сменит меня, брат?','Брат…'],
+    double:['Мимо обоих…','Мимо.']
+  },
+  mani:{
+    again:['Уже утро?','Утро?'],
+    meet:['Сестра, жги!','Жги!'],
+    turn:['Мне закат.','Ночь.'],
+    loss:['Соль… Ещё один рассвет.','Соль…'],
+    double:['Он знает шаг.','Ушёл.']
+  },
+  thunder:{
+    again:['Брат, узнал его?','Узнал?'],
+    meet:['Тише, брат. Он мой.','Тише.'],
+    change:['В облака! Дальше я сам.','Вниз!'],
+    tide:['Брат, ко мне!','Ко мне!'],
+    ground:['Гром меня не слышит.','Гром умолк.'],
+    bite:['Даже клык отбил…','Клык…']
+  },
+  surt:{
+    again:['Снова в ковку?','Опять?'],
+    meet:['Дай погляжу на сталь.','Чей меч?'],
+    change:['Горнило, дыши!','Дыши!'],
+    frost:['Я помню этот холод.','Зима…'],
+    quench:['Рука… Остыла.','Рука…']
+  }
+};
+// У близнецов общий ритм. Новая строка может сменить обычную при
+// переломе боя, но поздняя насмешка не перебьёт прощание.
+function lordSpeak(f,key){
+  const words=LORD_WORDS[f.saga]?.[key],s=northR();
+  if(!words||!G.inBoss||!s||f.dead||P.state==='die'||!f.aware||f.spoken?.has(key))return false;
+  const prev=s.speech,age=G.time-(prev?.at??-99);
+  const rank=key==='loss'?4:key==='tide'?3:['meet','again','turn','parried','alone'].includes(key)?1:2;
+  const answer=key==='bite'&&prev?.key==='tide';
+  const quiet=rank===4 ? 0 : rank===3 ? .74 : answer||rank>(prev?.rank||0) ? 1.06 : rank===2 ? 2.45 : 6;
+  if(prev&&!prev.f.dead&&age<quiet)return false;
+  (f.spoken??=new Set()).add(key);
+  s.speech={f,key,at:G.time,rank,words,life:clamp(1.13+words[0].length*.055,1.76,2.52)};
+  return true;
+}
+function lordEntrance(f){
+  if(f.dual&&northR().leader!==f.saga)return;
+  lordSpeak(f,f.rematch?'again':f.saga==='skadi'&&!f.litter?'alone':'meet');
+}
+
+/* Используем строку над камнем. Число урона и капли стихий всегда
+   сохраняют место. Не закрываем лицо или прицел в момент удара. */
+function lordCaption(f,x,y,width,label,ink,panel){
+  const q=northR()?.speech,age=G.time-(q?.at??0);
+  const words=q?.f===f&&age>=0&&age<q.life&&P.state!=='die'&&G.inBoss?q.words:null;
+  const E=f.el,n=E?ELEMS.filter(k=>E[k]&&(E[k].on>0&&ELON[k]>1||E[k].n>.04)).length:0;
+  const damage=G.t-f.dmgT<1.5&&!panel?.short&&f.lastDmg?String(f.lastDmg):'';
+  const low=panel?.elY??(V.land?y-3:y+LORDH+14);
+  let name=label;
+  const w=x+width-6,left=x+6,icons=n*12;
+  const end=w-(damage?textWidth(damage)+5:0);
+  const inline=low===y-3;
+  let iconX=x+width/2+(panel?.elShift||0),iconY=low;
+  if(inline&&n){
+    const space=end-left-icons-3;
+    if(textWidth(name)>space&&f.dual)name=f.saga==='sol'?'Соль':'Мани';
+    if(textWidth(name)>space)iconY=y-14;
+    else iconX=clamp(iconX,left+textWidth(name)+icons/2+3,end-icons/2);
+  }
+  if(words){
+    if(f.dual)name=f.saga==='sol'?'Соль':'Мани';
+    const start=left+textWidth(name)+4;
+    const reserve=Math.max(damage?textWidth(damage)+5:0,width>=109?21:0);
+    const stop=w-reserve-(iconY===y-3&&n?icons+4:0);
+    const line=words.find(t=>textWidth('— '+t)<=stop-start);
+    if(line){
+      if(inline&&n)iconX=end-icons/2;
+      const col=f.dual?ink:hex(({thunder:'#a9eaff',spinner:'#ffc3c0',ferryman:'#abebda',skadi:'#c2eaff',surt:'#ffc48a'})[f.saga]||'#ffcf86');
+      drawText(g,'— '+line,start,y-12,col,0,INK,clamp(Math.min(age*9,(q.life-age)*4),0,1));
+    }
+  }
+  if(!words&&f.condition&&G.time-f.condition.at<1.46){
+    const c=f.condition,place=end-textWidth(c.word);
+    if(place>left+textWidth(name)+5+(inline?icons+4:0)){
+      if(inline&&n)iconX=place-4-icons/2;
+      drawText(g,c.word,place,y-12,c.ink,0,INK,clamp((c.at+1.46-G.time)*4,0,1));
+    }
+  }
+  if(n)elRow(f,iconX,iconY);
+  drawText(g,name,left,y-12,ink);
+  if(damage)drawText(g,damage,w,y-12,CREAM,1);
+}

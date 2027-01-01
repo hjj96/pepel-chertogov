@@ -62,7 +62,7 @@ function nearestAir(rock, w, H) {
 }
 /* разрез породы: у залов — кладка со светлой кромкой, дальше камень темнеет и уходит в черноту */
 function cutaway(f, M) {
-  const w = f.w, H = f.h, { rock, own } = M, { ox, oy } = nearestAir(rock, w, H), r = TOMB.stone, D = TOMB.deep, skin = ['hewn', ...ROOMDEF.map(q => q.skin || 'hewn')], deepC = [hex('#07090b'), hex('#0a0d10'), hex('#0e1215'), hex('#13181b')], soil = ramp('#0f0c0a #1c1611 #2b211a #3c2f24 #514130 #6a563f'), cr = PAL.cliff, N = PAL.rock;
+  const w = f.w, H = f.h, { rock, own } = M, { ox, oy } = nearestAir(rock, w, H), r = TOMB.stone, D = TOMB.deep, skin = ['hewn', ...(M.rooms || ROOMDEF).map(q => q.skin || 'hewn')], deepC = [hex('#07090b'), hex('#0a0d10'), hex('#0e1215'), hex('#13181b')], soil = ramp('#0f0c0a #1c1611 #2b211a #3c2f24 #514130 #6a563f'), cr = PAL.cliff, N = PAL.rock;
   M.far = new Uint8Array(w * H); const fade = (c, d, from, len) => d <= from ? c : mix(c, deepC[1], Math.min(1, Math.ceil((d - from) / len * 7) / 7));
   /* где кладка сходится с диким камнем, ряды входят друг в друга зубцами */
   const at = (x, y) => { const j = y * w + x; return skin[rock[j] ? ox[j] === 9999 ? 0 : own[(y + oy[j]) * w + x + ox[j]] : own[j]]; }, whose = (x, y, i) => { const s = at(x, y), row = y / 14 | 0, z = clamp(x + ((row & 1 ? 13 : -9) + (hash2(row, 3, 8) * 13 | 0) - 6), 0, w - 1); return s === 'earth' || rock[y * w + z] === 0 ? s : at(z, y); };

@@ -1,0 +1,15 @@
+G.taken.parry=G.taken.jump=G.taken['guide-burrow']=1;
+await testPlace("burrow",3140,"move",-LARDER.C);
+const s=northR(),f=G.foes.find(v=>v.saga==="cook");use('туман');
+check('бой',waitFor(()=>G.inBoss&&f.state==='move',350));G.god=false;
+hereAt(3295,18);f.x=3504;f.face=-1;f.targetX=P.x;f.action='shot';f.begin('wind',.64);f.unblock=false;P.inv=0;
+check('полёт',waitFor(()=>s.dishes.length,72));
+const plate=s.dishes[0];
+check('тарелка летит на героя',waitFor(()=>plate.x-P.x<46,95));
+press('block');testStep(10);stillShot('larder-parry');
+console.log(P.state,plate.back?.saga,f.hp,plate.gone);
+check('отбил щитом',plate.back===f&&P.hp===maxHp());const before=f.hp;
+check('долетела обратно',waitFor(()=>plate.gone,106));check('черепки ранили Повариху',f.hp<before);testStep(26);
+f.begin('wind',1.03);f.action='cast';f.face=-1;f.unblock=true;f.x=3354;f.targetX=P.x;
+check('пойман черпаком',waitFor(()=>s.dunk,132));const h=P.hp;testStep(54);press('roll');
+testStep(79);check('вышел перекатом',!s.dunk&&!P.air&&P.hp===h);

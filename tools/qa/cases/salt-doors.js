@@ -1,0 +1,10 @@
+await testPlace("holm",986);
+G.taken['house-snorri']=1;G.foes=[];hereAt(985);
+use('Прилив');await travelTo('holm2');
+const [,x]=refugeVisitors().find(([k])=>k==='snorri');
+check('из деревни к морю',P.x===66&&Math.abs(P.y-ground(P.x))<1&&!exitAt()&&refugeHitch(x,ground(x),false)[0]-P.x>=43);
+hereAt(37);use('Хольм');await travelTo('holm');
+check('назад в деревню',Math.abs(P.x-985)<36&&Math.abs(P.y-ground(P.x))<.5);
+hereAt(985);use('Прилив');await travelTo('holm2');
+hereAt(2143);use('Казематы');await travelTo('prison');
+check('на тюремный порог',P.x>68&&P.x<147&&!P.air);

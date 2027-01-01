@@ -35,9 +35,11 @@ function edged(b, hi, lo) { const { w, h, d } = b, o = d.slice(); for (let y = 0
 /* лист хвои: каплевидный палец от корня к острию */
 function quill(b, x, y, a, l, w, c) { const cs = Math.cos(a), sn = Math.sin(a), p = (u, v) => [x + cs * l * u - sn * w * v, y + sn * l * u + cs * w * v]; b.poly([...p(-.08, -.32), ...p(-.08, .32), ...p(.4, .52), ...p(.78, .3), ...p(1, 0), ...p(.78, -.3), ...p(.4, -.52)], c); }
 /* лапа: опущенная ветвь из пальцев. Свет лежит на верхних пальцах, низ уходит в тень */
-function paw(b, x0, y0, dir, L, sag, th, r, k, R) {
+function paw(b, x0, y0, dir, L, sag, th, r, k, R, twig) {
   const n = Math.max(2, Math.round(L / Math.max(3, th * .52))), F = [], q = i => r[clamp(i, 0, r.length - 1)];
   for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + dir * L * u, y = y0 + sag * u * u - L * .07 * Math.sin(u * Math.PI), l = th * (1.1 + .55 * Math.sin(Math.min(1, .15 + u) * Math.PI)) * R.range(.82, 1.14), a = Math.PI / 2 - dir * (.2 + u * 1.02 + R.range(-.1, .1)); F.push([x, y, a, l, th * .5, u, R(), R()]); }
+  // При боковом освещении верхние ветви видны сквозь редкую хвою.
+  if (twig) b.path([x0 - dir, y0 + 1, ...F.flatMap(f => [f[0], f[1] + 1])], twig);
   for (const f of F) quill(b, f[0], f[1] + 2, f[2], f[3] * 1.12, f[4] * 1.2, q(k - 2));
   for (const f of F) quill(b, f[0], f[1], f[2], f[3] * .94, f[4] * 1.06, q(k - 1));
   for (const f of F) quill(b, f[0] + dir * .5, f[1] - 1.2, f[2] - dir * .06, f[3] * .66, f[4] * .82, q(f[6] < .16 ? k - 1 : k));
@@ -52,7 +54,10 @@ function fir(b, x, y, h, seed, o = {}) {
   for (let i = 0; i < n; i++) {
     const u = i / (n - 1), yy = y - h * (bare + (1 - bare) * Math.pow(u, .94)) + (i && i < n - 2 ? R.range(-.3, .3) * h / n : 0), L = Math.max(2.5, W * Math.pow(1 - u, .8) * (i ? 1 : .86)), th = clamp(L * .36, 2.8, 12), sag = L * (.2 + (1 - u) * .12), Q = () => L * (R() < .16 && i > 1 ? .55 : R.range(.84, 1.16)), lim = (y - yy) / 1.5;
     if (u > .98) { const e = clamp(h * .09, 6, 18); b.poly([x - e * .2, yy + e, x - .5, yy - 3, x + .6, yy - 3, x + e * .2, yy + e], (px) => r[px < x ? K - 2 : K - 1]); b.line(x, yy - Math.min(5, h * .035), x, yy, r[K - 1]); continue; }
-    const l = Q(), q = Q(); paw(b, x - 1, yy, -1, l, sag, Math.min(th, lim), r, lit(x - l * .6, yy, u) - (R() < .5 ? 1 : 0), R); paw(b, x + 1, yy + R.range(-2, 2), 1, q, sag, Math.min(th, lim), r, lit(x + q * .6, yy, u), R);
+    const l = Q(), q = Q(), twig = o.sprigs ? bk[1] : 0;
+    if (twig) b.line(x - L * .42, yy + 1, x + L * .42, yy + 1, twig);
+    paw(b, x - 1, yy, -1, l, sag, Math.min(th, lim), r, lit(x - l * .6, yy, u) - (R() < .5 ? 1 : 0), R, twig);
+    paw(b, x + 1, yy + R.range(-2, 2), 1, q, sag, Math.min(th, lim), r, lit(x + q * .6, yy, u), R, twig);
     const m = Math.max(2, Math.round(L / th * 1.1)); for (let q = 0; q < m; q++) { const v = m > 1 ? q / (m - 1) * 2 - 1 : 0, X = x + v * L * .42, yq = yy + Math.abs(v) * L * .05 + 1, a = Math.PI / 2 - v * .5, l = Math.min(th * R.range(1.25, 1.7), lim * 1.5), k = lit(X, yq, u); quill(b, X, yq + 2, a, l * 1.1, th * .6, r[clamp(k - 2, 0, 6)]); quill(b, X, yq, a, l, th * .54, r[clamp(k - 1, 0, 6)]); if (k >= K - 1) quill(b, X + .6, yq - 1, a, l * .62, th * .36, r[clamp(k, 0, 6)]); }
   }
 }

@@ -1,0 +1,46 @@
+await testPlace("delta",120);
+const s=northR(),T=G.taken;
+T.jump=T.parry=1;G.foes=[];G.banner=null;
+for(const f of northFires('delta'))G.fires[f.i]=true;
+hereAt(183);stride(333);s.legendT=0;stillShot('stairs-rail');
+stride(767);check('вышел к воде',rn(P.y)===-18);
+stride(910);check('по доскам',P.y< -8);
+I.kr=true;waitFor(()=>P.x>=944);I.kr=false;testStep(35);check('в воде',P.y>4);
+use('за воду');testStep(5);
+function leapFrom(x,h,d,a,b,z) {
+  hereAt(x,h);
+  I.kl=d<0;I.kr=d>0;I.press('jump');testStep(2);I.release('jump');
+  waitFor(()=>!P.air&&(P.state==='land'||P.state==='move'),101);
+  I.kl=I.kr=false;
+  check('прыжок от '+x+' в '+a+'..'+b, !P.air&&P.x>a-1&&P.x<b+1&&Math.abs(P.y+z)<6&&!mireOf(P.x));
+  testStep(13);
+}
+
+leapFrom(951,-9,1,978,1098,18);
+leapFrom(921,18,1,977,1098,18);leapFrom(990,18,-1,812,933,18);
+hereAt(1124,18);use('подняться');
+check('верхний двор',waitFor(()=>P.state==='move'&&rn(P.y)===-76));
+stride(1250);s.legendT=0;stillShot('net-loft');
+stride(1280);use('сундук');testStep(100);stillShot('net-loot');
+check('парус',G.chests[0].open);
+hereAt(1291,76);P.face=1;press('light');testStep(54);
+check('срезал окуня',T.mossFish&&G.props.find(p=>p.k==='hangFish').s!=='ok');
+hereAt(1184,18);testStep(39);check('дверь за спиной',MOSS_SHED.k===1);
+s.legendT=0;stillShot('net-interior');use('чайку');testStep(70);
+check('чайка',T.mossCry&&s.caw);
+hereAt(950);use('рыбину');testStep(105);check('кумир',T.mossFace&&s.mouth===1);
+hereAt(1000,18);P.face=-1;s.legendT=0;stillShot('net-face');
+hereAt(1184,18);stride(1310);stride(1400);check('гати не прячут ноги',P.y< -13);
+leapFrom(1407,24,1,1453,1519,24);leapFrom(1466,24,-1,1320,1419,24);
+hereAt(1537);stride(1591);check('помост травницы',P.y< -16);
+hereAt(1622,24);P.face=-1;stillShot('net-house');
+hereAt(1764,24);use('лодочку');testStep(103);stillShot('net-sail');
+check('спустили на воду',s.launch>0&&!T['tale-delta']);
+testStep(172);check('открыли паром',T['tale-delta']&&s.spark);
+leapFrom(1772,24,1,1829,1906,20);leapFrom(1840,19,-1,1561,1781,24);
+hereAt(1939,12);s.legendT=0;stillShot('net-ferry');
+use('отплыть');testStep(102);
+check('мимо рощи к лодке',!G.trans&&Math.abs(P.x-3428)<4&&P.y< -8);
+use('к деревне');testStep(102);
+check('обратная переправа',!G.trans&&rn(P.x)===1939);
+hereAt(950);check('повторно взять руду нельзя',!G.prompt);

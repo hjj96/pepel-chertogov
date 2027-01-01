@@ -1,0 +1,36 @@
+G.taken.jump=G.taken.parry=G.taken['guide-isles']=1;G.fires.fill(true);
+await testPlace("isles",AERIE.catch-30);
+const s=northR(),T=G.taken;
+G.foes=[];
+stillShot('isles-bird');
+press('light');testStep(56);
+check("освободили ударом",T.skyChick&&s.bird&&G.props.every(q=>q.k!=='swiftCage'||q.s!=='ok'));
+stillShot('isles-free');
+hereAt(AERIE.nest-12);use('Вернуть стрижонка');check('птенец дома',T.skyNest&&!s.caught);testStep(47);
+stillShot('isles-nest');
+hereAt(AERIE.west-28);press('light');testStep(58);check('земля не дотянулась',!T['tale-isles']);
+press('jump');testStep(9);press('light');testStep(18);stillShot('isles-strike');
+testStep(80);
+check('звон в прыжке',T['tale-isles']&&s.westT>0);
+hereAt(AERIE.east);use('Ударить');testStep(49);stillShot('isles-east');
+function ride(i,top,name){
+ use(top?i?'колоколу':'западный':'Стрижиной почте');check('вызов '+i,!!s.skiff&&s.skiff.top===top);
+ testStep(87);stillShot('isles-lift-'+name);
+ testStep(67);stillShot('isles-fly-'+name);
+ testStep(123);stillShot('isles-arrive-'+name);
+ check("причал "+i,waitFor(()=>!s.skiff&&P.state==='move'&&!P.air,144));
+ check('пол под ногами',Math.abs(P.y-(top?ground(P.x):-AERIE.loft))<1&&Math.abs(P.x-(top?(i?AERIE.east:AERIE.west):AERIE.docks[i]))<4);
+}
+ride(1,false,'in');
+testStep(58);stillShot('isles-post');
+stride(1753);use('Открыть сундук');testStep(159);check('сундук почты',G.chests[2].open);
+stride(AERIE.keeper+17);stillShot('isles-vigdis');use('Вигдис');clickText('Отправить');clickText('Проститься');
+testStep(63);check('письмо',T.skyInk&&s.mail>0);stillShot('isles-letter');
+stride(AERIE.docks[0]);ride(0,true,'west');ride(0,false,'west2');
+stride(AERIE.docks[1]);ride(1,true,'east');
+check('обе дороги',!s.fell&&T.skyPost);
+await testPlace("refuge",1151);const ore=northOre();hereAt(1136);hereAt(1142);
+stillShot('isles-postman');
+use('Прочесть письмо');clickText('Сложить');
+check('получено',T.skyAnswer&&northOre()===ore+2);
+hereAt(1190);use('карту');check('карта доступна',G.mode==='saga');

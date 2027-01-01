@@ -65,16 +65,28 @@ const ML_IDLE = pose({ ln: -1, hy: .8, ax: 5, ay: 10, ab: 6, wa: -130, two: 1, f
 /* рядом с местом удара: слабый толчок всем, кого не задела болванка */
 function tremor(dx, R, k, wait) {
   const face = P.face; later(wait, () => {
-    if (!ATK[P.state]) return; const x = P.x + face * dx, g = P.y, hit = P.hits && P.hits[0]; FX.ring(x, g - 1, R, '#e8e2c8', .28, .2); snd('stompB', x, .8); snd('rumble', x, .22); for (const s of [-1, 1]) for (let i = 1; i < 4; i++) later(i * .03, () => { const u = x + s * i * R / 4; FX.dust(u, 3, 8, 36); if (i & 1) FX.stone(u, g, 2, 80); });
-    for (const f of G.foes) if (foeAlive(f) && !f.fly && !f.ledge && !(hit && hit.has(f)) && Math.abs(f.x - x) < R + f.r * .5 && Math.abs(f.y - g) < 22) { const dir = Math.sign(f.x - P.x) || face; f.hurt({ dmg: Math.round(9 * k * power()), poise: 30 * k, dir, w: 1 }); if (!f.boss) f.vx = dir * (f.heavyBody ? 30 : 80); }
+    if (!ATK[P.state]) return; const x = P.x + face * dx, g = P.y, hit = P.hits && P.hits[0]; FX.ring(x, g - 1, R, '#e8e2c8', .28, .2); snd('maulGround', x, hit?.size ? .42 : .8); snd('rumble', x, hit?.size ? .13 : .22); for (const s of [-1, 1]) for (let i = 1; i < 4; i++) later(i * .03, () => { const u = x + s * i * R / 4; FX.dust(u, 3, 8, 36); if (i & 1) FX.stone(u, g, 2, 80); });
+    for (const f of G.foes) if (foeAlive(f) && !f.fly && !f.ledge && !(hit && hit.has(f)) && Math.abs(f.x - x) < R + f.r * .5 && Math.abs(f.y - g) < 22) {
+      const dir = Math.sign(f.x - P.x) || face;
+      const r = f.hurt({ dmg: Math.round(9 * k * power()), poise: 30 * k, dir, w: 1 });
+      if (r !== 'none') steelImpact(f, r, { id: 'maul', x: f.x, y: f.y - 7, dir, cut: -70, w: .6 + .4 * k,
+        blunt: true, shot: true, volume: .58, own: false });
+      if (!f.boss) f.vx = dir * (f.heavyBody ? 30 : 80);
+    }
   });
 }
 /* накопленный удар: трещина бежит вперёд и подбрасывает плиты */
 function earthRun(c) {
-  const F = P.face, g = P.y, x0 = P.x + F * 62, n = 3 + Math.round(c * 7), seen = new Set(P.hits[0]), k = .45 + c * .55; later(.02, () => { FX.ring(x0, g - 1, 46 + 26 * c, '#ffe2a0', .3, .2); snd('rumble', x0, .4 + c * .5); if (c > .6) { shake(5); snd('slam', x0, .7); } });
+  const F = P.face, g = P.y, x0 = P.x + F * 62, n = 3 + Math.round(c * 7), swingHits = P.hits?.[0], seen = new Set(swingHits), k = .45 + c * .55; later(.02, () => { FX.ring(x0, g - 1, 46 + 26 * c, '#ffe2a0', .3, .2); snd('rumble', x0, .4 + c * .5); if (c > .6) { shake(5); snd('slam', x0, .7); } });
   for (let i = 0; i < n; i++) later(.04 + i * .034, () => {
     const x = x0 + F * i * 15; if (walled(x0, x, g) || Math.abs(ground(x) - g) > 26) return; const y = ground(x); FX.stone(x, y, 3 + (c * 4 | 0), 120); FX.dust(x, 4, 8, 50); if (c > .6) { for (let j = 0; j < 3; j++) part(x + rnd(-5, 5), y - 2, rnd(-10, 10), rnd(-150, -60), rnd(.2, .5), pick(C.gold), { g: 300, glow: true }); lamp(x, y - 6, 46, '#ffd27a', .14); } if (!(i & 1)) snd('stone', x, .35);
-    for (const f of G.foes) if (foeAlive(f) && !f.fly && !f.ledge && !seen.has(f) && Math.abs(f.x - x) < 10 + f.r && Math.abs(f.y - y) < 24) { seen.add(f); P.hits[0] && P.hits[0].add(f); const r = f.hurt({ dmg: Math.round(30 * k * power()), poise: 48 * k, dir: F, w: 1.7, fell: !f.boss && !f.heavyBody, over: true }); if (r === 'hit' || r === 'kill') { FX.gash(f.x, f.y - 8, F, -80, f.gore, 1); snd('hitHard', f.x, .8); } if (!f.boss) f.vx = F * (f.heavyBody ? 40 : 110); }
+    for (const f of G.foes) if (foeAlive(f) && !f.fly && !f.ledge && !seen.has(f) && Math.abs(f.x - x) < 10 + f.r && Math.abs(f.y - y) < 24) {
+      seen.add(f); swingHits?.add(f);
+      const r = f.hurt({ dmg: Math.round(30 * k * power()), poise: 48 * k, dir: F, w: 1.7, fell: !f.boss && !f.heavyBody, over: true });
+      if (r !== 'none') steelImpact(f, r, { id: 'maul', x: f.x, y: f.y - 8, dir: F, cut: -80, w: 1 + .85 * c,
+        blunt: true, heavy: c > .6, shot: true, volume: .85, own: false });
+      if (!f.boss) f.vx = F * (f.heavyBody ? 40 : 110);
+    }
     smite(x - 8, x + 8, y - 26, y + 3, F, 1.4, null, { from: x - F * 4 });
   });
 }

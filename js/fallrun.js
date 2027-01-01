@@ -3,25 +3,45 @@
 
 /* ---------- полная сила ---------- */
 const NIGHTUP = { hp: 190, st: 160, str: 1.5 };
-/* «Рассвет»: приёмы меча, клинок длиннее, а тяжёлый удар и четвёртый в серии пускают волну света */
-const DAYBREAK = { ...ARMS.sword, name: 'Рассвет', what: 'Меч хранителя Чертога. Тяжёлый удар пускает волну света.', look: 'dawn', reach: 56, mv: Object.fromEntries(Object.entries(SWORD).map(([k, a]) => [k, { ...a, reach: a.reach + 9, gap: (a.gap || GAP) + 5, w: (a.w || 1) * 1.12, wave: k === 'smash' ? () => sendDawn(.86 + .5 * (P.charge || 0)) : k === 'atk4' ? () => sendDawn(.6) : k === 'plunge' ? h => sendDawn(.7 + .3 * h) : null }])) };
+/* В полную силу светит каждый удар. В ночь падения даже раненый хранитель может пустить волну тяжёлым ударом. */
+const DAYBREAK = { ...ARMS.sword, name: 'Рассвет', what: 'Пока жизнь полна, каждый удар пускает волну света. Раненым бей сильным.', look: 'dawn', reach: 56, mv: Object.fromEntries(Object.entries(SWORD).map(([k, a]) => [k, { ...a, reach: a.reach + 9, gap: (a.gap || GAP) + 5, w: (a.w || 1) * 1.12, wave: k === 'smash' ? () => sendDawn(.86 + .5 * (P.charge || 0)) : k === 'atk4' ? () => sendDawn(.6) : k === 'plunge' ? h => sendDawn(.7 + .3 * h) : () => { if (P.hp >= maxHp() - .5) sendDawn(.35); } }])) };
 /* как называется кнопка там, где её жмут */
 const nightKey = a => V.touch ? { light: '«Удар»', heavy: '«Сильный»', block: '«Щит»', roll: '«Кувырок»', jump: 'палец вверх' }[a] : I.pad ? { light: 'RB', heavy: 'RT', block: 'LB', roll: 'B', jump: 'A' }[a] : { light: 'J', heavy: 'K', block: 'L', roll: 'Пробел', jump: 'W' }[a];
 
 /* ---------- волна света ---------- */
 const DAWNS = [], DAWNC = ['#fffdf0', '#fff0b4', '#ffd560', '#f0962c', '#a8481a'].map(hex);
-function sendDawn(k = 1) { const x = P.x + P.face * 30; DAWNS.push({ x, x0: x, y: P.y, dir: P.face, t: 0, k, hits: new Set(), b: new Buf(46, 76), cv: document.createElement('canvas') }); snd('dawnWave', P.x, .7 + k * .5); lamp(x, P.y - 22, 128, '#ffd98a', .3); shake(1.4 + k * 1.6); kick(P.face * 3 * k, 0); FX.ring(x, P.y - 22, 22 + 18 * k, '#ffe9b0', .22); }
+function sendDawn(k = 1) {
+  const x = P.x + P.face * 30;
+  if (!G.fall && walled(P.x, x, P.y)) {
+    FX.sparks(P.x + P.face * 10, P.y - 20, -P.face, 8); snd('clang', P.x, .48); return;
+  }
+  DAWNS.push({ x, x0: x, y: P.y, dir: P.face, t: 0, k, cast: bladeCast(), hits: new Set(), b: new Buf(46, 76), cv: document.createElement('canvas') });
+  snd('dawnWave', P.x, .7 + k * .5); lamp(x, P.y - 22, 128, '#ffd98a', .3); shake(1.4 + k * 1.6); kick(P.face * 3 * k, 0); FX.ring(x, P.y - 22, 22 + 18 * k, '#ffe9b0', .22); }
 const DAWNT = .66;
 /* свет стелется по земле: на ступень поднимется, через пропасть перелетит */
 const dawnFloor = (x, y) => { let q; if (DEEP) { const l = floorFor(x, 14 - y); q = l ? -hOf(l, x) : y; } else q = ground(x); return Math.abs(q - y) < 18 ? q : y; };
 function stepDawns(dt) {
   for (const q of DAWNS) {
+    if (!bladeHere(q.cast)) { q.gone = true; continue; }
     q.t += dt; const u = q.t / DAWNT, v = 520 * (1 - .45 * u) * dt; if (LAND.id !== 'fall') { if (walled(q.x - q.dir * 14, q.x + q.dir * (v + 4), q.y)) { q.gone = true; FX.ring(q.x, q.y - 20, 26, '#ffe9b0', .22); FX.sparks(q.x, q.y - 20, -q.dir, 10); snd('clang', q.x, .4); continue; } q.y += (dawnFloor(q.x, q.y) - q.y) * .5; } q.x += q.dir * v; const h = 44 * q.k, y = q.y;
     for (const f of G.foes) if (foeAlive(f) && !q.hits.has(f) && Math.abs(f.x - q.x) < 12 + f.r && Math.abs(f.y - y) < 60) {
-      q.hits.add(f); if (f.wave?.(q)) { q.gone = true; break; } const r = f.hurt({ dmg: Math.round(46 * power() * q.k), poise: 60 * q.k, dir: q.dir, heavy: true, w: q.k > .6 ? 2.1 : 1.5, fell: q.k > .6, cut: 80 }); if (r === 'immune') continue;
-      FX.gash(f.x, f.y - 22, q.dir, 84, f.gore, 2); impact(f.x - q.dir * 4, f.y - 24, q.dir, 80, 1.7); G.jit = f; snd(r === 'kill' ? 'hitBig' : 'hitHard', f.x); buzz('hard'); lamp(f.x, f.y - 24, 90, '#ffe0a0', .16);
+      if (!G.fall && (walled(q.x, f.x, y, f.y) || f.saga === 'surt' && q.cast.arm !== 'winter')) continue;
+      q.hits.add(f);
+      const poise = 60 * q.k, dir = q.dir, held = f.wave?.(q);
+      const r = held ? 'immune' : f.hurt({ dmg: Math.round(46 * q.cast.scale * q.k), poise, dir,
+        heavy: true, w: q.k > .6 ? 2.1 : 1.5, fell: q.k > .6, cut: 80 });
+      if (r === 'none') continue;
+      const x = f.x - dir * f.r * .5, hy = clamp(y - 25 * q.k, f.y - 2 * elMid(f), f.y - 6);
+      steelImpact(f, r, { id: q.cast.arm, x, y: hy, dir, cut: 80, w: .8 + 1.15 * q.k,
+        heavy: q.k > .6, shot: true, element: 'light', volume: .65 + .3 * q.k, own: !!held });
+      if (!G.fall && (r === 'guard' || r === 'hit')) pressStance(f, poise, dir, r === 'guard');
+      if (held || r === 'guard' || r === 'parry') { q.gone = true; break; }
+      if (r !== 'kill' && r !== 'hit') continue;
+      if (r === 'hit' && q.cast.seal) soakEl(f, q.cast.seal, .15);
+      lamp(x, hy, 90, '#ffe0a0', .16);
     }
-    smite(q.x - 10, q.x + 10, y - h, y, q.dir, 2.2, q.hits, {}); if (Math.random() < dt * 90) part(q.x - q.dir * rnd(0, 12), y - rnd(0, h), -q.dir * rnd(10, 70), rnd(-40, 12), rnd(.25, .6), DAWNC[pick([1, 2, 3])], { g: 20, glow: true, floor: false, s: Math.random() < .3 ? 2 : 1 });
+    const clip = !G.fall && ARMS[q.cast.arm]?.northSteel;
+    smite(clip ? bladeLimit(q.x, y, q.x - 10) : q.x - 10, clip ? bladeLimit(q.x, y, q.x + 10) : q.x + 10, y - h, y, q.dir, 2.2, q.hits, {}); if (Math.random() < dt * 90) part(q.x - q.dir * rnd(0, 12), y - rnd(0, h), -q.dir * rnd(10, 70), rnd(-40, 12), rnd(.25, .6), DAWNC[pick([1, 2, 3])], { g: 20, glow: true, floor: false, s: Math.random() < .3 ? 2 : 1 });
     /* закрытые двери волну не пропускают, но за ними, у престола, она летит свободно */ if (LAND.id === 'fall' && NIGHT.door < .5 && q.x0 > FPOS.door - 10 !== q.x > FPOS.door - 10) { q.gone = true; FX.ring(q.x, y - 24, 34, '#ffe9b0', .24); FX.sparks(q.x, y - 24, -q.dir, 16); snd('clang', q.x, .6); }
   }
   for (let i = DAWNS.length; i--;) if (DAWNS[i].gone || DAWNS[i].t > DAWNT) DAWNS.splice(i, 1);

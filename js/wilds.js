@@ -234,7 +234,8 @@ const VP = {
 function hogFrame(f, p, key, dur) {
   const k = f.k, slow = f.slow || 1; p = f.flow(p, key, flowPose, dur * slow); const j = f.joltNow(); if (j) p = wolfJolt(p, j * (k > 2 ? .7 : 1));
   if (f.pf !== f.face) { if (f.pf) f.turnT = G.ft; f.pf = f.face; } const u = 1 - (G.ft - (f.turnT ?? -9)) / (.16 * slow); if (u > 0 && u <= 1) p = wolfTurn(p, u);
-  p = { ...p }; feelOf(f, p); f.plantFeet(p, f.face, LEGS4); const r = Math.sqrt(k), [ox, oy, N] = f.spring(f.x * f.face + p.cx * k, f.y + p.cy * k, p.rot, 3 * r); p.nl += clamp(ox * .5 / k, -1.6, 1.6); p.na += oy * 2 / r; p.hd = f.steady(N, p.hd + (ox * 3 + oy * 2) / r, k > 2 ? 1 : 4); p.lag = clamp(f.vx * f.face / 30, -3, 6);
+  p = { ...p }; if (f.steelHit) steelPose(f, p);
+  feelOf(f, p); f.plantFeet(p, f.face, LEGS4); const r = Math.sqrt(k), [ox, oy, N] = f.spring(f.x * f.face + p.cx * k, f.y + p.cy * k, p.rot, 3 * r); p.nl += clamp(ox * .5 / k, -1.6, 1.6); p.na += oy * 2 / r; p.hd = f.steady(N, p.hd + (ox * 3 + oy * 2) / r, k > 2 ? 1 : 4); p.lag = clamp(f.vx * f.face / 30, -3, 6);
   p.tread = p.rot || f.lift || Math.abs(ground(f.x) - f.y) >= 1 ? null : v => clamp(-treadAt(f.x + v * f.face) - f.y, -7, 7); f.lastP = p;
   { const [dx, dy] = p.rot ? [0, 0] : boarPhase(p, k); f.rx = f.ox + dx; f.ry = f.oy + dy; } const sim = { tail: f.loc(f.tail) }, m = drawBoar(f.buf.clear(), f.rx, f.ry, p, f.look, sim); f.root = m.root; f.tip = m.nose; f.head = m.head; f.body = m.body; f.eyes = f.dead && f.t > .1 ? [] : m.eyes; f.finish();
   f.stand(p, k, 4, ['h1x', 'h2x', 'f1x', 'f2x'], sim, (b, y, q, s) => drawBoar(b, f.ox, y, q, f.look, s));

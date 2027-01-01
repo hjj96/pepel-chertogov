@@ -16,10 +16,10 @@ class Skywyrm {
     return P;
   }
   frame() {
-    const o = this.o, k = this.k, b = this.b.clear(), c = this.c = { k, G: [o.x, o.y], z0: 0, hd: o.hd, yaw: o.yaw, roll: o.roll, jaw: o.jaw, lid: o.lid, fr: o.fr, look: o.look, tongue: o.tongue, pupil: o.pupil, sniff: 0, M: SKJ };
+    const o = this.o, k = this.k, b = this.b.clear(), c = this.c = { k, G: [o.x, o.y], z0: 0, hd: o.hd, yaw: o.yaw, roll: o.roll, jaw: o.jaw, lid: o.lid, fr: o.fr, look: o.look, tongue: o.tongue, pupil: o.pupil, sniff: 0, M: o.materials || SKJ };
     const W = wyPath((o.path || (() => this.path()))(), 3), L = W.len / k, turn = wyLevel(W, k), girth = u => { const q = smooth(u / 22), t = 1 - Math.pow(clamp((u - L * .42) / (L * .58), 0, 1), 1.35) * .92; return [lerp(4.5, 6, q) * t, lerp(4.5, 5.8, q) * t, lerp(4.8, 6, q) * t]; }, S = this.S = wyBody(W, k, girth, turn);
-    volBegin(b); wyTrunk(c, S, 0, S.len, { twist: turn, fin: u => 5.4 * smooth((u - 15) / 5) * (1 - smooth((u - L * .5) / (L * .45)) * .4) + 6 * smooth((u - L + 9) / 7), scale: 3.4, df: 30, plate: 2.8 }); wyHead(c);
-    volLight({ gap: 4, warm: null }); volPut(b);
+    volBegin(b); wyTrunk(c, S, 0, S.len, { twist: turn, fin: o.fin || (u => 5.4 * smooth((u - 15) / 5) * (1 - smooth((u - L * .5) / (L * .45)) * .4) + 6 * smooth((u - L + 9) / 7)), scale: o.scale || 3.4, df: o.df || 30, plate: o.plate || 2.8 }); wyHead(c);
+    volLight({ gap: o.gap || 4, warm: null }); volPut(b);
     /* глубина: что дальше, то ближе к цвету неба */
     { const D = b.d, Z = VOL.z, F = this.fog, n = b.w * b.h; for (let i = 0; i < n; i++) { const q = D[i]; if (!(q >>> 24)) continue; const f = clamp((-Z[i] - 26) / 150, 0, .72); if (f > .02) D[i] = mix(q, F, Math.round(f * 6) / 6); } }
     if (o.hit > .02) { const D = b.d, n = b.w * b.h, F = hex('#fff6c8'); for (let i = 0; i < n; i++) if (D[i] >>> 24) D[i] = mix(D[i], F, .5 * o.hit); }

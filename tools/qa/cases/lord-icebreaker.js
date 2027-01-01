@@ -1,0 +1,41 @@
+// Подставляем под град льдину, на которой стоит охотница.
+for(let i=0;i<5;i++)G.taken['mask'+i]=1;
+G.taken.jump=G.taken.parry=G.taken['guide-pass']=1;
+await testPlace('pass',6213);
+const s=northR(),f=G.foes.find(v=>v.saga==='skadi');
+use('туман');check('Угодья',waitFor(()=>G.inBoss&&f.state==='move',390));
+G.foes=[f];G.god=false;
+function bait(x,phase){
+  f.begin('recover',5);hereAt(x+(phase===1?50:75));
+  Object.assign(f,{x:x-18,y:ground(x-18),phase,beat:3,poise:60});
+  P.inv=0;P.hp=P.chip=maxHp();
+  f.pick();
+  check('Цель зафиксирована',f.action==='cast'&&waitFor(()=>f.anim>.44,60));
+  I.kr=true;
+  check('Град',waitFor(()=>s.marks.some(m=>m.hail),76));
+  const rain=[...s.marks];
+  check('Стрела метит в лёд',rain[0].x===x&&rain.length===phase+2);
+  return rain;
+}
+const q=s.ice.find(v=>v.x===6400);
+const cold=bait(q.x,1);
+check('Первые стрелы не расколют наст',cold.every(m=>!m.floe));
+testStep(56);I.kr=false;
+check('Лёд цел',!q.t&&cold[0].done);
+s.marks=[];
+const hot=bait(q.x,2),hp=f.hp;
+check('Только одна стрела пробьёт лёд',hot[0].floe===q&&hot.filter(m=>m.floe).length===1);
+testStep(21);stillShot('hail-mark');
+testStep(23);stillShot('hail-red');
+check('Сначала трещина',!q.t&&waitFor(()=>q.t>0,15)&&hot[0].done&&!hot[1].done);
+testStep(22);I.kr=false;stillShot('hail-warning');
+check('Успел отойти',q.t<.63&&f.hp===hp&&P.hp===maxHp());
+check('Скади попалась',waitFor(()=>f.floeAt,35)&&f.hp===hp-112&&f.state==='kneel');
+testStep(7);stillShot('hail-duck');
+testStep(17);stillShot('hail-look');
+check('Один взрыв на залп',f.hp===hp-112&&P.hp===maxHp());
+s.bolts=[];
+const last=bait(6640,2);
+check('Вторая льдина',waitFor(()=>last[0].floe?.t,70));I.kr=false;
+f.hurt({dmg:1e4});testStep(52);
+check('После победы лёд не взрывается',!last[0].floe.t&&f.dead&&P.hp===maxHp());

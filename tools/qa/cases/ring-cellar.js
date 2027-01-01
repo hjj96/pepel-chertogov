@@ -1,0 +1,24 @@
+G.taken.jump=G.taken.parry=G.taken['guide-ring']=G.taken['house-snorri']=1;G.fires.fill(true);G.lv={hp:7,st:5,str:4};
+await testPlace("ring",99);G.god=false;P.hp=P.chip=maxHp();P.st=maxSt();P.flasks=flaskMax();
+const A=COPPER,T=G.taken,s=northR(),a=s.cup;
+
+stride(A.hatch);stillShot("ring-hatch");use('Спуститься');testStep(45);stillShot("ring-half");
+check("цепь между этажами",P.y>16&&P.y<A.depth&&P.state==='ladder');
+press("use");check("вновь на трибунах",waitFor(()=>P.y===0&&P.state==='move'&&!P.air));
+use("Спуститься");testStep(49);press("roll");
+check("соскочить в кладовую",waitFor(()=>P.y===A.depth&&!P.air&&P.state==='move'));
+testStep(22);check("зарисовал подвал",!!T.cupBelow);
+I.kr=true;testStep(47);I.kr=false;check("стена у лестницы",P.x<=A.hi-12);
+stride(758);testStep(87);stillShot("ring-keeper");use("Хальв");
+check("щит пока висит",T.cupMet&&!hasWear('shield:clapper')&&!T.cupRivet);
+stride(493);stillShot("ring-rivet");use("Осмотреть");check('найдена заклёпка',T.cupRivet);
+stride(526);testStep(54);stillShot('ring-stock');use('Открыть сундук');testStep(170);
+check('деньги из сундука',T['ring-chest0']&&G.embers>=467);stillShot('ring-empty');
+stride(448);I.kl=true;testStep(71);I.kl=false;check('левая стена',P.x>=A.lo+12);
+press('jump');testStep(22);check('остался под сводом',P.air&&P.y>44);
+testStep(74);check("приземление",P.y===A.depth);
+stride(705);use("Хальв");testStep(12);
+check("нужен венок",!hasWear('shield:clapper'));
+stride(A.hatch);use("Подняться");check("цепь",waitFor(()=>P.y===0&&P.state==='move'));
+stride(A.wreath-16);use("Поклониться");testStep(67);check("нужен чистый бой",!T['tale-ring']);
+stride(A.bell-10);use('Ударить');check("ответ гонга",a.chime>.2);

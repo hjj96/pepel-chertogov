@@ -1,0 +1,10 @@
+await testPlace("mine",154,"move",-M0);
+const {A,B,C:low,D}=LOWER_PIT;
+G.foes=[];G.taken.jump=G.taken.parry=1;hereAt(189,M0);testStep(45);stillShot('pit-mine');
+hereAt(154,M0);use('к синему');await travelTo("mine2");check('пришёл из штольни',P.x<150&&rn(P.y)===-A);
+G.foes=[];hereAt(98,A);stillShot('pit-blue');use('в верхнюю');await travelTo('mine');
+check('вернулся',P.x<220&&rn(P.y)===-M0);
+G.taken.dry=1;G.taken.dam=1;resetMine();
+G.foes=[];hereAt(249,M4);testStep(45);stillShot('pit-pump');hereAt(214,M4);use('в ламповую');await travelTo('mine2');
+check('нижняя галерея',P.x<165&&rn(P.y)===-low);G.foes=[];hereAt(91,low);use('к насосу');await travelTo('mine');
+check('вышел к воде',P.x<277&&rn(P.y)===-M4);

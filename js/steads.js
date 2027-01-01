@@ -88,7 +88,18 @@ const loomFace = () => made('loomface', () => {
   /* жерди поверх соломы держат её от ветра */
   for (const u of [.2, .62]) for (let x = x0 - 18; x < 1424; x++) { const y = Math.round(lerp(top(x), low(x), u) + Math.sin(x / 23) * 1.4); if (loomBurn(x, y - top(x)) > .3) continue; b.set(X(x), y - 1, HOLM.char[6]); b.set(X(x), y, HOLM.char[4]); b.set(X(x), y + 1, HOLM.char[1]); }
   /* торцевая доска по краю соломы, наверху — лебединая шея */
-  bargeboard(b, X, u => L0(u) + 2, top(x0 - 25) + 1, low(x0 - 12) + 3, 1230); swanNeck(b, X(x0 - 26), top(x0 - 25) + 4, -1, HOLM.char);
+  bargeboard(b, X, u => L0(u) + 2, top(x0 - 25) + 1, low(x0 - 12) + 3, 1230); saltSwan(b,X(x0-21),rn(top(x0-25))+1,-1,HOLM.char);
+  // Жерди стянуты ремнями поверх соломы, обугленный край
+  // держит треугольная ферма. Последнее стропило надломилось.
+  for(const u of [.2,.62])for(const x of [1288,1340,1397]){
+    const y=rn(lerp(top(x),low(x),u)+Math.sin(x/23)*1.4);
+    for(const i of [-2,0,2])b.line(X(x+i),y-3,X(x+i+1),y+3,HOLM.char[i===0?2:4]);
+  }
+  const burnt={r:HOLM.burnt};
+  brace(b,X(1484),up-48,X(1511),up-81,6,1229,burnt);
+  joist(b,X(1470),X(1525),up-82,6,1231,burnt);
+  stanchion(b,X(1511),up-50,up-82,7,1232,burnt);
+  for(const x of [1484,1511])raftPin(b,X(x),up-79);
   /* верёвка с мотками */
   { const y = x => up - 44 + Math.sin((x - 1300) / 110 * Math.PI) * 4; for (let x = 1296; x < 1376; x++) b.set(X(x), y(x), hex('#6b5a3e')); const D = ['#a8402c', '#c98f34', '#3f6f7c', '#b8563a', '#d8c79c', '#5d7a48', '#8c3a52']; D.forEach((c, i) => skein(b, X(1303 + i * 10.6), Math.round(y(1303 + i * 10.6)) + 1, 15 + (i * 5) % 6, hex(c), i)); }
   /* лавка с корзиной и клубками у стены */
@@ -136,7 +147,8 @@ function clayOven(B, x, F, seed) { const r = ramp('#2a1d17 #43302560 #6b5040 #8c
   for (let j = 0; j < H - 9; j++) { const u = j / (H - 9), hw = W2 * Math.pow(1 - Math.pow(u, 3.4), .42); for (let i = -hw; i <= hw; i++) { const v = i / W2, n = vnoise((x + i) / 9, j / 7, seed) > .64 ? .7 : 0; B.set(Math.round(x + i), F - 10 - j, r[clamp(Math.round(2.6 + v * 1.5 + u * 1.5 + n - (Math.abs(i) > hw - 2 ? (v < 0 ? 1.4 : -.4) : 0)), 0, 6)]); } }
   B.rect(x - 24, F - H - 1, 48, 3, r[5]); B.rect(x - 24, F - H - 1, 48, 1, r[6]); B.rect(x - 24, F - H + 2, 48, 1, r[1]); B.ellipse(x - 2, F - 17, 13, 11, r[1]); B.ellipse(x - 2, F - 16.4, 11, 9.4, hex('#120a08')); B.rect(x - 14, F - 10, 25, 3, r[1]); for (let i = 0; i < 9; i++) { const e = HOLM.ember; B.ellipse(x - 10 + i * 2, F - 9 - hash2(i, 3, seed) * 3, 2, 1.6, e[1 + (hash2(i, 4, seed) * 3 | 0)]); } for (let i = -11; i < 9; i++) if (hash2(i + 20, 1, seed) > .4) B.set(x + i, F - 8, HOLM.ash[4]); }
 function loomIn(B, F) {
-  const { x0, x1, wall, loft } = LOOMH, r = HOLM.char, wt = F - wall, open = (x, d) => { const y = d; return loomBurn(x, y + 6) > .93; }, hot = (x, y) => clamp((x - 1452 + (F - y) * .3) / 60 + (vnoise(x / 9, y / 9, 1311) - .5) * .4, 0, 1);
+  /* За концом прогона над полатями от обрешётки не осталось ничего. */
+  const { x0, x1, wall, loft } = LOOMH, r = HOLM.char, wt = F - wall, open = (x, d) => x >= 1470 || loomBurn(x, d + 6) > .93, hot = (x, y) => clamp((x - 1452 + (F - y) * .3) / 60 + (vnoise(x / 9, y / 9, 1311) - .5) * .4, 0, 1);
   underRoof(B, x0, x1, x => F - loomRidge(x) + 4, wt, 1312, { miss: open }); daub(B, x0, x1, F, wt, 1313, { burnt: hot }); /* дыра в торце: видно улицу и дальние дворы */ for (let x = 1486; x < x1; x++) for (let y = wt + 5; y < F - 12; y++) { const e = Math.min(x - 1486, y - wt - 5, F - 12 - y) - vnoise(x / 4, y / 5, 1314) * 8; if (e > 0) B.d[y * B.w + x] = 0; else if (e > -1.4) B.set(x, y, HOLM.ember[hash2(x >> 1, y >> 1, 5) > .6 ? 3 : 1]); }
   const o = { burnt: hot }; joist(B, x0, x1, wt - 3, 7, 1315, o); joist(B, x0, x1, F - 5, 6, 1316, o); for (const x of [x0 + 4, 1362, 1424, 1478, x1 - 5]) stanchion(B, x, F, wt, 7, 1317 + x, o); { const y = F - Math.round(60 + (118 - 60) * .55); joist(B, x0, 1436, y, 5, 1318, { k: -1 }); }
   shadeIn(B, x0, F - 124, x1, F, (x, y) => clamp(.4 - (x - 1420) / 520 + (F - y) / 620, 0, .56) - Math.max(0, 1 - Math.hypot((x - OVENX) / 64, (y - F + 26) / 50)) * .4);

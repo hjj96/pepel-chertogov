@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Пепел чертогов</title>
-<meta name="claude:search" content="Пиксельная игра в жанре соулслайк на русском: 2D-бой с видом сбоку, парирование, кувырки, выносливость, очаги-костры, потеря углей при смерти. Пролог в горящем Чертоге с Рунным королём и шесть земель: Старый тракт с каменным великаном Хрунгниром, Чёрный бор с вепрем Сэхримниром, Усыпальница с ярлом Торгримом, Рудник цвергов с кузнецом Брокком, Топь с хозяином блуждающих огней и сгоревшая деревня Хольм со спящим берсерком Бьярки. Десять видов оружия, одежда и щиты со своими свойствами, обереги, карты, игра в кости. Телефон, клавиатура, геймпад.">
+<meta name="description" content="Пиксельное приключение о рыцаре и рунах. Сражайся с владыками, ищи потайные ходы и собирай друзей у огня. В свободном путешествии доступны все земли и костры.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="css/font.css">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/saga.css">
 </head>
 <body>
 <main id="stage">
@@ -18,7 +19,8 @@
   <section id="title" class="ui" hidden>
     <div class="row">
       <button id="b-continue" class="main" hidden>Продолжить путь</button>
-      <button id="b-start" class="main">Начать путь</button>
+      <button id="b-roam" class="main">Свободное путешествие<small>Открыты все земли</small></button>
+      <button id="b-start">Начать путь</button>
       <button id="b-night" hidden>Ночь падения</button>
     </div>
     <p class="keys">A D — шаг, W — прыжок, J — удар, K — тяжёлый, L — щит (нажми в миг удара — отобьёшь клинком), Пробел — кувырок, Q — рог, E — действие, I — снаряжение, M — карта. Геймпад тоже работает.</p>
@@ -44,9 +46,11 @@
       <div class="pair">
         <button id="b-resume" class="main">Вернуться в бой</button>
         <button class="open-bag">Снаряжение</button>
+        <button id="b-world">Карта мира</button>
         <button id="b-sound">Звук: включён</button>
         <button id="b-buzz" hidden>Вибрация: включена</button>
         <div class="ease"><button id="b-ease" aria-describedby="ease-say">Поблажка: выключена</button><p id="ease-say"></p></div>
+        <button id="b-menu">Главное меню</button>
         <button id="b-reset">Начать путь заново</button>
         <button id="b-skip">Пропустить пролог</button>
       </div>
@@ -54,6 +58,9 @@
     </div>
   </section>
 
+  <section id="saga" class="ui sheet" role="dialog" aria-modal="true" aria-labelledby="saga-heading" hidden>
+    <div class="panel" id="saga-box"></div>
+  </section>
   <section id="bag" class="ui sheet" hidden>
     <div class="panel">
       <h2>Снаряжение</h2>
@@ -78,13 +85,17 @@
     </div>
   </section>
 
-  <section id="end" class="ui sheet" hidden>
+  <section id="end" class="ui sheet" aria-labelledby="end-title" hidden>
     <div class="panel">
-      <h2>Чертог открыт</h2>
-      <p>Хрунгнир пал, и в глубине снова горит огонь. Дальше путь идёт вниз, под гору.</p>
+      <div id="end-art"></div>
+      <h2 id="end-title"></h2>
+      <p id="end-story"></p>
       <dl id="end-stats"></dl>
-      <button id="b-stay" class="main">Вернуться на тракт</button>
-      <button id="b-again">Пройти заново</button>
+      <div class="last-choices">
+        <button id="b-stay" class="main">Вернуться в зал</button>
+        <button id="b-retell" hidden>Сменить исход</button>
+        <button id="b-again">Новый круг</button>
+      </div>
     </div>
   </section>
 
@@ -130,6 +141,7 @@
 <script src="js/boss.js"></script>
 <script src="js/items.js"></script>
 <script src="js/wardrobe.js"></script>
+<script src="js/stalls.js"></script>
 <script src="js/outfit.js"></script>
 <script src="js/road.js"></script>
 <script src="js/barrow.js"></script>
@@ -272,6 +284,138 @@
 <script src="js/bag.js"></script>
 <script src="js/runes.js"></script>
 <script src="js/keys.js"></script>
+<script src="js/saga.js"></script>
+<script src="plan/js/map.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/atlas-art.js"></script>
+<script src="plan/js/packgoat.js"></script>
+<script src="js/refuge-art.js"></script>
+<script src="js/refuge.js"></script>
+<script src="js/north-art.js"></script>
+<script src="js/north-combat.js"></script>
+<script src="js/reveille.js"></script>
+<script src="js/manacle.js"></script>
+<script src="js/north-wave.js"></script>
+<script src="js/north-fields.js"></script>
+<script src="js/north-live.js"></script>
+<script src="plan/js/ribship.js"></script>
+<script src="plan/js/spinner.js"></script>
+<script src="plan/js/skywyrm.js"></script>
+<script src="js/saga-lords.js"></script>
+<script src="js/lord-words.js"></script>
+<script src="js/north-lords.js"></script>
+<script src="js/whitepass.js"></script>
+<script src="js/north-depth.js"></script>
+<script src="js/north-rear.js"></script>
+<script src="js/north-secrets.js"></script>
+<script src="plan/js/newarms.js"></script>
+<script src="js/north-arms.js"></script>
+<script src="js/grave-call.js"></script>
+<script src="js/paired-blades.js"></script>
+<script src="js/rune-staff.js"></script>
+<script src="js/solstice.js"></script>
+<script src="js/change-blades.js"></script>
+<script src="js/armory-marks.js"></script>
+<script src="js/four-staves.js"></script>
+<script src="js/undercroft.js"></script>
+<script src="js/inn.js"></script>
+<script src="js/harvest.js"></script>
+  <script src="js/barrows.js"></script>
+  <script src="js/shipcrypt.js"></script>
+  <script src="js/wild.js"></script>
+  <script src="js/silk.js"></script>
+  <script src="js/below.js"></script>
+  <script src="js/nave.js"></script>
+  <script src="js/nave-scene.js"></script>
+  <script src="js/pit-masonry.js"></script>
+  <script src="js/lower-pit.js"></script>
+  <script src="js/crystal.js"></script>
+  <script src="js/haulage.js"></script>
+  <script src="js/boring.js"></script>
+  <script src="js/shift-book.js"></script>
+  <script src="js/rafts.js"></script>
+  <script src="js/reed-song.js"></script>
+  <script src="js/delta.js"></script>
+  <script src="js/reed-chart.js"></script>
+  <script src="js/salt-yard.js"></script>
+  <script src="js/salt-call.js"></script>
+  <script src="js/salt-water.js"></script>
+  <script src="js/salt-chart.js"></script>
+  <script src="js/sluice.js"></script>
+  <script src="js/irons.js"></script>
+  <script src="js/turnkey.js"></script>
+  <script src="js/gaol.js"></script>
+  <script src="js/ford.js"></script>
+  <script src="js/rescue-line.js"></script>
+  <script src="js/longship.js"></script>
+  <script src="js/bulwark.js"></script>
+  <script src="js/boarding.js"></script>
+  <script src="js/ford-chart.js"></script>
+  <script src="js/giantware.js"></script>
+  <script src="js/smokehouse.js"></script>
+  <script src="js/potboys.js"></script>
+  <script src="js/crockery.js"></script>
+  <script src="js/cauldron.js"></script>
+  <script src="js/scullery.js"></script>
+  <script src="js/cupboard.js"></script>
+  <script src="js/larder-chart.js"></script>
+  <script src="js/larder.js"></script>
+  <script src="js/snowpin.js"></script>
+  <script src="js/high-hunt.js"></script>
+  <script src="js/pass-chart.js"></script>
+  <script src="js/horizon.js"></script>
+  <script src="js/twilight.js"></script>
+  <script src="js/court-chart.js"></script>
+  <script src="js/post-road.js"></script>
+  <script src="js/sunsea.js"></script>
+  <script src="js/brass-post.js"></script>
+  <script src="js/skyboat.js"></script>
+  <script src="js/isle-chart.js"></script>
+  <script src="js/cloudbreak.js"></script>
+  <script src="js/stormwatch.js"></script>
+  <script src="js/groundwire.js"></script>
+  <script src="js/storm-chart.js"></script>
+  <script src="js/thunderhead.js"></script>
+  <script src="js/caldera.js"></script>
+  <script src="js/slagworks.js"></script>
+  <script src="js/slag-flow.js"></script>
+  <script src="js/castyard.js"></script>
+  <script src="js/singing-kiln.js"></script>
+  <script src="js/slag-hall.js"></script>
+  <script src="js/ash-crown.js"></script>
+  <script src="js/slag-chart.js"></script>
+  <script src="js/ash-roof.js"></script>
+  <script src="js/ash-hall.js"></script>
+  <script src="js/last-watch.js"></script>
+  <script src="js/watch-art.js"></script>
+  <script src="js/last-chart.js"></script>
+  <script src="js/vigil-king.js"></script>
+  <script src="js/fire-tales.js"></script>
+  <script src="js/copper-stands.js"></script>
+  <script src="js/copper-yard.js"></script>
+  <script src="js/copper-bout.js"></script>
+  <script src="js/copper-keeper.js"></script>
+  <script src="js/copper-chart.js"></script>
+  <script src="js/market-talk.js"></script>
+  <script src="js/market-bells.js"></script>
+  <script src="js/market-chart.js"></script>
+  <script src="js/market-wing.js"></script>
+  <script src="js/high-country.js"></script>
+  <script src="js/web-chart.js"></script>
+  <script src="js/yard-chart.js"></script>
+  <script src="js/track-chart.js"></script>
+  <script src="js/inn-chart.js"></script>
+  <script src="js/rye-chart.js"></script>
+  <script src="js/wolf-chart.js"></script>
+  <script src="js/loom.js"></script>
+  <script src="js/lintels.js"></script>
+  <script src="js/journey.js"></script>
+  <script src="js/steel-body.js"></script>
+  <script src="js/steel-impact.js"></script>
+  <script src="js/steel-yard.js"></script>
+  <script src="js/road-distance.js"></script>
+  <script src="js/peaks-distance.js"></script>
+  <script src="js/vault-distance.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -18,6 +18,7 @@ const RUNELIT = {
 const RUNEBED = [hex('#0b0b08'), hex('#14140f'), hex('#1b1b15')];
 /* мелкие руны внутри борозд: у героя заговор «алу лату ауйа» — на удачу и доброе пиво, у владык их имена */
 const TINYRUNE = {
+  s: ['..##', '.##.', '##..', '..##', '.##.', '##..'],
   a: ['##..', '#.#.', '#..#', '##..', '#.#.', '#..#'], l: ['##..', '#.#.', '#..#', '#...', '#...', '#...'], u: ['#...', '##..', '#.#.', '#..#', '#..#', '#..#'], t: ['#...', '##..', '#.#.', '#.#.', '##..', '#...'],
   j: ['..#.', '.#..', '#.#.', '.#.#', '..#.', '.#..'], h: ['#..#', '#..#', '##.#', '#.##', '#..#', '#..#'], r: ['##..', '#.#.', '##..', '#.#.', '#..#', '#..#'], q: ['...', '.#.', '#.#', '#.#', '.#.', '...'],
   n: ['.#.', '.#.', '.##', '##.', '.#.', '.#.'], i: ['#', '#', '#', '#', '#', '#'], g: ['#..#', '#..#', '.##.', '.##.', '#..#', '#..#'], m: ['#...#', '##.##', '#.#.#', '##.##', '#...#', '#...#'],
@@ -95,9 +96,9 @@ const pour = (v, to, dt, up, len) => to < v ? Math.max(to, v - 900 / len * dt) :
 function slabView(H, S, cracks) { H.cold = true; H.late = 0; H.S = S; H.cracks = cracks; H.cv = document.createElement('canvas'); H.cv.width = S.w; H.cv.height = S.h; H.g = H.cv.getContext('2d'); H.im = new ImageData(new Uint8ClampedArray(S.img.d.buffer), S.w, S.h); }
 /* трещины ложатся поверх камня: пока до них доходит свет, светятся; потом камень возвращается на место */
 function seep(H, L, dt, o) {
-  const S = H.S, { d } = S.img, w = S.w, t = H.t; for (const c of H.cracks) { const open = o.all || L < c.s + .09 && L > 0 ? 1 : 0; c.open = clamp(c.open + (open ? 7 : -1.1) * dt, 0, 1); const n = rn(c.open * c.p.length); if (!n) continue; const lit = L > c.s, k = lit ? 5.2 + Math.sin(t * 9 + c.s * 40) * .8 + (o.beat || 0) * 1.4 : 0;
-    for (let j = 0; j < n; j++) { const i = c.p[j]; if (lit) for (const q of [i - 1, i + 1]) if (S.stone.d[q] !== INK && !S.ch[q]) d[q] = mix(d[q], RUNELIT.hp[4], .4); d[i] = lit ? RUNELIT.hp[clamp(rn(k - j * .25), 2, 7)] : RUNEBED[0]; }
-    if (lit && n === c.p.length) { c.drip -= dt * (o.low ? 5 : 2.6); if (c.drip < 0) { c.drip = rnd(.6, 1.4); const i = c.p[n - 1]; spark3(H, i % w, i / w | 0, rnd(-3, 3), rnd(-20, -11), RUNELIT.hp, rnd(.7, 1.3), { sway: rnd(3, 7) }); } } }
+  const S = H.S, { d } = S.img, w = S.w, t = H.t, color = o.color || RUNELIT.hp; for (const c of H.cracks) { const open = o.all || L < c.s + .09 && L > 0 ? 1 : 0; c.open = clamp(c.open + (open ? 7 : -1.1) * dt, 0, 1); const n = rn(c.open * c.p.length); if (!n) continue; const lit = L > c.s, k = lit ? 5.2 + Math.sin(t * 9 + c.s * 40) * .8 + (o.beat || 0) * 1.4 : 0;
+    for (let j = 0; j < n; j++) { const i = c.p[j]; if (lit) for (const q of [i - 1, i + 1]) if (S.stone.d[q] !== INK && !S.ch[q]) d[q] = mix(d[q], color[4], .4); d[i] = lit ? color[clamp(rn(k - j * .25), 2, 7)] : RUNEBED[0]; }
+    if (lit && n === c.p.length) { c.drip -= dt * (o.low ? 5 : 2.6); if (c.drip < 0) { c.drip = rnd(.6, 1.4); const i = c.p[n - 1]; spark3(H, i % w, i / w | 0, rnd(-3, 3), rnd(-20, -11), color, rnd(.7, 1.3), { sway: rnd(3, 7) }); } } }
   H.g.putImageData(H.im, 0, 0); for (const c of H.cracks) for (const i of c.p) { d[i] = S.stone.d[i]; for (const q of [i - 1, i + 1]) if (!S.ch[q]) d[q] = S.stone.d[q]; }
 }
 /* свет обновляется через кадр: у героя в нечётный, у владыки в чётный. Глазу всё равно, а телефону вдвое легче */
@@ -115,7 +116,17 @@ function drawHeroStone(X, Y, dt) {
     S.live([null, { L: H.hp, C: clamp(P.chip / maxHp(), 0, 1), T: RUNELIT.hp, E: RUNELIT.ember, len: hl, flow: 13, glow: beat * 1.6, warm: P.rally > 0 ? .35 + Math.sin(t * 16) * .9 : 0 }, { L: spent ? Math.max(H.st, .001) : H.st, C: 0, T: spent && Math.sin(t * 22) > 0 ? RUNELIT.str : RUNELIT.st, E: RUNELIT.st, len: sl, flow: 20, glow: spent ? .6 : 0, warm: 0 }, { L: full ? 2 : H.str, C: 0, T: RUNELIT.str, E: RUNELIT.str, len: 22, flow: 0, glow: full ? 1 + Math.sin(t * 5.2) * .9 : half ? .5 + Math.sin(t * 3.1) * .35 : 0, warm: 0, rune: true }], dl, t);
     seep(H, H.hp, dl, { beat, low, all: P.state === 'die' });
   }
-  g.drawImage(H.cv, X, Y);
+  if (G.inBoss && LAND.north) {
+    const a=g.globalAlpha,view=sagaLordArt.stoneView(X,Y,S,dt);
+    g.globalAlpha*=view;
+    g.drawImage(H.cv,X,Y);
+    if(view<.99){
+      // Верхняя грань красной жилы остаётся различима даже на фоне огня.
+      g.globalAlpha=a*(1-view)*.84;
+      g.drawImage(H.cv,HEROX,HPY+1,hl,2,X+HEROX,Y+HPY+1,hl,2);
+    }
+    g.globalAlpha=a;
+  } else g.drawImage(H.cv, X, Y);
   if (full && Math.random() < dt * 13) spark3(H, rnd(6, 18), rnd(6, 24), rnd(-4, 4), rnd(-24, -10), RUNELIT.str, rnd(.4, .9), { sway: 4 });
   if (H.hp < hp - .01) for (let i = 0; i < 2; i++) if (Math.random() < dt * 40) spark3(H, HEROX + H.hp * hl, HPY + rnd(0, 8), rnd(4, 26), rnd(-16, 12), RUNELIT.str, rnd(.2, .45));
   sparks3(H, X, Y, dt); H.low = Y + S.h;
@@ -162,18 +173,22 @@ function splinter3(S, seed) {
   for (let i = 0; i + 1 < cuts.length; i++) { const a = Math.max(0, Math.min(...jag[i])), z = Math.min(S.w, Math.max(...jag[i + 1])), b = new Buf(z - a, S.h); for (let y = 0; y < S.h; y++) for (let x = jag[i][y]; x < jag[i + 1][y]; x++) { const c = S.img.get(x, y); if (c) b.set(x - a, y, i && x === jag[i][y] || i + 2 < cuts.length && x === jag[i + 1][y] - 1 ? INK : c); } out.push({ cv: b.canvas(), a, w: z - a, d: .3 + r() * .75, v: -16 - r() * 30, k: (r() - .5) * 34, r: (r() - .5) * 5 }); }
   return out;
 }
-function drawLordStone(b, dt) {
-  const side = !V.touch && hasCells() && V.land ? 82 : V.barL, bw = Math.min(V.barR - side - 28, 246), H = BS, who = LORDSAY.find(q => (b.title || 'Хрунгнир').startsWith(q[0]))?.[1] || 'alulatu', key = bw + who;
+function drawLordStone(b, dt, panel = null) {
+  const side = !V.touch && hasCells() && V.land ? 82 : V.barL, bw = panel?.bw ?? Math.min(V.barR - side - 28, 246), H = panel?.stone || BS, who = panel?.runes || LORDSAY.find(q => (b.title || 'Хрунгнир').startsWith(q[0]))?.[1] || 'alulatu', key = bw + who;
   if (H.b !== b || H.key !== key) { const S = lordSlab(bw, who); slabView(H, S, seams3(S, 14, bw, 4, 31, 34)); if (H.b !== b) { H.hp = 0; H.was = 1; H.out = 0; H.sparks = []; } H.b = b; H.key = key; H.bits = null; }
-  const S = H.S, t = H.t += dt, x = clamp((V.w - S.w) / 2 | 0, side, Math.max(side, V.barR - S.w)), y = V.land ? V.h - LORDH - 3 : Math.max(58, HS.low + (G.shelf ? 28 : 14)), hp = clamp(b.hp / b.hpMax, 0, 1); H.at = G.t; H.low = y + S.h; const down = b.state === 'kneel' || b.mini && b.state === 'stun', pk = b.dead ? 0 : down ? 1 : b.mini ? leanOf(b) : clamp(1 - b.poise / b.poiseMax, 0, 1);
-  if (hp < H.was - .0015) { const n = clamp((H.was - hp) * 160, 2, 14); for (let i = 0; i < n; i++) spark3(H, 14 + lerp(hp, H.was, Math.random()) * bw, 4 + rnd(1, 7), rnd(-26, 26), rnd(-52, -6), RUNELIT.hp, rnd(.3, .7), { g: 190 }); } H.was = hp;
+  const S = H.S, t = H.t += dt, x = panel?.x ?? clamp((V.w - S.w) / 2 | 0, side, Math.max(side, V.barR - S.w)), y = panel?.y ?? (V.land ? V.h - LORDH - 3 : Math.max(58, HS.low + (G.shelf ? 28 : 14))), hp = clamp(b.hp / b.hpMax, 0, 1); H.at = G.t; H.low = y + S.h; const down = b.state === 'kneel' || b.mini && b.state === 'stun', pk = b.dead ? 0 : down ? 1 : b.mini ? leanOf(b) : clamp(1 - b.poise / b.poiseMax, 0, 1);
+  if (hp < H.was - .0015) { const n = clamp((H.was - hp) * 160, 2, 14); for (let i = 0; i < n; i++) spark3(H, 14 + lerp(hp, H.was, Math.random()) * bw, 4 + rnd(1, 7), rnd(-26, 26), rnd(-52, -6), panel?.color || RUNELIT.hp, rnd(.3, .7), { g: 190 }); } H.was = hp;
   H.hp = pour(H.hp, hp, dt, 190, bw); H.pk += clamp(pk - H.pk, -3 * dt, 5 * dt); const hot = down ? 1.4 + Math.sin(t * 9) : H.pk > .72 ? .5 + Math.sin(t * 16) * .9 : 0;
-  const dl = relit(H, 0, dt); if (dl) { S.live([null, { L: H.hp, C: clamp(b.barHp / b.hpMax, 0, 1), T: RUNELIT.hp, E: RUNELIT.ember, len: bw, flow: 9, glow: 0, warm: 0 }, { L: H.pk > .02 ? H.pk : 0, C: 0, T: RUNELIT.str, E: RUNELIT.str, len: bw * .31, flow: 24, glow: hot, warm: 0, rune: true }], dl, t); seep(H, H.hp, dl, { all: b.dead }); }
+  const dl = relit(H, 0, dt); if (dl) { S.live([null, { L: H.hp, C: clamp(b.barHp / b.hpMax, 0, 1), T: panel?.color || RUNELIT.hp, E: panel?.ember || RUNELIT.ember, len: bw, flow: 9, glow: 0, warm: 0 }, { L: H.pk > .02 ? H.pk : 0, C: 0, T: RUNELIT.str, E: RUNELIT.str, len: bw * .31, flow: 24, glow: hot, warm: 0, rune: true }], dl, t); seep(H, H.hp, dl, { all: b.dead, color: panel?.color }); }
   if (b.dead) { /* хозяин пал: камень раскалывается по трещинам и осыпается */
     H.out += dt; if (!H.bits && H.out > .34) H.bits = splinter3(S, 7); if (!H.bits) g.drawImage(H.cv, x + rn(Math.sin(t * 80) * .7), y);
     for (const q of H.bits || []) { const u = Math.max(0, H.out - .3 - q.d); if (!u) { g.drawImage(q.cv, x + q.a + rn(Math.sin(t * 70 + q.a) * .6 * smooth(H.out * 2)), y); continue; } g.globalAlpha = clamp(1.3 - u * 1.5, 0, 1); g.save(); g.translate(x + q.a + q.w / 2 + q.k * u, y + S.h / 2 + q.v * u + 230 * u * u); g.rotate(Math.round(q.r * u * 8) / 8); g.drawImage(q.cv, -q.w / 2 | 0, -S.h >> 1); g.restore(); } g.globalAlpha = 1;
   } else g.drawImage(H.cv, x, y);
-  if (!b.dead) elRow(b, x + S.w / 2, V.land ? y - 3 : y + S.h + 14); sparks3(H, x, y, dt); const ty = y - 12; if (H.out < .5) { drawText(g, b.title || 'Хрунгнир, Каменное Сердце', x + 6, ty); if (G.t - b.dmgT < 1.5) drawText(g, b.lastDmg, x + S.w - 6, ty, CREAM, 1); }
+  if(!b.dead&&b.saga&&LORD_WORDS[b.saga]){
+    lordCaption(b,x,y,S.w,panel?.label||b.title,panel?.ink||CREAM,panel);
+    sparks3(H,x,y,dt);return;
+  }
+  if (!b.dead) elRow(b, x + S.w / 2 + (panel?.elShift || 0), panel?.elY ?? (V.land ? y - 3 : y + S.h + 14)); sparks3(H, x, y, dt); const ty = y - 12; if (H.out < .5) { drawText(g, panel?.label || b.title || 'Хрунгнир, Каменное Сердце', x + 6, ty, panel?.ink || CREAM); if (G.t - b.dmgT < 1.5 && !panel?.short) drawText(g, b.lastDmg, x + S.w - 6, ty, CREAM, 1); }
 }
 
 /* ---------- большие руны: на камнях у очага и в воздухе над боем ---------- */
@@ -237,10 +252,15 @@ function drawStats() {
 }
 function runeSay(t) { $('rune-say').textContent = t; }
 const kindle3 = lv => Math.min(1, .1 + .9 * lv / STEEPS);
-function openAltar() { for (const k in ALTAR) { ALTAR[k].L = ALTAR[k].T = 0; ALTAR[k].wait = .15; } runeSay(G.embers >= lvCost() ? 'Отдай угли руне: свет пойдёт дальше по резьбе.' : 'Углей пока мало. Руны подождут: они каменные.'); }
+function openAltar() { for (const k in ALTAR) { ALTAR[k].L = ALTAR[k].T = 0; ALTAR[k].wait = .15; }
+  if(courtSeals()&&refugeHere('gudrun'))runeSay('Печати владык · '+courtSeals()+'. Гудрун поднимет ступень без углей.');
+  else if(!courtThread()&&G.embers>=180&&lvTotal()>=2)runeSay('За 180 углей Уна вышьет во Дворе алую нить. Парирование будет лечить.');
+  else runeSay(G.embers >= lvCost() ? 'Отдай угли руне, и свет пойдёт дальше по резьбе.' : 'Углей пока мало. Руны подождут, они каменные.');
+}
 function feedRune(k) {
   const A = ALTAR[k], c = lvCost(); if (G.embers < c) { snd('no'); A.shake = .34; runeSay(`Не хватает углей: ещё ${c - G.embers}. ${RUNESAY[k][0]}.`); return; }
-  G.embers -= c; G.lv[k]++; P.hp = P.chip = maxHp(); P.st = maxSt(); snd('level'); FX.embers(P.x, P.y - 20, 20, 60); G.risen = [...new Set([...(G.risen || []), k])]; saveGame(); drawStats(); runeSay(RUNESAY[k][1][(G.lv[k] - 1) % 3]); A.wait = G.calm ? 0 : .42; flyEmbers(A.cv, k);
+  const [,name,read]=STATS.find(q=>q[0]===k),before=read();
+  G.embers -= c; G.lv[k]++; P.hp = P.chip = maxHp(); P.st = maxSt(); snd('level'); FX.embers(P.x, P.y - 20, 20, 60); G.risen = [...new Set([...(G.risen || []), k])]; saveGame(); drawStats(); runeSay(name+' '+before+' → '+read()+'. '+RUNESAY[k][1][(G.lv[k] - 1) % 3]); A.wait = G.calm ? 0 : .42; flyEmbers(A.cv, k);
 }
 /* угли перелетают от счёта к руне по дуге */
 function flyEmbers(to, k) {

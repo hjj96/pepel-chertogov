@@ -54,7 +54,7 @@ const LEDGES = [
 const ledge = id => LEDGES.find(l => l.id === id), LIP = 5;
 /* провалы: внизу колья, упасть — значит погибнуть. deep — на какой глубине острия */
 const PITS = [{ id: 'moat', x0: 1028, x1: 1076, deep: 48 }, { id: 'bridge', x0: 1582, x1: 1638, deep: 66 }, { id: 'fall', x0: 2276, x1: 2328, deep: 52 }], PIT = PITS[1];
-const here = p => p.h === undefined || Math.abs(p.h + P.y) < 96, rim = p => p.h === undefined ? -heightAt(p.x0) : -p.h;
+const here = p => !(p.lava && (p.ice || p.grate)) && (p.h === undefined || Math.abs(p.h + P.y) < 96), rim = p => p.h === undefined ? -heightAt(p.x0) : -p.h;
 const pitAt = x => PITS.find(p => x > p.x0 && x < p.x1 && here(p)), inPit = x => !!pitAt(x), voidAt = x => { const p = pitAt(x); return !!p && !p.mire; }, /* трясина держит, пока не засосёт */ nearPit = (x, m = 0) => PITS.some(p => x > p.x0 - m && x < p.x1 + m && here(p));
 /* провал между двумя точками, ближний к первой; место у края, если точка над провалом */
 /* куда падает мелочь: на землю, а над провалом — на его дно */

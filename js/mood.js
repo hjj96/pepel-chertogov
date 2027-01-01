@@ -26,6 +26,12 @@ const MOODS = {
   star:  { body: { ln: 2, hdx: .8, nod: 6 }, l: ['.##.', '#OO#', 'OOOO', '#OO#'], mouth: 'smile', glint: 1 },
   /* не верит: одна бровь вверх */
   doubt: { body: { ln: -1, hdx: -.6, nod: -3 }, l: ['....', '####', 'OOO#', '####'], r: ['####', '#OO#', '#OO#', '####'] },
+  /* Одна бровь взлетела выше другой, край рта дёрнулся. */
+  scorn: { l: ['..##', '####', 'OOO#', '####'], r: ['##..', '#OO#', '#OO#', '####'], mouth: 'smirk' },
+  /* Щурится поверх щита, стиснул зубы. */
+  grim:  { l: ['#...', '##LL', '#OO#', '####'], mouth: 'grit' },
+  /* Смотрит под ноги. Огонь ушёл под нижнее веко. */
+  grief: { l: ['..##', '####', 'LL##', '#dO#'], mouth: 'frown' },
   /* подмигнул */
   wink:  { l: ['....', '....', 'llll', '....'], r: ['....', '####', '#OO#', '#OO#'], mouth: 'smile', skin: 'l' },
   /* оглушён */
@@ -37,12 +43,15 @@ const MOODS = {
 };
 /* у живых людей глазниц нет: белок лежит прямо на коже, а чувство рисует бровь */
 const SOFTMOOD = {
+  scorn: { l: ['....', '....', '.ll.', '.OO.'], r: ['.ll.', '.OO.', '.OO.', '....'] },
+  grim: { l: ['....', '.l..', '..l.', '.OO.'] },
+  grief: { l: ['....', '..l.', '.LL.', '.dO.'] },
   calm: { l: ['....', '....', '.OO.', '.OO.'] }, keen: { l: ['....', '....', '.ll.', '.OO.'] }, mad: { l: ['....', '.l..', '.Ol.', '.OO.'] }, fury: { l: ['....', '.l..', '.Ol.', '.OO.'] }, wow: { l: ['.ll.', '.OO.', '.OO.', '.OO.'] },
   fear: { l: ['..l.', '.OO.', '.lO.', '.OO.'] }, pain: { l: ['....', '.l..', '..l.', '.l..'] }, sad: { l: ['....', '..l.', '.lO.', '.OO.'] }, tired: { l: ['....', '....', '.LL.', '.OO.'] }, glad: { l: ['....', '....', '.OO.', '.ll.'] },
   star: { l: ['....', '.OO.', 'OOOO', '.OO.'] }, doubt: { l: ['....', '....', '.ll.', '.OO.'], r: ['.ll.', '....', '.OO.', '.OO.'] }, wink: { l: ['....', '....', '.ll.', '....'], r: ['....', '....', '.OO.', '.OO.'] }, dizzy: { l: ['....', '....', '.Ol.', '.lO.'] }, shut: { l: ['....', '....', '.ll.', '....'] }, dim: { l: ['....', '....', '.LL.', '.OO.'] },
 };
 /* рот у героя — тёмная черта 4 точки. Улыбка и оскал — в одну-две точки, больше не нужно */
-const MOUTHS = { grit: ['kwwk'], smile: ['k..k', '.kk.'], frown: ['.kk.', 'k..k'], o: ['.kk.', '.kk.'], pant: ['kkkk', '.rr.'] };
+const MOUTHS = { smirk: ['...k', 'kkk.'], grit: ['kwwk'], smile: ['k..k', '.kk.'], frown: ['.kk.', 'k..k'], o: ['.kk.', '.kk.'], pant: ['kkkk', '.rr.'] };
 /* у кого ярость не рыжая */
 const HOTEYE = { runeking: hex('#f2dcff'), rking: hex('#f2dcff'), mkHelm: hex('#e6c8ff'), mkBand: hex('#e6c8ff'), mkMaid: hex('#e6c8ff'), mkOld: hex('#e6c8ff'), mkHood: hex('#e6c8ff'), mkHus: hex('#e6c8ff'), ashen: hex('#ffe9a0') };
 /* face — строка «настроение,взгляд вбок,взгляд вверх» */
@@ -61,7 +70,7 @@ function moodFace(b, name, mark, face, hot) {
   /* рот: ищем тёмную черту в три точки и длиннее — у черепов её нет, у них улыбка своя */
   const T = MOUTH[name], R = M.mouth && MOUTHS[M.mouth]; if (T && R && !T[3]) {
     const my = T[0], H = F.bare; let x0 = -1, n = 0; for (let x = T[1] - 1; x <= T[2] + 1; x++) if (H.get(x, my) === K) { if (x0 < 0) x0 = x; n++; } else if (x0 >= 0) break;
-    if (n >= 3) { const dy = M.mouth === 'smile' ? -1 : 0, set = (x, y, c) => { const [X, Y] = mark(x, y); b.set(X, Y, c); }; for (let q = 0; q < n; q++) set(x0 + q, my, H.get(x0 - 1, my)); R.forEach((r, j) => { for (let q = 0; q < 4; q++) { const c = r[q]; if (c !== '.') set(x0 + q + (n > 4 ? 1 : 0), my + j + dy, c === 'k' ? K : c === 'w' ? hex('#efe6d2') : hex('#a8433a')); } }); }
+    if (n >= 3) { const dy = M.mouth === 'smile' || M.mouth === 'smirk' ? -1 : 0, set = (x, y, c) => { const [X, Y] = mark(x, y); b.set(X, Y, c); }; for (let q = 0; q < n; q++) set(x0 + q, my, H.get(x0 - 1, my)); R.forEach((r, j) => { for (let q = 0; q < 4; q++) { const c = r[q]; if (c !== '.') set(x0 + q + (n > 4 ? 1 : 0), my + j + dy, c === 'k' ? K : c === 'w' ? hex('#efe6d2') : hex('#a8433a')); } }); }
   }
   return out;
 }

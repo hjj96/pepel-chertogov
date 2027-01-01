@@ -81,7 +81,7 @@ function layerAt(x, y, fold, add = 0) {
 
 /* ---------- разрез ---------- */
 function mineCut(f, M) {
-  const w = f.w, H = f.h, { rock, own } = M, { ox, oy } = nearestAir(rock, w, H), r = MINE.rock, s = MINE.stone, cu = MINE.copper, skin = ['lode', ...MINEROOMS.map(q => q.skin)], fold = new Float32Array(w); for (let x = 0; x < w; x++) fold[x] = foldAt(x); M.far = new Uint8Array(w * H);
+  const w = f.w, H = f.h, { rock, own } = M, { ox, oy } = nearestAir(rock, w, H), r = MINE.rock, s = MINE.stone, cu = MINE.copper, skin = ['lode', ...(M.rooms || MINEROOMS).map(q => q.skin)], fold = new Float32Array(w); for (let x = 0; x < w; x++) fold[x] = foldAt(x); M.far = new Uint8Array(w * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (!rock[i]) continue; const a = ox[i], b = oy[i], d = a === 9999 ? 255 : Math.sqrt(a * a + b * b); M.far[i] = Math.min(255, d); let deep = 0;
     if (d > 20) { deep = layerAt(x, y, fold[x], d > 120 ? -.6 : 0); const q = facet(x + (vnoise(x / 19, y / 19, 401) - .5) * 16, y, 72, 46, 403); if (q.e < .035) deep = mix(deep, MINE.deep, .55); else if (q.v < -.28 && q.e < .1) deep = mix(deep, r[6], .1); if (d > 46) { f.d[i] = deep; continue; } }

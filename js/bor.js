@@ -217,7 +217,7 @@ const YULF = new Folk({ who: 'yulf', x: 1220, name: 'Ульф', side: -1, tall: 
 
 /* ---------- кто где ---------- */
 function woodFoes() {
-  layTraps(); layPosts(); P.held = null; const F = [new Levy(312, { green: true }), new Corbie(337, { high: 133 }), new Corbie(822, { high: 97 }), new Levy(640), new Draugr(812, { look: 'draugrMane' }), new Archer(1004, { ledge: ledge('nest') }), new Levy(990), new Levy(1578, { sight: 170 }), new Torcher(1612, { sight: 190 }), new Boar(1700), new Wisp(1700, { high: 34 }), new SleepTroll(1846), new Wisp(1990, { high: 40 }), new Warg(2128, { look: 'grey' }), new Warg(2172, { look: 'brown' }), new Packlord(2216)];
+  layTraps(); layPosts(); P.held = null; const F = [new Levy(312, { green: true }), new Corbie(337, { high: 133 }), new Corbie(822, { high: 97 }), new Levy(640), new Draugr(812, { look: 'draugrMane' }), new Archer(1004, { ledge: ledge('nest') }), new Levy(990), new Levy(1368, { sight: 125 }), new Torcher(1732, { sight: 104, face: 1 }), new Boar(1700), new Wisp(1700, { high: 34 }), new SleepTroll(1846), new Wisp(1990, { high: 40 }), new Warg(2128, { look: 'grey' }), new Warg(2172, { look: 'brown' }), new Packlord(2216)];
   if (!G.bossDead) F.push(new Seahrimnir(2904, { prize: [['tusk', 1]] })); return F;
 }
 const woodPrompt = () => offerPrompt() || stewPrompt() || ulfPrompt();

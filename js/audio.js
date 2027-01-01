@@ -32,7 +32,7 @@ const AU = {
   suspend(v) { if (this.ctx) (v ? this.ctx.suspend() : this.ctx.resume()).catch(() => {}); },
   out(o) { const c = this.ctx, g = c.createGain(); let t = g; if (o.pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = clamp(o.pan, -.8, .8); g.connect(p); t = p; } t.connect(o.bus || this.sfx); if (o.echo) { const e = c.createGain(); e.gain.value = o.echo; t.connect(e); e.connect(this.echo); } return g; },
   env(g, t, v, a, d) { g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(Math.max(.0002, v), t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); },
-  n(o) { const c = this.ctx, t = (o.at || c.currentTime) + (o.dl || 0), s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.out(o); s.buffer = this.noise; s.loop = true; f.type = o.type || 'bandpass'; f.Q.value = o.q || .8; f.frequency.setValueAtTime(o.f * this.k, t); if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2 * this.k, t + (o.ft || o.d)); this.env(g, t, o.v, o.a || .004, o.d); s.connect(f); f.connect(g); s.start(t, Math.random()); s.stop(t + o.d + (o.a || 0) + .05); },
+  n(o) { const c = this.ctx, t = (o.at || c.currentTime) + (o.dl || 0), s = c.createBufferSource(), f = c.createBiquadFilter(), g = this.out(o); s.buffer = this.noise; s.loop = true; f.type = o.type || 'bandpass'; f.Q.value = o.q || .8; f.frequency.setValueAtTime(o.f * this.k, t); if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2 * this.k, t + (o.ft || o.d)); this.env(g, t, o.v, o.a || .004, o.d); s.connect(f); f.connect(g); s.start(t, o.offset ?? Math.random()); s.stop(t + o.d + (o.a || 0) + .05); },
   o(o) { const c = this.ctx, t = (o.at || c.currentTime) + (o.dl || 0), s = c.createOscillator(), g = this.out(o); s.type = o.w || 'sine'; s.frequency.setValueAtTime(o.f * this.k, t); if (o.f2) s.frequency.exponentialRampToValueAtTime(o.f2 * this.k, t + (o.ft || o.d)); if (o.det) s.detune.value = o.det; this.env(g, t, o.v, o.a || .003, o.d); let h = s; if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; s.connect(f); h = f; } if (o.trem) { const m = c.createGain(), l = c.createOscillator(), lg = c.createGain(); m.gain.value = .6; l.frequency.value = o.trem; lg.gain.value = .4; l.connect(lg); lg.connect(m.gain); l.start(t); l.stop(t + o.d + .1); h.connect(m); h = m; } h.connect(g); s.start(t); s.stop(t + o.d + (o.a || 0) + .05); },
   /* имя, громкость, панорама */
   play(name, v = 1, pan = 0) { if (!this.ctx || !this.on || v <= .02 || this.ctx.state !== 'running') return; this.k = 1 + (Math.random() * 2 - 1) * (VARY[name] || 0); try { SFX[name](v * (LOUD[name] || 1), pan, this); } catch (e) {} this.k = 1; },
@@ -48,6 +48,189 @@ const AU = {
     while (this.next < c.currentTime + .25) { const d = MUSIC[this.mode](this, this.next, this.step++); this.next += d; }
   },
 };
+
+/* Частота и спад толчка, частота атаки, затем собственный призвук оружия.
+   o(Гц, мс, сила, задержка, конечная частота, время скольжения),
+   n(от, до, мс, сила, задержка, добротность). Слышны и при смене цели. */
+const STEEL_TIMBRES = {
+  __proto__: null,
+  sword:    [103, 226, 3800, (o, n, q) => {
+    n(4800, 1550, 145, .54, 7);
+    if (!q.thrust) {
+      n(1550, 5790, 345, .61, 26, 2.4, 36);
+      o(2410, 264, .073, 53, 1620, 117);
+    }
+  }],
+  spear:    [117, 192, 4460, (o, n) => { o(526, 93, .26, 10, 391); n(1900, 570, 84, .64, 32, 2.4); }],
+  axe:      [ 73, 354, 2450, (o, n) => { n(1640, 560, 97, .87, 22); o(303, 149, .4, 17, 137, 34); }],
+  brand:    [ 91, 254, 3300, (o, n) => { o(1368, 205, .1, 6); n(3600, 5400, 207, .31, 28); }, 'fire'],
+  hatchet:  [124, 160, 3130, (o, n, q) => { o(q.linked ? 766 : 633, 89, .22, 7, 486); n(2940, 1210, 72, .68, 23); }],
+  great:    [ 69, 377, 2940, (o, n) => { n(3800, 540, 254, .71, 8); o(833, 467, .105, 12); o(1367, 341, .067, 18); }],
+  seax:     [146, 118, 5320, (o, n) => { n(5900, 2380, 66, .64, 4); n(1500, 960, 56, .47, 31, 2); }],
+  heart:    [ 55, 457, 1490, (o, n) => { o(117, 396, .48, 47, 38, 56); n(1180, 390, 246, .71, 27); }],
+  flail:    [ 78, 285, 2170, (o, n) => { for (const t of [16, 43, 62]) { o(1050 + 26 * t, 97, .124, t); n(3770, 2990, 39, .33, t); } }],
+  maul:     [ 51, 498, 1750, (o, n) => { o(253, 215, .47, 9, 114, 39); o(574, 327, .118, 23); n(710, 235, 219, .95, 31); }],
+  harpoon:  [ 93, 264, 3950, (o, n) => { o(919, 146, .165, 7, 830); n(910, 3370, 132, .69, 38, 1.4); }],
+  hook:     [112, 213, 4310, (o, n) => { n(1440, 5160, 198, .63, 16, 2); o(1830, 161, .11, 34, 1380); }],
+  glaive:   [ 86, 291, 3510, (o, n) => { n(3320, 760, 271, .54, 14); o(468, 127, .19, 32, 349); }],
+  bow:      [134, 169, 3280, (o, n) => { o(559, 183, .175, 14, 346, 55); n(1410, 640, 74, .41, 12); }],
+  surt:     [ 62, 417, 2630, (o, n) => { o(492, 393, .138, 11); n(470, 1640, 415, .86, 31, .75); }, 'fire'],
+  bolt:     [101, 218, 4610, (o, n) => { n(5120, 1160, 62, .68, 12); o(2156, 117, .12, 21, 1078); }, 'storm'],
+  anchor:   [ 45, 547, 1340, (o, n) => { o(324, 501, .18, 8); o(769, 249, .115, 64); n(1310, 440, 215, .89, 46); }, 'ice'],
+  saw:      [ 98, 214, 2910, (o, n, q) => {
+    const open = q.open ?? (typeof SAW !== 'undefined' && SAW.form);
+    if (open) for (let i = 0; i < 5; i++) n(3680 - i * 385, 1290, 45, .68 - i * .06, 9 + i * 14, 1.6);
+    else { n(2270, 870, 84, .74, 11); o(968, 101, .19, 25, 649); }
+  }],
+  dawn:     [ 96, 238, 4060, (o, n) => { o(1568, 397, .093, 11); o(2349, 357, .068, 33); n(1800, 4200, 159, .33, 17); }],
+  winter:   [ 66, 369, 2580, (o, n) => { n(2360, 870, 109, .83, 16); o(888, 274, .114, 28); }, 'ice'],
+  scythe:   [ 95, 237, 4330, (o, n) => { n(5360, 1060, 232, .57, 8); n(2110, 4850, 142, .36, 58, 2); }],
+  spine:    [109, 207, 3580, (o, n) => { for (const t of [6, 19, 36, 57]) o(1440 - 15 * t, 58, .205, t, 390); n(3200, 930, 161, .51, 11); }],
+  moon:     [104, 243, 4170, (o) => { o(1175, 490, .106, 22); o(1182, 455, .083, 22); }, 'ice'],
+  sun:      [ 82, 298, 3620, (o, n) => { o(785, 382, .133, 16); n(1180, 3690, 237, .46, 37); }, 'fire'],
+  roses:    [136, 151, 5060, (o, n) => { n(4160, 1790, 78, .58, 8); n(2470, 990, 86, .51, 27); }],
+  bell:     [ 83, 274, 2090, (o) => { o(348, 844, .184, 11); o(713, 683, .124, 12); o(941, 493, .072, 12); }],
+  fangs:    [151, 121, 5610, (o, n) => { n(5080, 1270, 52, .69, 4); o(2590, 67, .104, 15, 1960); }],
+  ladle:    [161, 152, 2570, (o) => { o(815, 287, .214, 5, 771); o(1496, 332, .139, 5); o(2330, 200, .082, 6); }],
+  staff:    [108, 230, 2680, (o) => { o(659, 267, .135, 9); o(988, 246, .1, 38); }],
+  kingsword:[ 76, 329, 3090, (o, n) => { o(585, 475, .135, 12); o(1749, 352, .078, 33); n(3840, 1380, 196, .49, 16); }],
+  firestaff:[ 74, 321, 2280, (o, n) => { n(550, 185, 265, .99, 18); o(195, 176, .34, 26, 54, 56); }, 'fire'],
+  icestaff: [127, 188, 4810, (o, n) => { o(2297, 307, .09, 8); n(2720, 1200, 102, .49, 39); }, 'ice'],
+  stormstaff:[91, 239, 5130, (o, n) => { o(184, 171, .26, 18, 53); n(4650, 731, 135, .63, 9); }, 'storm'],
+  windstaff:[ 87, 266, 1870, (o, n) => { n(1410, 380, 362, .73, 16, .64); }, 'wind'],
+  crossbow: [102, 210, 3890, (o, n) => { n(2130, 660, 63, .76, 11); o(766, 126, .177, 19, 542); }],
+  bare:     [119, 204, 1240, (o, n) => { n(890, 330, 123, .79, 3); o(279, 93, .22, 9, 133); }],
+};
+
+/* Суммируем слои перед панорамой. Мягкое ограничение пиков действует
+   только на удары и оставляет запас под замах, голоса и музыку. */
+function steelMixer(c) {
+  if (AU.steel?.ctx !== c) {
+    const bus = c.createWaveShaper();
+    bus.curve = Float32Array.from({ length: 1025 }, (_, i) => .87 * Math.tanh((i - 512) / 435));
+    bus.oversample = '2x';
+    bus.connect(AU.sfx);
+    AU.steel = { ctx: c, bus, recent: [], seed: 89173 };
+  }
+  return AU.steel;
+}
+function steelSound(q = {}) {
+  const c = AU.ctx;
+  if (!AU.on || !c || c.state !== 'running') return;
+  const placed = Number.isFinite(q.x);
+  const volume = clamp(q.volume ?? 1, 0, 1.2) * (placed ? volOf(q.x) : 1);
+  if (!(volume > .02)) return;
+  const at = c.currentTime, material = q.material || 'flesh';
+  const mix = steelMixer(c), hits = mix.recent;
+  while (hits.length && at - hits[0].at >= .055) hits.shift();
+  if (hits.length >= 3 || hits.some(h => h.material === material && at - h.at < .026)) return;
+  const crowd = hits.length > 0;
+  const gain = [1, .53, .34][hits.length] * (q.own ? .49 : 1);
+  hits.push({ at, material });
+
+  /* Шум и небольшой разброс высоты не сдвигают случайные числа боя. */
+  const rand = () => (mix.seed = (Math.imul(mix.seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const force = clamp(Number.isFinite(q.force) ? q.force : 1, .4, 3);
+  const pitch = .954 + rand() * .092 + (q.linked ? .05 : 0) - (q.heavy ? .045 : 0) - (q.charge || 0) * .056;
+  const knife = q.id === 'seax' || q.id === 'fangs' || q.id === 'roses';
+  const pace = (q.linked || crowd ? .7 : 1) * (knife ? .67 : 1);
+  const stretch = (.86 + force * .14) * pace * (q.heavy ? 1.11 : 1);
+  const pan = placed ? panOf(q.x) : 0;
+  const bus = AU.out({ pan, bus: mix.bus });
+  bus.gain.value = volume * gain * (.75 + .25 * Math.sqrt(force)) * (pan && c.createStereoPanner ? 1 : Math.SQRT1_2);
+  const o = (f, d, v, dl = 0, end = f, glide = d, w = 'sine') => AU.o({
+    bus, at, w, f: f * pitch, f2: end * pitch, ft: glide * .001, v, dl: dl * pace * .001, a: .0018, d: d * stretch * .001
+  });
+  const n = (f, end, d, v, dl = 0, res = 1.1, attack = .8) => AU.n({
+    bus, at, f: f * pitch, f2: end * pitch, ft: d * .00027, q: res, v: v * 1.35, dl: dl * pace * .001,
+    a: attack * .001, d: d * stretch * .001, offset: rand()
+  });
+  const [base, decay, edge, voice, element] = STEEL_TIMBRES[q.id] || STEEL_TIMBRES.sword;
+  const jab = q.thrust || q.shot, blunt = q.blunt || q.id === 'bare';
+  const low = base / (.88 + .12 * force);
+  const mass = clamp((120 - base) / 68, 0, 1);
+  /* Сначала короткий щелчок, затем масса. Второй, более высокий резонанс
+     остаётся слышен и на малом динамике. Укол быстрее гаснет. */
+  n(edge, edge * .58, jab ? 44 : 68, blunt ? .68 : .86);
+  o(low * 2.1, decay * (jab ? .8 : 1), .82, 2, low, 32);
+  o(320 + base, 101, .34, 3, 137 + base, 22, 'triangle');
+  if (q.heavy || q.kill) o(136, 358, .47, 21, 47, 43);
+
+  if (mass > .6 && !crowd) {
+    /* У массивной головки второй толчок приходит уже после щелчка. */
+    o(226 - 66 * mass, 493, .53 * mass, 67, 87 - 34 * mass, 57, 'triangle');
+    n(1270, 289, 417, .83 * mass, 52, .61, 21);
+  }
+  if (material === 'armor') {
+    /* Прогиб пластины, негармоничные моды стали и осевшие кольца. */
+    const ring = knife ? 1.37 : 1.12 - .51 * mass;
+    n(5620 * ring, 2830 * ring, 82, .91);
+    o(783 * ring, knife ? 98 : 302, .14 + mass * .17, 3, 761 * ring);
+    o(1387 * ring, knife ? 185 : 537, .16, 5);
+    o(2241 * ring, knife ? 139 : 394, .136 - .062 * mass, 4);
+    if (crowd) return;
+    if (mass > .6) {
+      /* Над гулом головки коротко отзывается сама сталь. */
+      o(1531, 352, .144 * mass, 21);
+      o(2467, 243, .107 * mass, 22);
+    }
+    o(3549 * ring, 186, .097, 3);
+    n(2740 * ring, 5660 * ring, 187, .42, 11, 1.6, 12);
+    for (const t of knife ? [28] : [28, 53, 76, 115]) {
+      const dt = t + rand() * 16;
+      n((4100 + rand() * 1680) * ring, 2100 * ring, 72, .57 - .0025 * t, dt);
+      o((1820 + rand() * 1720) * ring, 125, .126 - .00055 * t, dt);
+    }
+  } else if (material === 'shield') {
+    /* Доски и более поздний отскок обода. */
+    n(1430, 619, 136, 1.08, 3, .7);
+    o(316, 219, .38, 4, 301);
+    o(558, 105, .25, 4, 523);
+    if (crowd) return;
+    n(1430, 580, 213, .69, 19, .67, 13);
+    n(2070, 910, 84, .88, 42);
+    o(953, 142, .16, 43, 911);
+    if (!knife) {
+      n(1890, 680, 93, .69, 76 + rand() * 12);
+      o(266, 156, .16, 84, 208);
+    }
+  } else if (material === 'bone') {
+    o(589, 115, .29, 3, 426);
+    for (const t of crowd ? [5] : [5, 23, 49]) {
+      n(2370 + rand() * 1250, 900, 54, .82, t, 1.4);
+      o(710 + rand() * 370, 69, .23, t, 495);
+    }
+  } else if (material === 'stone') {
+    n(4100, 1470, 167, .98, 1, .72);
+    o(466, 107, .27, 8, 297);
+    for (const t of crowd ? [25] : [25, 55, 96]) n(910 + rand() * 1870, 745, 63, .67, t + rand() * 11);
+  } else {
+    /* Мягкая преграда. У лезвия слышно направление среза, у острия —
+       короткий вход и второй приглушённый хлопок. */
+    n(1420, 284, 167, 1.07, 2, .62);
+    if (crowd) return;
+    if (!blunt) {
+      const up = !jab && q.cut < 0;
+      n(up ? 1860 : 3770, up ? 4090 : 930, jab ? 57 : 137, .61, 8);
+      n(1180, 478, 183, .8, jab ? 38 : 25, 1.3, 12);
+      for (const t of knife ? [31, 56] : [36, 61, 93, 123]) {
+        const f = 1140 + rand() * 1730;
+        n(f, f * .37, 57, .81 - .003 * t, t + rand() * 12, 1.65);
+      }
+    }
+    if (q.kill || force > 1.65) for (const t of [16, 43, 62]) n(1860 + rand() * 930, 641, 45, .72, t);
+  }
+  if (crowd) return;
+  voice(o, n, q);
+  if (q.own) return;
+  switch (q.element || element) {
+    case 'fire': n(2590, 5180, 365, .4, 17, .79); n(5150, 2400, 32, .39, 78); break;
+    case 'ice': o(2812, 349, .087, 19); o(3967, 248, .068, 46); n(4780, 2160, 56, .42, 63); break;
+    case 'storm': for (const t of [9, 39, 56]) n(5490, 952, 39, .79, t, .68); break;
+    case 'wind': n(762, 3150, 504, .63, 24, 1.5); break;
+  }
+}
+
 const M = n => 440 * Math.pow(2, (n - 69) / 12);
 const SFX = {
   swing: (v, p, a) => a.n({ f: 700, f2: 2600, d: .13, a: .03, v: .22 * v, pan: p, q: 1.2 }),
@@ -86,7 +269,7 @@ const SFX = {
   /* щит идёт навстречу: короткий толчок воздуха и ремень */
   ward: (v, p, a) => { a.n({ f: 420, f2: 1250, d: .09, a: .015, v: .3 * v, pan: p, q: 1.1 }); a.o({ w: 'triangle', f: 150, f2: 96, d: .07, v: .3 * v, pan: p }); },
   /* тяжёлое в щит: доска, железо, земля */
-  blockBig: (v, p, a) => { a.o({ f: 138, f2: 44, d: .3, v: .8 * v, pan: p }); a.o({ w: 'triangle', f: 236, f2: 110, d: .16, v: .5 * v, pan: p }); a.n({ type: 'lowpass', f: 2400, f2: 300, d: .16, v: .55 * v, pan: p }); for (const f of [380, 905, 1490]) a.o({ w: 'triangle', f, f2: f * .95, d: .3, v: .12 * v, pan: p, echo: .3 }); },
+  blockBig: (v, p, a) => { const bus = steelMixer(a.ctx).bus; a.o({ f: 138, f2: 44, d: .3, v: .8 * v, bus, pan: p }); a.o({ w: 'triangle', f: 236, f2: 110, d: .16, v: .5 * v, bus, pan: p }); a.n({ type: 'lowpass', f: 2400, f2: 300, d: .16, v: .55 * v, bus, pan: p }); for (const f of [380, 905, 1490]) a.o({ w: 'triangle', f, f2: f * .95, d: .3, v: .12 * v, bus, pan: p, echo: .3 }); },
   thrust: (v, p, a) => { a.n({ f: 1300, f2: 4200, d: .09, a: .02, v: .26 * v, pan: p, q: 1.8 }); a.n({ f: 500, f2: 900, d: .1, a: .02, v: .12 * v, pan: p, q: 1 }); },
   /* укол: короткий вход и мокрый след */
   stab: (v, p, a) => { a.n({ f: 3100, f2: 1200, d: .05, v: .36 * v, pan: p, q: 1.4 }); a.n({ type: 'lowpass', f: 1300, f2: 200, d: .17, v: .5 * v, pan: p, dl: .012 }); a.o({ w: 'triangle', f: 205, f2: 72, d: .13, v: .5 * v, pan: p }); a.n({ f: 780, f2: 340, d: .11, v: .22 * v, dl: .06, pan: p, q: 2.6 }); },
@@ -120,7 +303,8 @@ const SFX = {
   win: (v, p, a) => { [50, 57, 62, 66, 69, 74].forEach((m, i) => { a.o({ w: 'triangle', f: M(m), d: 4, a: .15, v: .12 * v, dl: i * .11, echo: .7 }); a.o({ w: 'sawtooth', f: M(m), d: 3, a: .6, v: .035 * v, dl: i * .11, lp: 900 }); }); a.o({ f: 70, f2: 36, d: 1.4, v: .6 * v }); },
   slam: (v, p, a) => { a.o({ f: 105, f2: 26, d: .7, v: 1 * v, pan: p }); a.n({ type: 'lowpass', f: 2200, f2: 70, d: .6, v: .8 * v, pan: p, echo: .4 }); a.n({ f: 900, d: .12, v: .4 * v, pan: p }); },
   rumble: (v, p, a) => a.n({ type: 'lowpass', f: 130, f2: 70, d: 1.7, a: .4, v: 1.1 * v, q: 2 }),
-  stompB: (v, p, a) => { a.o({ f: 70, f2: 32, d: .22, v: .5 * v, pan: p }); a.n({ type: 'lowpass', f: 420, d: .12, v: .3 * v, pan: p }); },
+  stompB: (v, p, a, bus) => { a.o({ f: 70, f2: 32, d: .22, v: .5 * v, pan: p, bus }); a.n({ type: 'lowpass', f: 420, d: .12, v: .3 * v, pan: p, bus }); },
+  maulGround: (v, p, a) => SFX.stompB(v * LOUD.stompB, p, a, steelMixer(a.ctx).bus),
   roar: (v, p, a) => { for (const [f, d] of [[74, 0], [77, 9], [111, -7]]) a.o({ w: 'sawtooth', f, f2: f * .55, det: d, d: 1.7, a: .18, v: .34 * v, lp: 620, trem: 19, echo: .5 }); a.n({ f: 420, f2: 190, d: 1.6, a: .2, v: .6 * v, q: 1.4, echo: .5 }); },
   bow: (v, p, a) => { a.o({ w: 'triangle', f: 320, f2: 130, d: .1, v: .24 * v, pan: p }); a.n({ f: 2200, f2: 900, d: .16, v: .2 * v, pan: p }); },
   draw: (v, p, a) => a.n({ f: 600, f2: 1100, d: .45, a: .2, v: .05 * v, pan: p, q: 6 }),

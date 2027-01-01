@@ -19,7 +19,7 @@ const KRN = {
 for (const k in KRN) { const q = KRN[k]; q.len = 0; q.seg = []; for (const l of q.l) for (let i = 0; i + 3 < l.length; i += 2) { const d = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]); q.seg.push([l[i], l[i + 1], l[i + 2], l[i + 3], q.len, d]); q.len += d; } }
 /* где сейчас перо: u — доля написанного */
 function krTip(k, u) { const q = KRN[k], d = clamp(u, 0, 1) * q.len, a = q.seg.find(a => d <= a[4] + a[5] + 1e-6) || q.seg[q.seg.length - 1], v = clamp((d - a[4]) / a[5], 0, 1); return [lerp(a[0], a[2], v), lerp(a[1], a[3], v)]; }
-const KRTONE = [[KLIT[0], KLIT[0], KLIT[1]], [KLIT[0], KLIT[2], KLIT[4]], [KLIT[1], KLIT[3], KLIT[5]]];
+const KRTONE = [[KLIT[0], KLIT[0], KLIT[1]], [KLIT[0], KLIT[2], KLIT[4]], [KLIT[1], KLIT[3], KLIT[5]], [hex('#6b341d'), hex('#ffb133'), hex('#fff3b3')]];
 /* чертит руну в буфер: s — половина высоты, u — сколько уже написано */
 function krInk(b, k, x, y, s, u = 1, lv = 1, fat = 2) {
   const q = KRN[k], d = u * q.len, L = [], c = KRTONE[lv]; for (const a of q.seg) { if (a[4] >= d) break; const v = Math.min(1, (d - a[4]) / a[5]); L.push([x + a[0] * s, y + a[1] * s, x + lerp(a[0], a[2], v) * s, y + lerp(a[1], a[3], v) * s]); }

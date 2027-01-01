@@ -10,15 +10,15 @@ const GUILE = {
   miner: { hold: .14, feint: .05, greed: .6, nerve: .5 }, dvergr: { hold: .2, feint: .07, greed: .7, nerve: .12 }, sapper: { greed: .9, nerve: .8 }, warden: { hold: .22, feint: .05, greed: .8 }, copper: { hold: .16, greed: .6 }, coat: { hold: .3, feint: .16, greed: .8 },
 };
 /* первая земля учит, дальняя уже ничего не прощает */
-const CUNNING = { road: .6, forest: .85, tomb: 1, mine: 1, bog: 1.1, holm: 1.25, fall: 0 }, cunning = () => CUNNING[LAND.id] ?? 1.2;
+const CUNNING = { road: .6, forest: .85, tomb: 1, mine: 1, bog: 1.1, holm: 1.25, fall: 0 }, cunning = () => CUNNING[LAND.id] ?? clamp(.65+((HARSH[LAND.id]?.[0]??2)-1.2)*.48,.65,1.4);
 const guileOf = f => f.guile || (f.guile = (() => { const c = { hold: 0, feint: 0, greed: 0, nerve: 0, ...(f.green || f.boss ? null : GUILE[f.type]) }, s = soulOf(f); if (f.helm) { c.hold = .24; c.feint = .1; } if (s === 'wary') c.hold *= 1.4; if (s === 'bold') { c.feint *= .5; c.greed *= 1.15; } if (c.nerve) c.nerve = clamp(c.nerve + { bold: -.25, wary: .05, coward: .36, cold: -.1 }[s], 0, .95); return c; })());
 
 /* ---------- замах, который ждёт ---------- */
 /* Решает в начале удара. Только один удар с ясным замахом: вертушки и быстрые тычки не придержать */
 { const start0 = Foe.prototype.start, tick0 = Foe.prototype.attackTick, base0 = Foe.prototype.base, limp0 = Foe.prototype.limp, die0 = Foe.prototype.die, paint0 = Foe.prototype.paint, set0 = Foe.prototype.set;
   Foe.prototype.start = function (a) {
-    const from = this.state, sly = this.sly; a = crushing(this, a) || a; start0.call(this, a); this.trick = null; this.sly = 0; if (from === 'foil' || sly || a.spin || a.through || !(a.glint >= .16) || G.lesson) return;
-    const c = guileOf(this), k = cunning() * (from === 'atk' ? .6 : 1), r = Math.random(), at = a.glint - .02; if (r < c.hold * k) this.trick = { k: 'hold', at, t: rnd(.24, .62) }; else if (r < (c.hold + c.feint) * k && from !== 'atk') this.trick = { k: 'feint', at };
+    const from = this.state, answer = rememberedBlow(this), sly = this.sly || answer; a = answer || crushing(this, a) || a; start0.call(this, a); this.trick = null; this.sly = 0; if (from === 'foil' || sly || a.spin || a.through || !(a.glint >= .16) || G.lesson) return;
+    const c = guileOf(this), k = cunning() * (from === 'atk' ? .6 : 1), r = Math.random(), at = a.glint - .02; if (r < c.hold * k) this.trick = { k: 'hold', at, t: rnd(.24, .62) }; else if (r < (c.hold + c.feint) * k && from !== 'atk' && this.dist() <= a.reach + 16) this.trick = { k: 'feint', at };
   };
   Foe.prototype.base = function (dt) {
     this.dt0 = dt; const run = this.eager > 0 && this.state === 'chase' && this.vx * this.toP() > 0 && this.dist() > 44; if (this.eager > 0) this.eager -= dt; if (run) this.vx *= 1.75; base0.call(this, dt); if (run) this.vx /= 1.75;
@@ -28,11 +28,18 @@ const guileOf = f => f.guile || (f.guile = (() => { const c = { hold: 0, feint: 
     const q = this.trick; if (q && !this.g1 && this.t >= q.at) { if (q.k === 'feint') { feintOf(this, a); return; } if (q.t > 0) { holdSwing(this, q, a); return; } q.on = false; }
     return tick0.call(this, a);
   };
-  Foe.prototype.limp = function (dt) { return limp0.call(this, dt) || witted(this, dt); };
-  Foe.prototype.set = function (s) { if (s !== 'atk') this.trick = null; set0.call(this, s); };
+  Foe.prototype.limp = function (dt) { return this.reflection && reflectStep(this,dt) || limp0.call(this, dt) || witted(this, dt); };
+  Foe.prototype.set = function (s) {
+    const from=this.state;
+    if(s!=='atk')this.trick=null;
+    if(s!=='chase')this.reflection=null;
+    if(s!=='atk'&&s!=='chase'){this.heldOff=null;this.crushUntil=0;}
+    set0.call(this,s);
+    if(from==='atk'&&s==='chase')shieldAnswer(this);
+  };
   Foe.prototype.paint = function (p, key) { const q = p && !this.dead && witPose(this, p); return paint0.call(this, q || p, q && q !== p ? this.state : key); };
   /* гибель рядом: вожак пал — остальные думают о себе */
-  Foe.prototype.die = function (o) { const led = LEADERS.has(this.type) || this.lord; die0.call(this, o); if (LAND.id === 'fall') return; for (const f of G.foes) if (f !== this && !f.dead && !f.boss && f.aware && Math.abs(f.x - this.x) < (led ? 190 : 120) && Math.abs(f.y - this.y) < 60) { const n = guileOf(f).nerve; if (n && Math.random() < n * (led ? 1.7 : o.crit || o.heavy ? .8 : .42)) later(rnd(.05, .3), () => f.scare(rnd(1.5, 2.6), led ? 'led' : 'mate')); } };
+  Foe.prototype.die = function (o) { const led = LEADERS.has(this.type) || this.lord; die0.call(this, o); if (LAND.id === 'fall') return; for (const f of G.foes) if (f !== this && !f.dead && !f.boss && f.aware && Math.abs(f.x - this.x) < (led ? 190 : 120) && seesFallen(f,this)) { const n = guileOf(f).nerve; if (n && Math.random() < n * (led ? 1.7 : o.crit || o.heavy ? .8 : .42)) later(rnd(.05, .3), () => f.scare(rnd(1.5, 2.6), led ? 'led' : 'mate')); } };
 }
 const LEADERS = new Set(['huscarl', 'berserk', 'warden']);
 /* Щит держат не вечно: кто простоял за ним дольше секунды, получает самый тяжёлый удар из тех, что достают */
@@ -98,12 +105,132 @@ function stepWits(dt) {
   }
 }
 
+/* Сначала оглянулся, потом решил. Жест живёт по времени боя, в паузе
+   не стареет. Не прерываем удара, натяжения лука и прикрытия товарища. */
+const WATCHFUL = new Set(['draugr','huscarl','levy','berserk','archer','torcher','miner','dvergr','sapper','warden','ashen']);
+function canReflect(f){
+  return f.state==='chase'&&f.aware&&!f.boss&&!f.dead&&!f.green&&f.L&&WATCHFUL.has(f.type)&&
+    !f.school&&!f.sham&&!f.fake&&!f.alt&&!f.cover&&!(f.stoop>.02)&&!(f.eager>0)&&!f.flash&&
+    P.state!=='die'&&!G.lesson&&!G.fall&&LAND.id!=='fall'&&G.ft>=(f.reflectAfter??0)&&
+    f.dist()<185&&!f.far()&&!(DEEP&&walled(f.x,P.x,f.y,P.y));
+}
+function reflectOn(f,why,x){
+  const soul=soulOf(f),loss=why==='loss';
+  f.reflection={at:G.ft,soul,why,x,d:loss?.79:.61};
+  f.reflectAfter=G.ft+6.6;
+  // Не меняем направление шага посреди взмаха. Трус отступит
+  // подальше, храбрец после первого потрясения заступит место павшего.
+  f.stalkT=0;
+}
+function reflectStep(f,dt){
+  const q=f.reflection,t=G.ft-q.at,loss=q.why==='loss';
+  if(f.state!=='chase'||f.dead||!f.aware||f.flash||f.cover||f.eager>0||
+      f.toP()!==f.face||P.state==='die'||G.lesson||f.far()||f.dist()>195){
+    f.reflection=null;return false;
+  }
+  if(t>=q.d){
+    f.reflection=null;
+    // Только в дальних землях запоминает встретивший его щит.
+    if(!loss&&q.soul!=='coward'&&cunning()>=.95)f.crushUntil=G.ft+1.35;
+    return false;
+  }
+  let v=0;
+  if(q.soul==='coward')v=-f.face*f.speed*(loss?1.31:.82);
+  else if(q.soul==='wary'&&f.dist()<59)v=-f.face*f.speed*.64;
+  else if(q.soul==='bold'&&t>.25&&f.dist()>43)v=f.face*f.speed*1.35;
+  const x=f.x+Math.sign(v)*16;
+  const edge=f.ledge?x<f.ledge.x0||x>f.ledge.x1:inPit(x);
+  if(edge||x<f.lo||x>f.hi||DEEP&&walled(f.x,x,f.y))v=0;
+  f.vx=lerp(f.vx,v,1-Math.exp(-14*dt));
+  return true;
+}
+
+/* Число отдельных замахов, от которых спас щит. Одна вертушка —
+   одна встреча. Доспехи, уклонение и оглушение здесь не считаются. */
+Foe.prototype.metShield=function(r){
+  if(r==='hit'||r==='broken'||r==='parry'){this.heldOff=null;return;}
+  if(r!=='block'||this.green||this.dead||this.boss||G.fall||G.lesson||!WATCHFUL.has(this.type)||
+     !['block','ward','poke','counter','parry'].includes(P.state)||!this.swept||this.heldOff?.swing===this.swept)return;
+  const last=this.heldOff;
+  const times=last&&G.ft-last.at<4.8?last.times+1:1;
+  this.heldOff={swing:this.swept,at:G.ft,times};
+};
+function shieldAnswer(f){
+  const h=f.heldOff;
+  if(!h||h.times<2||G.ft-h.at>2||!canReflect(f)||f.dist()>108)return;
+  f.heldOff=null;
+  reflectOn(f,'shield',P.x);
+}
+function rememberedBlow(f){
+  const until=f.crushUntil;
+  f.crushUntil=0;
+  if(!(until>G.ft)||f.state!=='chase'||f.sly||f.green||G.lesson||P.state==='downed')return;
+  const a=f.type==='huscarl'&&f.raged?HU.hew:f.type==='levy'?LV.jab:
+    f.type==='dvergr'?DG.chop:CRUSH[f.type]?.();
+  if(!a||f.dist()>a.reach+3)return;
+  // Упрямый взмах легко навязать и отбить. Нет обмана, подвисания
+  // перед бликом, продолжения старой серии или лишнего ускорения.
+  f.plan=[];
+  return a;
+}
+
+/* Голова оборачивается первой, плечи догоняют. Руки двигаются только
+   в свободной стойке. Когда зазвенит сталь, её путь уже не меняем. */
+function resolvePose(f,p){
+  if(f.state!=='chase'||p.rot||!f.L||!f.aware||f.flash||f.cover)return;
+  const q=f.reflection;
+  if(!q){
+    // Держишь тяжёлый клинок на весу. Из-за спины угрозы не видно.
+    if(P.state!=='charge'||P.charge<=.23||f.green||f.dist()>=84||
+       !WATCHFUL.has(f.type)||f.school||!seesCharge(f))return;
+    const k=smooth((P.charge-.23)/.42),s=soulOf(f);
+    if(s==='bold'){
+      p.nod-=12*k;p.hdx+=1.2*k;p.ln+=3*k;p.bx+=2*k;
+      p.face='scorn';
+    }else if(s==='coward'){
+      p.nod-=15*k;p.hx-=2*k;p.hy+=2*k;p.ln-=5*k;p.by-=4*k;
+      p.face='fear';
+    }else{
+      p.nod-=8*k;p.hy+=2*k;p.by-=2.5*k;p.hdx-=k;
+      p.face='keen,0,-1';
+    }
+    return;
+  }
+  const t=G.ft-q.at;
+  if(t<0||t>=q.d)return;
+  const loss=q.why==='loss',turn=loss?.31:.21;
+  const a=smooth(t/.11)*(1-smooth((t-turn+.06)/.21));
+  const b=smooth((t-turn+.04)/.21)*(1-smooth((t-q.d+.17)/.17));
+  const side=Math.sign(q.x-f.x)*f.face;
+  p.lid=1-smooth((t-turn+.04)/.06)*(1-smooth((t-turn-.02)/.06));
+  p.nod+=(loss?22:14)*a;p.hdx+=(loss?side*1.9:-1)*a;
+  p.hdy+=1.35*a;p.tw-=.4*a;
+  p.face=loss?'grief':'doubt,0,1';
+  if(q.soul==='bold'){
+    p.ln+=6*b-3*a;p.nod-=15*b;p.hy+=1.8*b;p.bx+=3*b;p.by-=3*b;
+    p.jaw=Math.max(p.jaw||0,(loss?.86:.33)*b);
+    if(t>turn)p.face=loss?'fury':'scorn';
+  }else if(q.soul==='coward'){
+    p.ln-=7*b;p.hx-=3*b;p.nod-=17*b;p.hy+=2*b;p.hdx-=b;
+    p.bx=lerp(p.bx,9,b);p.by=lerp(p.by,-7,b);
+    p.jaw=Math.max(p.jaw||0,.79*b);
+    if(t>turn)p.face='fear';
+  }else if(q.soul==='wary'){
+    p.hy+=3*b;p.ln+=4*b;p.nod-=9*b;p.bx+=2*b;p.by-=4*b;p.ax-=2*b;
+    if(t>turn)p.face='grim';
+  }else{
+    p.nod-=11*b;p.hdx-=2*b;p.tw-=.36*b;p.ay-=2*b;
+    if(t>turn)p.face='keen,1,0';
+  }
+}
+
 /* ---------- тело выдаёт ---------- */
 /* Обман и страх — поверх стойки каждого: свои плечи, своё оружие */
 Object.assign(BLEND, { bluff: .035, flee: .07, cringe: .08 });
 const FRIGHT = { hy: 8, ln: 13, hdx: 1, hdy: 4, ax: 7, ay: -7, bx: 6, by: -10, nod: 15, jaw: .7 };
 function witPose(f, p) {
   const s = f.state, S = Math.sin;
+  if(f.reflection||P.state==='charge')resolvePose(f,p);
   if (s === 'atk' && f.trick && f.trick.on) { const u = f.trick.u, k = smooth(u / .2), t = G.ft; p.hy = (p.hy || 0) + 1.7 * k; p.ln = (p.ln || 0) - 2.4 * k + S(t * 37) * .5 * k; p.hdx = (p.hdx || 0) + .8 * k; p.ax = (p.ax || 0) - 1.4 * k + S(t * 43) * .4 * k; p.ay = (p.ay || 0) - .8 * k + S(t * 51) * .4 * k; p.wa = (p.wa || 0) - 7 * k + S(t * 39) * 1.3 * k; if (Math.abs(f.vx) > 5) gait(p, f.ph, f.vx, 1, { sa: 0, sb: 0, lift: 2 }); return p; }
   if (s === 'bluff') { const a = f.sham2, w = a.anim ? sample(a.anim, a.glint - .02) : p, u = f.t, k = smooth(u / .09) * (1 - smooth((u - .17) / .14)); p = { ...w, noShield: p.noShield }; p.ln += 11 * k; p.hx = (p.hx || 0) + 6 * k; p.hy = (p.hy || 0) + 2.8 * k; p.ax += 11 * k; p.ay += 3 * k; p.wa += 82 * k; p.hdx = (p.hdx || 0) + 2 * k; p.nod = (p.nod || 0) - 6 * k; p.jaw = Math.max(p.jaw || 0, .9 * k); p.f1x = (p.f1x || 0) + 5 * smooth(u / .11); p.f1y = (p.f1y || 0) - 6 * S(clamp(u / .11, 0, 1) * Math.PI); return p; }
   if (s === 'flee' && f.L) { const a = f.t * 15 + f.home, back = S(f.t * 4.2 + f.home) > .55 ? 1 : 0, k = smooth(f.t / .14); f.peer = lerp(f.peer || 0, back, .2); p.ln = lerp(p.ln || 0, 13, k); p.jaw = Math.max(p.jaw || 0, .9); p.nod = lerp(p.nod || 0, -14, k); p.hdx = (p.hdx || 0) - 1.6 * f.peer; p.two = 0; p.bx = lerp(p.bx || 0, 8 + S(a) * 4, k); p.by = lerp(p.by || 0, -11 + Math.cos(a) * 4, k); p.bb = lerp(p.bb || 0, 4, k); p.ay = (p.ay || 0) + S(a + 2) * 2.4 * k; return p; }

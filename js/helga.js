@@ -88,9 +88,26 @@ class Helga extends Folk {
   }
 }
 const HELGA = new Helga(), HLAMPS = [[2131, -1], [2451, 1]];
+/* Пока щит за спиной, рука после передачи успевает вернуться к поясу. */
+const helgaPeace = () => LAND.id === 'bog' && !arm().hold && !P.L.shield?.gun &&
+  !G.inBoss && !G.foes.some(f => f.aware && !f.dead && Math.abs(f.x - P.x) < 280);
+ANIM.helgaGift = ANIM.heroOffer.slice();
+ANIM.helgaGift.free = true;
+ANIM.helgaGift.live = (p, t) => {
+  if (t > .72 && helgaPeace()) Object.assign(p, flowPose(p, P_EASE, smooth((t - .72) / .26)));
+};
 function helgaPrompt() {
   if (G.taken.helga > 1 || berryN() < 3 || P.air || Math.abs(P.x - HELX) > 40 || Math.abs(P.y + DECK) > 10) return null;
-  return { s: 'Отдать морошку', x: HELX, up: 70, run: () => strollTo(HELX + (P.x < HELX ? -25 : 25), () => { P.face = Math.sign(HELX - P.x); pSet('cast'); P.act = 'heroOffer'; P.inv = 2; G.taken.helga = 2; HELGA.bark = 'Ну, живём! Держи туесок. И не спорь.'; HELGA.talk = 5; HELGA.cd = 7; HELGA.renew = true; later(1.1, () => { snd('win'); gain('berry'); lamp(HELX, -DECK - 30, 70, '#ffb14a', .5); saveGame(); if (P.state === 'cast') pSet('move'); }); }) };
+  return { s: 'Отдать морошку', x: HELX, up: 70, run: () => strollTo(HELX + (P.x < HELX ? -25 : 25), () => {
+    P.face = Math.sign(HELX - P.x); pSet('cast'); P.act = helgaPeace() ? 'helgaGift' : 'heroOffer'; P.inv = 2; G.taken.helga = 2;
+    HELGA.bark = 'Ну, живём! Держи туесок. И не спорь.'; HELGA.talk = 5; HELGA.cd = 7; HELGA.renew = true;
+    later(1.1, () => {
+      snd('win'); gain('berry'); lamp(HELX, -DECK - 30, 70, '#ffb14a', .5); saveGame();
+      if (P.state !== 'cast') return;
+      if (P.act === 'helgaGift' && helgaPeace()) { P.calm = 9; P.ease = 1; }
+      pSet('move');
+    });
+  }) };
 }
 function updHelga(dt) {
   const n = HELGA, d = Math.abs(P.x - n.x), line = n.line(); if (n.renew && n.talk <= 0) { n.renew = false; n.idx = -1; n.cd = Math.min(n.cd, .6); } n.say = helgaSay();

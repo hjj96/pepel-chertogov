@@ -48,13 +48,13 @@ function loCoat(c) {
   }
   for (const [th, z, n, t0, t1, len, r, v] of [[-8, -1.6, 12, .02, 1.72, 1.1, 1.9, -.9], [16, 1.2, 13, -.06, 1.74, .9, 1.9, .2]]) for (let i = 0; i < n; i++) {
     const h = hash2(i, th + 50, 23), t = lerp(t0, t1, (i + h * .4) / n), S = at(t), q = S.p(th * RAD, .92), l = (2.2 + 3.4 * smooth(clamp(t / 1.1, 0, 1))) * len * (.8 + h * .4) * (1 + .5 * hk) * k, w = .3 + .8 * hk - lag * .05 + wind(i), g = 1 - .45 * hk + lag * .05;
-    loTuft([q[0], q[1], q[2] + z * k], [S.N[0] * w - S.T[0] * g, S.N[1] * w - S.T[1] * g], l, r * k, LJ.mt, v + (h - .5) * .8, z * .3 * k);
+    loTuft([q[0], q[1], q[2] + z * k], [S.N[0] * w - S.T[0] * g, S.N[1] * w - S.T[1] * g], l, r * k, WARG[c.look].tuft??LJ.mt, v + (h - .5) * .8, z * .3 * k);
   }
   for (let i = 0; i < 6; i++) { const h = hash2(i, 4, 29), t = lerp(.22, .86, (i + h * .4) / 6), S = at(t), q = S.p(144 * RAD, .97); loTuft([q[0], q[1], q[2] + 1 * k], [-.7 - lag * .06, .8 + wind(i)], (1.6 + 2 * smooth(t)) * (.85 + h * .3) * k, 1.8 * k, LJ.pt, -1.1 + (h - .5) * .5); }
 }
 /* обрывок привязи: красная плетёная лента с бляхами и куском цепи */
 function loLeash(c) {
-  const { at, k, lag, sim } = c, S = [at(1.5), at(1.62)], th = [-20, 2, 24, 46, 68, 90, 112, 132, 150], row = S.map((s, i) => th.map(a => { const q = s.p(a * RAD, a > 120 ? 1.06 : 1.12); return [q[0], q[1], q[2] + 2.2 * k]; })), up = row.map(L => L.map((q, i) => [q[0], q[1], q[2]])); volHide([{ c: [S[0].x, S[0].y, -k], p: up[0].map(q => [q[0], q[1], q[2] - k]) }, { c: [S[0].x, S[0].y, -k], p: up[0] }, { c: [S[1].x, S[1].y, -k], p: up[1] }, { c: [S[1].x, S[1].y, -k], p: up[1].map(q => [q[0], q[1], q[2] - k]) }], SJ.r, { open: true, v: .3 });
+  const { at, k, lag, sim } = c, S = [at(1.5), at(1.62)], th = [-20, 2, 24, 46, 68, 90, 112, 132, 150], row = S.map((s, i) => th.map(a => { const q = s.p(a * RAD, a > 120 ? 1.06 : 1.12); return [q[0], q[1], q[2] + 2.2 * k]; })), up = row.map(L => L.map((q, i) => [q[0], q[1], q[2]])); volHide([{ c: [S[0].x, S[0].y, -k], p: up[0].map(q => [q[0], q[1], q[2] - k]) }, { c: [S[0].x, S[0].y, -k], p: up[0] }, { c: [S[1].x, S[1].y, -k], p: up[1] }, { c: [S[1].x, S[1].y, -k], p: up[1].map(q => [q[0], q[1], q[2] - k]) }], WARG[c.look].leash??SJ.r, { open: true, v: .3 });
   for (const j of [2, 4]) { const a = row[0][j], b = row[1][j], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2] + .8 * k], R = 1.35 * k, q = Array.from({ length: 8 }, (_, i) => [m[0] + Math.cos(i / 8 * TAU) * R, m[1] + Math.sin(i / 8 * TAU) * R]); volSlab(q, m[2], .9 * k, .5 * k, SJ.g, { v: .2 }); }
   const e = [(row[0][6][0] + row[1][6][0]) / 2, (row[0][6][1] + row[1][6][1]) / 2]; c.collar = e; if (!sim || !sim.chain) return; const q = hangFrom(sim.chain, e), Z = row[0][6][2] + 1.2 * k;
   for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l; if (i & 1) { const L = 1.75 * k, W = 1.15 * k, o = Array.from({ length: 8 }, (_, j) => { const t = j / 8 * TAU; return [x + ux * Math.cos(t) * L - uy * Math.sin(t) * W, y + uy * Math.cos(t) * L + ux * Math.sin(t) * W, Z]; }); for (let j = 0; j < 8; j++) volBar(o[j], o[(j + 1) % 8], .5 * k, .5 * k, LJ.i, { v: .5 }); } else volBar([x - ux * 1.7 * k, y - uy * 1.7 * k, Z + .4 * k], [x + ux * 1.7 * k, y + uy * 1.7 * k, Z + .4 * k], .55 * k, .55 * k, LJ.i, { v: .9 }); }
@@ -89,7 +89,7 @@ function loHead(c) {
   /* глаза: тёмные раскосые глазницы по обе стороны переносья; светлые брови хмурятся тем ниже, чем злее */
   const br = snarl * .34; for (const d of [-1, 1]) {
     ON([[.1, 1.9], [.7, 1.1], [2.4, .92], [4, 1.14], [5.2, 1.7], [4.6, 2.24], [3, 2.5], [1.2, 2.5]], S, 1.5, .62, d); volLine([skin(4.9, 1.8 * d, .4), skin(7, 2.05 * d, .3)], S, 2.2, 1.2);
-    if (open) { const e = skin(2.75, 1.78 * d, .8), a = skin(1.9, 1.78 * d, .8), z = skin(3.7, 1.78 * d, .8); if (d > 0) c.eyes.push([e[0], e[1], clamp(Math.round(Math.hypot(z[0] - a[0], z[1] - a[1])), 2, 3), 3, e[2], hex('#ff9a3a')]); } else volLine([skin(.7, 1.9 * d, .6), skin(2.7, 2.15 * d, .6), skin(4.6, 1.8 * d, .6)], LJ.p, 3.4, 2);
+    if (open) { const e = skin(2.75, 1.78 * d, .8), a = skin(1.9, 1.78 * d, .8), z = skin(3.7, 1.78 * d, .8); if (d > 0) c.eyes.push([e[0], e[1], clamp(Math.round(Math.hypot(z[0] - a[0], z[1] - a[1])), 2, 3), 3, e[2], WARG[c.look].eyeHex??hex('#ff9a3a')]); } else volLine([skin(.7, 1.9 * d, .6), skin(2.7, 2.15 * d, .6), skin(4.6, 1.8 * d, .6)], LJ.p, 3.4, 2);
     ON([[-2, 1.3], [0, .66], [2.2, .5], [4.4, .7 + br], [5.2, 1.04 + br], [3.6, .96 + br], [2, .86], [.2, 1.04]], LJ.p, 4.8, .8, d); }
   /* щёки и горло: густая шерсть закрывает стык с шеей */
   for (const [a, q, l, m, t] of [[-5.8, 1.3, 4.6, LJ.mt, .3], [-5.6, 2, 5.4, LJ.ft, -.1], [-5, 2.8, 6, LJ.ft, -.5], [-3.8, 3.8, 5.6, LJ.pt, -1.1], [-3.4, 2.2, 5, LJ.pt, -.2], [-2.2, 3, 5.4, LJ.pt, .1], [-.6, 4, 4.6, LJ.pt, -.9], [1, 3.4, 3.6, LJ.pt, -.3]]) { const o = D(-1, -.42, .1); loTuft(skin(a, q, .6), [o[0], o[1] + .15], l * k, 2.3 * k, m, t, .8 * k); }
@@ -112,7 +112,7 @@ function drawLord(b, X, Y, p, look, sim) {
   const at = spineAt([hx, hy], my, [cx, cy], [nx, ny], [gx, gy], LOBODY, k), c = { b, X, Y, p, k, look, at, lag: p.lag || 0, hk: p.hk || 0, eyes: [], hip: [hx, hy], chest: [cx, cy], G: [gx, gy], sim }; SEFLOOR = Y - 1; volBegin(b);
   const Z = [loLeg(c, 'h2', true, true), loLeg(c, 'f2', false, true)], S0 = at(-.38), root = [S0.x - S0.T[0] * k, S0.y - S0.N[1] * -1.2 * k]; loTail(c, root); { const m = at(.5); VMAT[LJ.fx].fr = [m.x, m.y, m.T[0], m.T[1], -m.T[1], m.T[0]]; }
   volHide(seFlat(LOBODY.map(q => { const S = at(q[0]); return { c: [S.x, S.y, -k], p: SEANG.map(a => S.p(a)) }; }), Y + 1), (i, j) => j < 2 ? LJ.m : j > 5 ? LJ.p : LJ.fx, { open: true, tone: (i, j) => (hash2(i, j, 38) - .5) * .5 });
-  Z.push(loLeg(c, 'h1', true, false), loLeg(c, 'f1', false, false)); loCoat(c); loShaft(c); loLeash(c); loHead(c); volLight({ gap: 4 }); volPut(b);
+  Z.push(loLeg(c, 'h1', true, false), loLeg(c, 'f1', false, false)); loCoat(c); if (look==='white') loShaft(c); loLeash(c); loHead(c); volLight({ gap: 4 }); volPut(b);
   const eyes = volEyes(b, c.eyes, 1.1 * k, p.face);
   return { eyes, head: [gx, gy], tip: c.pt(12, 1), root, collar: c.collar, feet: Z, body: [(hx + cx) / 2, my], chest: [cx, cy], hip: [hx, hy] };
 }

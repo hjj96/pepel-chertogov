@@ -5,9 +5,9 @@
 /* семь пестов на одной цепи. Роспись — стена, станины, лотки; шестерни и песты живут в drawStamps */
 const STAMPX = Array.from({ length: 7 }, (_, i) => 1580 + i * 84), STAMPW = 28, STAMPUP = 60, CAMH = M3 + 116;
 /* станина песта: два стояка на каменных башмаках, две поперечины с прорезью */
-function stampFrame(b, x, f, seed) {
+function stampFrame(b, x, f, seed, guides = [74, 100]) {
   const m = HUE.iron, c = MINE.copper, r = HUE.carve; for (const s of [-1, 1]) { const X = x + s * 24; castSoft(b, X - 4, f - 122, f - 8, 8, .36); beam(b, X, f - 124, X, f - 12, 9, seed + s, { k: s < 0 ? 3 : 5 }); b.rect(X - 8, f - 17, 16, 12, (px, py) => r[clamp((px < X - 4 ? 2 : px > X + 4 ? 5 : 4) + (py < f - 15 ? 2 : 0), 0, 7)]); b.rect(X - 8, f - 5, 16, 1, r[0]); for (const h of [44, 92]) cramp(b, X - 6, f - h, 12, 6); }
-  for (const h of [74, 100]) { beam(b, x - 30, f - h, x + 30, f - h, 9, seed + h, { k: 4 }); b.rect(x - 7, f - h - 4, 14, 9, r[0]); for (const s of [-1, 1]) { b.rect(x + s * 9 - 2, f - h - 5, 4, 11, m[s > 0 ? 3 : 2]); b.set(x + s * 9, f - h, m[5]); } }
+  for (const h of guides) { beam(b, x - 30, f - h, x + 30, f - h, 9, seed + h, { k: 4 }); b.rect(x - 7, f - h - 4, 14, 9, r[0]); for (const s of [-1, 1]) { b.rect(x + s * 9 - 2, f - h - 5, 4, 11, m[s > 0 ? 3 : 2]); b.set(x + s * 9, f - h, m[5]); } }
   /* плита в полу: вся в щербинах, вокруг медная крошка */
   b.rect(x - 20, f - 9, 40, 9, (px, py) => m[clamp((py === f - 9 ? 5 : py < f - 6 ? 3 : 2) + (vnoise(px / 4, py / 3, seed) > .7 ? -1 : 0), 0, 5)]); b.rect(x - 20, f - 1, 40, 1, m[0]); for (const s of [-1, 1]) b.set(x + s * 17, f - 5, m[5]); for (let i = 0; i < 16; i++) { const q = (hash2(i, x, 5) - .5) * 62, s = 1 + (hash2(i, x, 6) * 2 | 0); b.rect(x + q, f - 3 - hash2(i, x, 7) * 7, s + 1, s, c[2 + (hash2(i, x, 8) * 3 | 0)]); }
 }

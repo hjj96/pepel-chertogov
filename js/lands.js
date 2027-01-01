@@ -58,15 +58,15 @@ async function enterLand(id, fresh) {
   if (LAND.id !== id) {
     stash(); const D = LANDS[id], have = STORE[id]; G.travel = { id, k: 0, t: 0 };
     try {
-      LAND = D; if (have) unstash(have); else await bakeLand(D, async k => { G.travel.k = k; await new Promise(r => setTimeout(r, 0)); });
+      LAND = D; $('acts').classList.toggle('north',!!LAND.north); if (have) unstash(have); else await bakeLand(D, async k => { G.travel.k = k; await new Promise(r => setTimeout(r, 0)); });
     } finally { G.travel = null; }
     /* в памяти — не больше трёх земель: остальные нарисуются снова */
     const old = Object.keys(STORE).filter(k => k !== id && k !== 'road').sort((a, b) => STORE[b].n - STORE[a].n); for (const k of old.slice(2)) delete STORE[k];
     clearScene(); air = DEEP ? roomAir(9) : airAt(G.cam.x); _title = null; LBASE.key = ''; G.passK = G.bossDead ? 0 : 1; if (G.stain && G.stain.land === id) G.stain = footing(G.stain);
-    const L = have && have.live; if (!fresh && L && L.rests === G.rests && L.foes.length + L.props.length) { Object.assign(G, { foes: L.foes, props: L.props, chests: L.chests, loot: L.loot, bits: L.bits, traps: L.traps || [], posts: L.posts || [] }); refill(LEDGES, L.ledges); Object.assign(CRADLE, L.cradle); resetLife(); } else { const n = G.rests; spawnFoes(); G.rests = n; }
+    const L = have && have.live; if (!fresh && !LAND.north && L && L.rests === G.rests && L.foes.length + L.props.length) { Object.assign(G, { foes: L.foes, props: L.props, chests: L.chests, loot: L.loot, bits: L.bits, traps: L.traps || [], posts: L.posts || [] }); refill(LEDGES, L.ledges); Object.assign(CRADLE, L.cradle); resetLife(); } else { const n = G.rests; spawnFoes(); G.rests = n; }
   } else if (fresh) spawnFoes();
 }
-function clearScene() { DAWNS.length = 0; for (const q of FLOES) q.p.ice = false; FLOES.length = 0; WEBF.length = 0; for (const q of RICKS) q.t = 0; clearEl(P); Object.assign(G, { signs: [], parts: [], orbs: [], waves: [], bits: [], spots: [], shots: [], rocks: [], floats: [], glints: [], bursts: [], rings: [], cuts: [], lamps: [], bombs: [], patches: [], flames: [], hurls: [], graves: [], brands: [], read: null, lesson: null, tip: null, inBoss: false, heart: null }); P.burn = P.burn || 0; P.held = null; G.traps = []; G.posts = []; }
+function clearScene() { if(G.orbs.length){ G.embers+=G.orbs.reduce((n,q)=>n+q.n,0);G.shown=G.embers; } DAWNS.length = 0; for (const q of FLOES) q.p.ice = false; FLOES.length = 0; WEBF.length = 0; for (const q of RICKS) q.t = 0; clearEl(P); Object.assign(G, { signs: [], parts: [], orbs: [], waves: [], bits: [], spots: [], shots: [], rocks: [], floats: [], glints: [], bursts: [], rings: [], cuts: [], lamps: [], bombs: [], patches: [], flames: [], hurls: [], graves: [], brands: [], read: null, lesson: null, tip: null, inBoss: false, heart: null }); P.burn = P.burn || 0; P.held = null; G.traps = []; G.posts = []; }
 
 /* где стоять камере, когда герой только что появился */
 const camAt = x => clamp(LAND.eyeX ? LAND.eyeX(x) : x, V.w / 2, LEVEL_W - V.w / 2);
@@ -79,8 +79,18 @@ function travel(id, land, fresh) {
 /* go — куда герой уходит за край кадра, пока темнеет; walk — сколько шагов делает, выйдя на новом месте */
 function takeExit(e) {
   if (e.when && !e.when()) { snd('no'); FX.text(P.x, P.y - 60, e.shut, C.ember[3]); return; }
-  const go = () => travel(e.to, () => { P.x = e.at; P.y = e.up !== undefined ? -e.up : ground(Math.max(0, P.x)); P.face = e.face || 1; G.banner = { s: LAND.title, short: LAND.short, c: 'area', t: 0, dur: 3 }; e.then?.(); strollTo(P.x + P.face * (e.walk || 24), () => pSet('move')); });
-  if (e.go !== undefined) { strollTo(e.go, () => { }); go(); } else strollTo(e.x, () => { P.face = e.back || P.face; e.step?.(); go(); });
+  const go = () => travel(e.to, () => {
+    // Обратный ход по нижнему ярусу может привести к живому владыке.
+    // Высаживаем у последнего огня снаружи, пока стоит завеса.
+    const porch=e.north&&LAND.north&&!G.bossDead&&NORTH[LAND.id]?.lord&&e.at>FOGX-30
+      ?northFires(LAND.id).filter(f=>f.x<FOGX-52).at(-1):null;
+    // Как после привала, останавливаемся со свободной стороны очага.
+    // Сам огонь, запас фляг и точку возрождения при этом не меняем.
+    const walk=porch?8:e.walk||24;
+    P.x=porch?porch.x+SEAT-(e.face||1)*walk:e.at;
+    const up=porch?porch.h:e.up;
+    P.y=up!==undefined?-up:ground(Math.max(0,P.x)); P.face = e.face || 1; G.banner = { s: LAND.title, short: LAND.short, c: 'area', t: 0, dur: 3 }; e.then?.(); strollTo(P.x + P.face * walk, () => pSet('move')); });
+  if (e.go !== undefined) { strollTo(e.go, () => { }); go(); } else strollTo(e.x, () => { P.face = e.back || P.face; if (e.depart) e.depart(go); else { e.step?.(); go(); } });
 }
 const exitAt = () => LAND.exits.find(e => Math.abs(P.x - e.x) < (e.r || 24) && level(e.h ? -e.h : ground(e.x)) && (e.shut || !(e.when && !e.when())));
 /* от очага к очагу */

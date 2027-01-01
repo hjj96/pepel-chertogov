@@ -11,7 +11,7 @@ const MAT = {
 const GOLDEN = hex('#c79b48');
 /* w, h — рисунок; hp — сколько держит; n — на сколько кусков; soft — ломается от кувырка и бега; fall — валится целиком; stump — что остаётся торчать */
 const KIND = {
-  barrel: { w: 24, h: 31, mat: 'wood', g: 'v', hp: 1, n: 9, art: (b, x, y, s) => barrelArt(b, x, y, 24, 29, s) },
+  barrel: { w: 24, h: 31, lid: 29, mat: 'wood', g: 'v', hp: 1, n: 9, art: (b, x, y, s) => barrelArt(b, x, y, 24, 29, s) },
   keg: { w: 34, h: 22, mat: 'wood', g: 'h', hp: 1, n: 8, art: (b, x, y, s) => barrelDown(b, x, y, 32, 21, s) },
   tar: { w: 22, h: 30, mat: 'wood', g: 'v', hp: 1, n: 9, fuse: 1, art: (b, x, y, s) => barrelArt(b, x, y, 22, 28, s, { tar: 1, k: 1 }) },
   crate: { w: 24, h: 25, lid: 23, mat: 'wood', g: 'h', hp: 1, n: 9, art: (b, x, y, s, o) => crateArt(b, x, y, 24, 22, s, o) },
@@ -35,7 +35,7 @@ const KIND = {
   sapling: { w: 50, h: 92, mat: 'leaf', hp: 2, n: 14, fall: 6, stump: 9, base: 3, box: 7, crush: 22, tree: 1, art: (b, x, y, s, o) => fir(b, x, y, o.tall || 88, s, { r: o.r, wide: .25 }) },
   rail: { w: 38, h: 23, mat: 'stone', hp: 2, n: 10, stump: 4, deep: 1, art: (b, x, y, s, o) => railing(b, Math.round(x - (o.span || 36) / 2), Math.round(x + (o.span || 36) / 2), y, 21, s, {}) },
   wall: { w: 34, h: 44, mat: 'stone', hp: 4, n: 14, art: (b, x, y, s) => crackedWall(b, x, y, s), live: wallDraft },
-  web: { w: 30, h: 30, mat: 'cloth', hp: 1, n: 0, soft: 1, web: 1, art: (b, x, y, s, o) => webArt(b, x - 13 * (o.dir || 1), y - 28, o.dir || 1, 26) },
+  web: { w: 30, h: 30, mat: 'cloth', hp: 1, n: 0, soft: 1, web: 1, art: (b, x, y, s, o) => LAND.north ? floorWebArt(b, x, y, s, o.dir) : webArt(b, x - 13 * (o.dir || 1), y - 28, o.dir || 1, 26) },
   deck: { mat: 'wood', hp: 4, n: 24, deck: 1, art: scaffoldArt },
   banner: { w: 26, h: 66, mat: 'cloth', hp: 1, n: 3, flag: 1, art: () => {} },
   winch: { w: 40, h: 28, mat: 'wood', hp: 9e9, n: 1, winch: 1, art: (b, x, y) => winchArt(b, x - 3, y) },
@@ -47,6 +47,7 @@ function crackedWall(b, x, y, seed) {
 }
 /* леса: стойки, раскосы, настил. Размер берётся от уступа, на котором стоят */
 function scaffoldArt(b, x, y, seed, o) {
+  if (o.roadDeck) return northTimbers(b,x,y,seed,o);
   const L = ledge(o.id), a = Math.round(x - (L.x1 - L.x0) / 2), z = a + L.x1 - L.x0, top = y - (L.h - (o.on ?? heightAt(L.x0))), r = HUE.wood; const A = a + 2, Z = z - 7;
   if (o.id === 'deck2') { strut(b, [A + 2, y - 30, A + 20, top + 6]); strut(b, [Z + 3, y - 30, Z - 17, top + 6]); b.rect(A, y - 30, Z - A + 5, 3, r[3]); b.rect(A, y - 30, Z - A + 5, 1, r[5]); } else { strut(b, [A + 2, y - 3, Z + 2, top + 7], 3); }
   pole(b, A, top, y); pole(b, Z, top, y); if (o.id === 'deck2') { pole(b, Z, top - 17, top); pole(b, A + 26, top - 17, top); b.rect(A + 26, top - 14, Z - A - 24, 2, r[5]); b.rect(A + 26, top - 13, Z - A - 24, 1, r[2]); bind(b, Z - 1, top - 15); } else rungs(b, A + 9, top + 6, y);
@@ -78,7 +79,7 @@ const PLACES = [
 
 /* ---------- рисунки готовятся один раз ---------- */
 const PROPART = [], LEDGES0 = LEDGES.slice(); let SPORT = 0;
-const propY = p => p.on ? -p.on : ground(p.x) - (p.z ?? (surfaceAt(p.x) === 'grass' ? -1 : 1));
+const propY = p => p.on || p.roadDeck ? -p.on : ground(p.x) - (p.z ?? (surfaceAt(p.x) === 'grass' ? -1 : 1));
 const outlined = raw => { const q = new Buf(raw.w, raw.h); q.d.set(raw.d); return q.outline(EDGE); };
 function buildProps() {
   PLACES.forEach(([k, x, o = {}], i) => {
@@ -94,6 +95,7 @@ function setProps() {
   LEDGES.length = 0; LEDGES.push(...LEDGES0); for (const l of LEDGES) if (l.off) l.off = false; CRADLE.s = 'up'; CRADLE.y = CRADLE.v = 0;
   G.props = PLACES.map(([k, x, o = {}], i) => { const A = PROPART[i], K = KIND[k]; if (!A || o.once && G.taken[o.once]) return null; const p = { k, K, x, ...o, i, w: A.w, h: A.h, ax: A.ax, ay: A.ay, raw: A.raw, cv: A.cv, hp: K.hp, s: 'ok', a: 0, va: 0, sh: 0, t: i * 1.7 % 5 }; p.o = o; p.y = propY(p); return p; }).filter(Boolean);
   for (const p of G.props) if (p.over) { const q = G.props.find(q => q.tag === p.over); p.y = q.y - q.K.lid; } for (const p of G.props) if (p.K.flag) p.y = -p.top + 66;
+  if (LAND.north) seatRavens();
 }
 /* свой рисунок вместо общего, как только от предмета что-то откололось */
 function recut(p, raw) { p.raw = raw; p.cv = bake(raw, p.ax, p.ay, p.K); }
@@ -131,7 +133,7 @@ function crumbs(x, y, mat, n, dir, w = 1) { const c = MAT[mat].c, glow = mat ===
 function smite(x0, x1, y0, y1, dir, w, seen, o = {}) {
   let n = 0; if (x0 > x1) [x0, x1] = [x1, x0]; if (!G.props) return 0; if (LAND.smite) n += LAND.smite(x0, x1, y1, w, o, y0, dir, seen);
   for (const p of G.props) {
-    if (p.s !== 'ok' || o.soft && !p.K.soft || seen && seen.has(p) || o.foe && (p.K.winch || p.K.fuse || p.K.deck || p.K.tree)) continue; /* ловушки остаются игроку: враг их не трогает */ const r = p.K.box || p.w * .4, posts = p.K.deck && !o.blast && !(o.plunge && P.y < p.y - 30); if (p.x + r < x0 || p.x - r > x1 || p.y < y0 || p.y - p.h > y1) continue;
+    if (p.s !== 'ok' || o.soft && !p.K.soft || seen && seen.has(p) || o.foe && (p.K.winch || p.K.fuse || p.K.deck || p.K.tree || p.K.heroOnly)) continue; /* ловушки остаются игроку: враг их не трогает */ const r = p.K.box || p.w * (p.roadDeck ? .5 : .4), posts = p.K.deck && !o.blast && !(o.plunge && P.y < p.y - 30); if (p.x + r < x0 || p.x - r > x1 || p.y < y0 || p.y - p.h > y1) continue;
     /* у лесов рубят стойки, а не воздух между ними */ if (posts) { const q = p.w / 2 - 8; if (!(p.x - q > x0 && p.x - q < x1) && !(p.x + q > x0 && p.x + q < x1)) continue; if (y0 < p.y - p.h + 24 && y1 < p.y - 24) continue; }
     if (seen) seen.add(p); if (batter(p, o.from === undefined ? dir : Math.sign(p.x - o.from) || 1, w, { ...o, y: (y0 + y1) / 2, x: clamp((x0 + x1) / 2, p.x - r, p.x + r) })) n++;
   }
@@ -155,7 +157,9 @@ function notch(p, dir, w) {
 /* удар отколол часть: предмет стоит, но уже не целый */
 function chipOff(p, dir, w, hx, hy) {
   const K = p.K, list = shards(p.raw, p.ax, p.ay, K.n, K.g || MAT[K.mat].g, p.i * 7 + p.hp); if (!list.length) return; const lx = hx - p.x, ly = hy - p.y, near = list.filter(q => q.y < -(K.stump || 5)).sort((a, b) => Math.hypot(a.x - lx, a.y - ly) - Math.hypot(b.x - lx, b.y - ly)).slice(0, clamp(Math.round(K.n * .13 * Math.min(w, 2)), 1, 3)); if (!near.length) return;
-  const raw = new Buf(p.raw.w, p.raw.h); raw.d.set(p.raw.d); for (const q of near) for (let i = 0; i < raw.d.length; i++) if (q.own[i] === q.i) raw.d[i] = 0; for (const q of near) q.b.outline(EDGE); scatter(p, near, dir, w * .7); recut(p, raw);
+  const raw = new Buf(p.raw.w, p.raw.h); raw.d.set(p.raw.d); for (const q of near) for (let i = 0; i < raw.d.length; i++) if (q.own[i] === q.i) raw.d[i] = 0;
+  K.detach?.(p, raw, near);
+  for (const q of near) q.b.outline(EDGE); scatter(p, near, dir, w * .7); recut(p, raw);
 }
 function smash(p, dir, w, o = {}) {
   const K = p.K, m = MAT[K.mat]; if (p.s !== 'ok' && p.s !== 'fall') return; let src = p.raw; G.broke = (G.broke | 0) + 1;
@@ -163,8 +167,8 @@ function smash(p, dir, w, o = {}) {
   if (K.whole) { const list = shards(src, p.ax, p.ay, 1, null, 1); for (const q of list) q.b.outline(EDGE); scatter(p, list, dir, w + .5); const q = G.bits[G.bits.length - 1]; if (q) { q.vy -= 70; q.va = dir * rnd(9, 16); } }
   else if (K.n) { const list = shards(src, p.ax, p.ay, K.n, K.g || m.g, p.i * 13 + 5); for (const q of list) q.b.outline(EDGE); scatter(p, list, dir, w, o); }
   const x = p.x + (p.a ? Math.sign(p.a) * p.h * .5 : 0), y = p.a ? p.y - 6 : p.y - p.h * .45; crumbs(x, y, K.mat, 10 + w * 4, dir, w); if (K.mat !== 'iron' && K.mat !== 'cloth') { puffOf(x, p.y, K.mat, 5 + p.w / 6, p.a ? p.h * .4 : p.w * .5); } if (K.mat === 'stone') FX.stone(x, p.y - 8, 8, 90); snd(m.snap, p.x, clamp(.75 + p.w / 120, .8, 1.2)); if (K.ring) snd('clang', p.x, .7); if (K.spores) spores(p);
-  if (p.loot) spill(p.x, p.y - p.h * .3, p.loot); else if ((LAND.id !== 'road' || p.x > 600) && p.x < FOGX && !p.on && (p.k === 'crate' || p.k === 'barrel' || p.k === 'keg' || p.k === 'sack') && SPORT < 2 && Math.random() < .16) { SPORT++; G.loot.push({ x: brink(p.x, 12), h: 0, loot: pick(['cake', 'oil', 'pot']), n: 1, t: 0 }); }
-  onBroke(p); if (K.deck) dropLedge(p.id); if (p.once) reveal(p); if (p.lit || p.fire) spillFire(p, dir); settle(p);
+  if (p.loot) spill(p.x, p.y - p.h * .3, p.loot); else if (LAND.id!=='refuge' && (LAND.id !== 'road' || p.x > 600) && p.x < FOGX && !p.on && (p.k === 'crate' || p.k === 'barrel' || p.k === 'keg' || p.k === 'sack') && SPORT < 2 && Math.random() < .16) { SPORT++; G.loot.push({ x: brink(p.x, 12), h: 0, loot: pick(['cake', 'oil', 'pot']), n: 1, t: 0 }); }
+  LAND.broke?.(p); onBroke(p); if (K.deck) dropLedge(p.id); if (p.once) reveal(p); if (p.lit || p.fire) spillFire(p, dir); settle(p);
 }
 /* то, что лежало сверху, падает следом */
 function settle(p) { if (!p.tag) return; for (const q of G.props) if (q.over === p.tag && q.s === 'ok') { q.s = 'drop'; q.vy = 0; } }
@@ -200,8 +204,9 @@ function cutFlag(p, dir, w, o) {
 /* ---------- уступ обрушился ---------- */
 function dropLedge(id) {
   const i = LEDGES.findIndex(l => l.id === id); if (i < 0) return; const [l] = LEDGES.splice(i, 1), on = o => o.x > l.x0 - 6 && o.x < l.x1 + 6; shake(4); kick(0, 6); snd('slam', (l.x0 + l.x1) / 2, .6);
+  if (l.breakable) northBreakDeck(l);
   for (const f of G.foes) if (f.ledge === l) { const h = l.h - heightAt(f.x); f.ledge = null; f.side(); f.home = clamp(f.x, f.lo, f.hi); if (!f.dead) { f.set('down'); f.plan = []; f.lieT = 0; f.lieFor = .9; f.aware = true; } f.hitG = false; f.alt = h; f.vz = 40; f.lift = -h; f.drop = 24; }
-  for (const q of G.loot) if (q.h === l.h && on(q)) q.sink = 1; for (const q of G.props) if (q.on === l.h && on(q) && q.s === 'ok') { q.s = 'drop'; q.vy = 0; } for (const q of G.bits) if (q.still && Math.abs(q.y + l.h) < 9 && on(q)) q.still = false; for (let k = 0; k < 6; k++) FX.dust(lerp(l.x0, l.x1, k / 5), 5, 9, 40);
+  for (const q of G.loot) if (q.h === l.h && on(q)) q.sink = 1; for (const q of G.props) if (q.on === l.h && on(q) && q.s === 'ok') { q.s = 'drop'; q.vy = 0; } for (const q of G.bits) if (q.still && Math.abs(q.y + (q.r || 0) * (q.prop ? 1 : .6) + l.h) < 9 && on(q)) q.still = false; for (let k = 0; k < 6; k++) FX.dust(lerp(l.x0, l.x1, k / 5), 5, 9, 40);
 }
 /* ---------- люлька на лебёдке ---------- */
 const CRADLE = { s: 'up', y: 0, v: 0 };
@@ -230,7 +235,9 @@ function updProps(dt) {
   for (const f of G.foes) if (!f.apart && Math.abs(f.vx || 0) > (f.boss ? 70 : 96)) smite(f.x - f.r, f.x + f.r, f.y - 26, f.y + 2, Math.sign(f.vx), f.boss ? 2.2 : 1.2, null, { foe: 1, soft: !f.boss && !(FAST.includes(f.state) || f.heavyBody) });
 }
 /* взмах героя: вызывается каждый кадр окна удара */
-function reap(a, h, seen) { const s = P.face * (h.side || 1), r = (h.reach || a.reach), n = smite(P.x - s * 8, P.x + s * r, P.y - (a.airy ? 50 : 46), P.y + (a.airy ? 26 : 3), s, h.w || a.w || 1, seen); if (n) { freeze(a.heavy || a.big ? .045 : .026); shake(a.heavy ? 1.8 : 1); kick(s * 1.6, 0); buzz('tap'); } trim(P.x - s * 4, P.x + s * r, P.y - 26, P.y + 4, s); }
+function reap(a, h, seen) { const s = P.face * (h.side || 1), r = h.reach || a.reach, start = P.x - s * 8, end = P.x + s * r;
+  const bound = arm().northSteel, x0 = bound ? bladeLimit(P.x, P.y, start) : start, x1 = bound ? bladeLimit(P.x, P.y, end) : end;
+  const n = smite(x0, x1, P.y - (a.airy ? 50 : 46), P.y + (a.airy ? 26 : 3), s, h.w || a.w || 1, seen); if (n) { freeze(a.heavy || a.big ? .045 : .026); shake(a.heavy ? 1.8 : 1); kick(s * 1.6, 0); buzz('tap'); } trim(bound ? (P.x + x0) * .5 : P.x - s * 4, x1, P.y - 26, P.y + 4, s); }
 
 /* ---------- обломки ---------- */
 /* на что ляжет кусок: ближайший снизу уступ, земля или дно провала */
@@ -250,11 +257,25 @@ function updBits(dt) {
 }
 
 /* ---------- живое на предметах: огонь, свет ---------- */
-function lampFire(p, x, y) { if (p.s !== 'ok') return; p.fire = 1; const d = p.dir || 1, lx = x + d * 13, ly = y - 60 + 14, k = Math.sin(G.t * 12 + p.x), f = k > .4 ? 1 : 0; g.fillStyle = '#ff9433'; g.fillRect(lx - 1, ly - 1 - f, 3, 5 + f); g.fillStyle = '#ffe9a8'; g.fillRect(lx, ly - f, 1, 3 + f); addLight(p.x + d * 13, p.y - 46, 92, '#ffb45a', .85 + k * .05, .3); }
-function candelaFire(p, x, y) { if (p.s !== 'ok' || p.arena && !hallLit()) return; for (const [d, t] of [[-11, 4], [-6, 8], [0, 7], [7, 8], [12, 4]]) { const l = [6, 5, 8, 6, 5][[-11, -6, 0, 7, 12].indexOf(d)], k = Math.sin(G.t * 10 + d + p.x) > .2 ? 1 : 0, X0 = x + d, Y0 = y - 42 + t - l; g.fillStyle = '#ff9433'; g.fillRect(X0, Y0 - 3 - k, 1, 3 + k); g.fillStyle = '#ffeeb0'; g.fillRect(X0, Y0 - 2, 1, 2); } addLight(p.x, p.y - 44, 72, '#ff9448', .66 + Math.sin(G.t * 9 + p.x) * .05, .26); }
+function lampFire(p, x, y, dt, shakeX=0) { if (p.s !== 'ok') return; p.fire = 1; const d = p.dir || 1, lx = x + d * 13, ly = y - 60 + 14, k = Math.sin(G.t * 12 + p.x), f = k > .4 ? 1 : 0; g.fillStyle = '#ff9433'; g.fillRect(lx - 1, ly - 1 - f, 3, 5 + f); g.fillStyle = '#ffe9a8'; g.fillRect(lx, ly - f, 1, 3 + f); addLight(p.x + shakeX + d * 13, p.y - 46, 92, '#ffb45a', .85 + k * .05, .3); }
+function candelaFire(p, x, y, dt, shakeX=0) { if (p.s !== 'ok' || p.arena && !hallLit()) return; for (const [d, t] of [[-11, 4], [-6, 8], [0, 7], [7, 8], [12, 4]]) { const l = [6, 5, 8, 6, 5][[-11, -6, 0, 7, 12].indexOf(d)], k = Math.sin(G.t * 10 + d + p.x) > .2 ? 1 : 0, X0 = x + d, Y0 = y - 42 + t - l; g.fillStyle = '#ff9433'; g.fillRect(X0, Y0 - 3 - k, 1, 3 + k); g.fillStyle = '#ffeeb0'; g.fillRect(X0, Y0 - 2, 1, 2); } addLight(p.x + shakeX, p.y - 44, 72, '#ff9448', .66 + Math.sin(G.t * 9 + p.x) * .05, .26); }
 const hallLit = () => G.met || G.bossDead, hotHall = () => G.foes.some(f => f.boss && f.phase === 2 && !f.dead);
-function bowlFire(p, x, y, dt) {
-  if (p.s !== 'ok') { return; } p.fire = p.arena ? hallLit() : p.lit; if (!p.fire) return; const big = p.arena && hotHall(), F = big ? fireBig : fireSm, H = p.h0 || (p.stone ? p.o.h : 26), yb = p.y - H, r = p.arena ? big ? 150 : 124 : 92; g.drawImage(F.at(p.x), x - (F.w >> 1), y - H - F.h + 6); addLight(p.x, yb - 9, r, '#ff9a48', .92 + Math.sin(G.t * 11 + p.x) * .07, p.arena ? .28 : .22); if (Math.random() < dt * 3) part(p.x + rnd(-6, 6), yb - 10, rnd(-8, 8), rnd(-46, -20), rnd(.6, 1.5), pick(C.ember), { g: -8, glow: true, floor: false });
+function bowlFire(p, x, y, dt, shakeX=0) {
+  if (p.s !== 'ok') return;
+  p.fire = p.arena ? hallLit() : p.lit;
+  if (!p.fire) return;
+  const big = p.arena && hotHall(), F = big ? fireBig : fireSm, r = p.arena ? big ? 150 : 124 : 92;
+  // У северной треноги подошва языка утоплена в угли, над передней кромкой чаши.
+  const H = LAND.north ? (p.o.h || 26) : p.h0 || (p.stone ? p.o.h : 26), wx = p.x + shakeX, yb = p.y - H;
+  if (LAND.north) {
+    F.put(x, y - H - 2, p.x * .23);
+    for (const d of [-1, 1]) {
+      g.fillStyle = Math.sin(G.t * 7 + p.x + d) > 0 ? '#f39338' : '#c2511c';
+      g.fillRect(x + d * 8, y - H - 3, 2, 1);
+    }
+  } else g.drawImage(F.at(p.x), x - (F.w >> 1), y - H - F.h + 6);
+  addLight(wx, yb - 9, r, '#ff9a48', .92 + Math.sin(G.t * 11 + p.x) * .07, p.arena ? .28 : .22);
+  if (Math.random() < dt * 3) part(wx + rnd(-6, 6), yb - 10, rnd(-8, 8), rnd(-46, -20), rnd(.6, 1.5), pick(C.ember), { g: -8, glow: true, floor: false });
 }
 /* сквозь трещины тянет пылью и светом */
 function wallDraft(p, x, y, dt) { if (p.s !== 'ok') return; if (Math.random() < dt * 2.4) part(p.x + rnd(-5, 5), p.y - rnd(8, 36), rnd(-8, 8), rnd(4, 14), rnd(.8, 1.6), pick(C.dust), { g: 8, drag: 1 }); const k = .5 + .5 * Math.sin(G.t * 1.6); g.globalAlpha = .25 + k * .35; g.fillStyle = '#e0a452'; for (const [i, j] of [[-1, -31], [2, -24], [0, -17], [1, -9], [-6, -26], [6, -20]]) g.fillRect(x + i, y + j, 1, 2); g.globalAlpha = 1; }
@@ -263,13 +284,69 @@ function wallDraft(p, x, y, dt) { if (p.s !== 'ok') return; if (Math.random() < 
 function drawProps(X, Y, w, row, dt) {
   if (!G.props) return;
   for (const p of G.props) {
-    if (p.s === 'gone' && !p.K.flag || (p.K.low || p.on || p.x > 1064 ? 1 : 0) !== row) continue; const x = X(p.x); if (x < -90 || x > w + 90) continue; const y = Y(p.y), sh = p.sh > 0 ? (p.sh * 60 | 0) % 2 ? 1 : -1 : 0;
+    // У северных помостов p.on — низ стоек, а не ярус поклажи.
+    // Их подкосы проходят за утварью и молодыми деревьями на земле.
+    const front = !(p.roadDeck && p.k === 'deck') && (p.K.low || p.on || p.x > 1064);
+    if (p.s === 'gone' && !p.K.flag || (front ? 1 : 0) !== row) continue;
+    // Широкая площадка ещё видна, когда её середина далеко за краем.
+    const x = X(p.x), margin = LAND.north && p.K.deck ? Math.max(90, p.ax) : 90;
+    if (x < -margin || x > w + margin) continue;
+    const y = Y(p.y), sh = p.sh > 0 ? (p.sh * 60 | 0) % 2 ? 1 : -1 : 0;
     if (p.K.flag) { const T = G.t, n = p.cut || 66; for (let i = 0; i < 66; i += 2) { const o = Math.round((Math.sin(T * 1.3 + i * .09 + p.x) + wind(p.x, T) * .6) * i * .035); if (i < n - 8) g.drawImage(SPR.banner, 0, i, 24, 2, x - 12 + o, y - 66 + i, 24, 2); else if (i < n) for (let q = 0; q < 24; q += 2) if (i < n - (hash2(q >> 1, n, 6) * 8 | 0)) g.drawImage(SPR.banner, q, i, 2, 2, x - 12 + o + q, y - 66 + i, 2, 2); } continue; }
     if (p.stub && (p.s === 'fall' || p.s === 'felled')) g.drawImage(p.stub, x - p.ax, y - p.ay); if (p.s === 'felled') { g.drawImage(p.log, x - p.logX, y - 39); continue; }
     if (p.a) { const o = p.K.spring ? 0 : pivot(p), a = Math.round(p.a / (1.5 * RAD)) * 1.5 * RAD; g.save(); g.translate(x + o, y); g.rotate(a); g.drawImage(p.cv, -p.ax - o, -p.ay); g.restore(); } else g.drawImage(p.cv, x - p.ax + sh, y - p.ay);
     if (p.fuse) { const k = 1 - p.fuse / p.K.fuse, on = Math.sin(G.t * (18 + k * 40)) > 0; if (on) { g.globalAlpha = .35 + k * .4; g.globalCompositeOperation = 'lighter'; g.drawImage(p.cv, x - p.ax, y - p.ay); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } addLight(p.x, p.y - p.h, 60 + k * 50, '#ff7a2a', .8 + k * .3, .4 + k * .3); }
-    if (p.K.live) p.K.live(p, x + sh, y, dt);
+    if (p.K.live) {
+      const first=lights.length;
+      p.K.live(p, x + sh, y, dt, LAND.north ? sh : 0);
+      if (LAND.north&&p.lit) p.propLight=lights[first];
+    }
   }
 }
-/* обломок без сглаживания, поворот шагами по пятнадцать градусов */
-function drawScrap(q, x, y) { const c = spunArt(q, q.a), u = clamp((q.t - q.life) / .8, 0, 1); if (u) g.globalAlpha = 1 - u; g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); if (u) g.globalAlpha = 1; }
+/* Один излом настила может захватить сразу несколько несмежных
+   щепок. У лежащего обломка опускаем каждую до первого касания
+   склона или настила. Радиус отскока и сам рисунок в полёте прежние. */
+function restingWood(q) {
+  const {w,h,d}=q.rb,x=rn(q.x)-(w>>1),y=rn(q.y)-(h>>1);
+  const old=q.rest;
+  if(old&&old.x===x&&old.y===y&&old.key===q.ck)return old.parts;
+  const left=d.slice(),floor=Array.from({length:w},(_,i)=>rn(under(x+i,q.y))-1-y);
+  const parts=[];
+  for(let i=0;i<left.length;i++){
+    // Полупрозрачная кромка не склеивает соседние доски.
+    if((left[i]>>>24)<128)continue;
+    const cells=[i];left[i]=0;
+    let a=w,z=0,u=h,v=0,gap=Infinity;
+    for(let j=0;j<cells.length;j++){
+      const k=cells[j],X=k%w,Y=k/w|0;
+      a=Math.min(a,X);z=Math.max(z,X);u=Math.min(u,Y);v=Math.max(v,Y);
+      gap=Math.min(gap,floor[X]-Y);
+      for(let b=Math.max(0,Y-1);b<=Math.min(h-1,Y+1);b++){
+        for(let r=Math.max(0,X-1);r<=Math.min(w-1,X+1);r++){
+          const n=b*w+r;
+          if((left[n]>>>24)>=128){cells.push(n);left[n]=0;}
+        }
+      }
+    }
+    parts.push({cells,a,z,u,v,down:Math.max(0,gap)});
+  }
+  const sprites=[];
+  if(parts.length<2||!parts.some(p=>p.down)){
+    sprites.push([q.cv,0,parts[0]?.down||0]);
+  }else for(const {cells,a,z,u,v,down} of parts){
+    const b=new Buf(z-a+5,v-u+5);
+    for(const k of cells)b.set(k%w-a+2,(k/w|0)-u+2,d[k]);
+    sprites.push([b.outline(EDGE).canvas(),a-2,u-2+down]);
+  }
+  q.rest={x,y,key:q.ck,parts:sprites};
+  return sprites;
+}
+function drawScrap(q,x,y) {
+  const c=spunArt(q,q.a),u=clamp((q.t-q.life)/.8,0,1);
+  if(u)g.globalAlpha=1-u;
+  x-=c.width>>1;y-=c.height>>1;
+  if(q.still&&q.prop==='wood'){
+    for(const [cv,dx,dy] of restingWood(q))g.drawImage(cv,x+dx,y+dy);
+  }else g.drawImage(c,x,y);
+  if(u)g.globalAlpha=1;
+}

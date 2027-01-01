@@ -18,6 +18,7 @@ function drawIce(q, u, SX, SY, X, Y) {
 function glowIce(q, u, SX, SY, X, Y) { const h = Math.min(56, Math.round(56 * easeOut(q.t / .08) * q.k)); g.globalCompositeOperation = 'lighter'; g.globalAlpha = q.t < .1 ? .55 : .1 * (1 - u); g.save(); g.translate(X(q.x), 0); g.scale(q.F, 1); g.drawImage(ICEROCK[q.v], 0, 0, 40, h, -18, Y(q.y) + 2 - h, 40, h); g.restore(); }
 ANIM.arRime = [[0, GS_IDLE], K(.1, { ln: -3, hx: -2, hy: 1, tw: -.6, ax: 6, ay: -9, ab: 5, wa: -52, two: 1, f1x: 6, f2x: -7 }, easeOut), K(.19, { ln: -7, hx: -1, hy: -2.2, tw: -.2, hdx: -1, hdy: -1, ax: 9, ay: -19, ab: 4, wa: 76, two: 1, f1x: 5, f1p: -.5, f2x: -6, f2p: -.6, nod: -8 }), K(.32, { ln: -9, hx: -1, hy: -3, tw: -.2, hdx: -1, hdy: -1.4, ax: 8, ay: -21, ab: 4, wa: 82, two: 1, f1x: 5, f1p: -.6, f2x: -6, f2p: -.7, nod: -10 }), K(.37, { ln: 16, hx: 3, hy: 6.4, tw: .4, hdx: 2, hdy: 4, ax: 15, ay: -4, ab: 3, wa: 80, two: 1, f1x: 10, f2x: -12, f2p: -.8, nod: 6 }, whip), K(.42, { ln: 18, hx: 3, hy: 7.4, tw: .4, hdx: 2, hdy: 5, ax: 15, ay: -2, ab: 3, wa: 78, two: 1, f1x: 10, f2x: -12, f2p: -.9, nod: 9 }, easeOut), K(.82, { ln: 15, hx: 3, hy: 6.4, tw: .3, hdx: 2, hdy: 4, ax: 14, ay: -4, ab: 3, wa: 78, two: 1, f1x: 10, f2x: -11, f2p: -.7, nod: 2 }), K(.98, { ln: 4, hx: 3, hy: 3, tw: -.2, ax: 10, ay: -8, ab: 4, wa: 58, two: 1, f1x: 10, f2x: -8 }), [1.24, GS_IDLE]];
 ARTS.great = {
+  element: 'ice',
   name: 'Могильный холод', what: 'Впереди из земли встаёт ледяной частокол.', st: 26, dur: 1.24, out: .9, next: 'atk1', dmg: 36, poise: 38, w: 1.9, cut: -84, heavy: true, breaks: true, big: true, art: true, light: '#7fd2ee', firm: [.14, .8], el: ['ice', .62],
   go(t, dt, dir, q) {
     const R = RIME, F = P.face; P.vx *= Math.exp(-13 * dt); if (Math.abs(dir) > .5 && t < .16) P.face = Math.sign(dir);
@@ -31,7 +32,14 @@ ARTS.great = {
       const i = q.i++, x = q.x + F * (18 + i * R.step), y = floorY(x, q.y - 14); if (LAND.slog && freezeMire(x)) { q.stop = 1; continue; } if (q.stop || inPit(x) || nearPit(x) || DEEP && walled(q.x, x, q.y - 10) || Math.abs(y - q.y) > 26) { q.stop = 1; continue; } q.y = y;
       const k = .62 + .38 * Math.sin((i + 1.4) / R.n * Math.PI * .8); putFx({ x, y, F, k, v: (i * 3 + (q.seed ??= Math.random() * 4 | 0)) % 4, d: .56 + i * .012, front: drawIce, glow: glowIce, step(o) { if (o.t > o.d - .02 && !o.brk) { o.brk = 1; iceBurst(o.x, o.y, 11, 110); if (i % 3 === 0) snd('iceBrk', o.x, .7); lamp(o.x, o.y - 14, 40, '#8fdcf4', .1); } } });
       snd('iceUp', x, .5 + i * .04, i); FX.stone(x, y, 2, 70); iceBurst(x, y, 3, 70); if (i % 2 === 0) { shake(1.4); kick(F, 1); } smite(x - 11, x + 11, y - 38, y + 3, F, 1.8, null, { from: x - F * 4 });
-      for (const f of G.foes) { if (!foeAlive(f) || f.fly && f.y < y - 40 || Math.abs(f.x - x) > 12 + f.r || Math.abs(f.y - y) > (f.boss ? 70 : 28)) continue; const n = q.hits?.get(f) || 0; if (n >= (f.boss ? 2 : 1)) continue; (q.hits ??= new Map()).set(f, n + 1); q.got = 1; land(f, this, { k: f.boss ? .72 : 1, cut: -84, own: 1, vol: .8, fell: true }); FX.gash(f.x, f.y - 10, F, -86, f.gore, 1.6); slashAt(f.x, f.y - 22, -Math.PI / 2 + .1 * F, 26, 1.6, 'frost', { d: .22 }); freeze(.028); }
+      for (const f of G.foes) {
+        if (!foeAlive(f) || f.fly && f.y < y - 40 || Math.abs(f.x - x) > 12 + f.r || Math.abs(f.y - y) > (f.boss ? 70 : 28)) continue;
+        const n = q.hits?.get(f) || 0;
+        if (n >= (f.boss ? 2 : 1)) continue;
+        (q.hits ??= new Map()).set(f, n + 1); q.got = 1;
+        const r = land(f, this, { shot: true, y: f.y - 10, k: f.boss ? .72 : 1, cut: -84, own: 1, vol: .8, fell: true });
+        if (r === 'hit' || r === 'kill') slashAt(f.x, f.y - 22, -Math.PI / 2 + .1 * F, 26, 1.6, 'frost', { d: .22 });
+      }
     }
   },
   pose(t, q) { const p = sample('arRime', t); if (t > .2 && t < .36) p.hx += Math.sin(t * 170) * .3; if (t > .33 && t < .4) p.smear = { floor: P.oy + 1, life: .12, c: arm().look }; q.gleam = t > .14 && t < .33 ? 1 - (t - .14) / .19 * .8 : 0; return p; },
@@ -63,7 +71,7 @@ ARTS.seax = {
     if (t < S.on) { const u = smooth((t - S.go) / (S.on - S.go - .02)), x = lerp(q.x0, q.to.x, u); P.vx = (x - P.x) / dt; q.o.x1 = x; q.o.t = 0; if (Math.random() < .8) part(P.x + rnd(-6, 6), P.y - rnd(1, 7), -q.F * rnd(0, 40), rnd(-26, -4), rnd(.3, .7), pick(C.ash), { g: 6, drag: 2 }); return; }
     if (!q.up) { q.up = 1; P.x = q.to.x; P.vx = 0; P.face = q.to.face; snd('shadeOut'); for (let i = 0; i < 16; i++) part(P.x + rnd(-10, 10), P.y - rnd(0, 44), rnd(-50, 50), rnd(-50, 20), rnd(.25, .7), pick(C.ash), { g: 20, drag: 2, leaf: i & 1 }); FX.dust(P.x, 5, 8, 30); }
     P.vx *= Math.exp(-14 * dt); const c = this.cuts[q.n]; if (!c || t < c[0]) return; q.n++; const L = inFront(-4, 48), last = q.n === 3; snd(last ? 'swing2' : 'thrust', undefined, .9); smite(P.x, P.x + P.face * 40, P.y - 40, P.y, P.face, 1, q.swept || (q.swept = new Set()));
-    for (const f of L) { const b = f.boss ? 2.1 : 1, r = land(f, last ? this.last : this, { k: c[1] * b, cut: c[2], own: 1, vol: .8, fell: last }); if (r !== 'hit' && r !== 'kill') continue; q.got = 1; const hy = f.y - (f.boss ? 40 : f.mid || 22); slashAt(f.x - P.face * 2, hy, c[3] ? .02 : c[2] * RAD * P.face, last ? 28 : 20, last ? 2.4 : 1.5, last ? 'blood' : 'steel', { d: last ? .3 : .2, f }); freeze(last ? .09 : .03); shake(last ? 3 : 1); if (last) { duskIt(.24, .4); buzz('big'); snd('hitBig', f.x, .7); } if (!last && !f.boss) f.vx = P.face * 52; }
+    for (const f of L) { const b = f.boss ? 2.1 : 1, r = land(f, last ? this.last : this, { k: c[1] * b, cut: c[2], own: 1, vol: .8, fell: last }); if (r !== 'hit' && r !== 'kill') continue; q.got = 1; const hy = f.y - (f.boss ? 40 : f.mid || 22); slashAt(f.x - P.face * 2, hy, c[3] ? .02 : c[2] * RAD * P.face, last ? 28 : 20, last ? 2.4 : 1.5, last && steelSurface(f, r) === 'flesh' ? 'blood' : 'steel', { d: last ? .3 : .2, f }); freeze(last ? .09 : .03); shake(last ? 3 : 1); if (last) { duskIt(.24, .4); buzz('big'); snd('hitBig', f.x, .7); } if (!last && !f.boss) f.vx = P.face * 52; }
   },
   last: { dmg: 7, poise: 30, w: 1.9, heavy: true, breaks: true, art: true },
   pose(t) { const p = sample('arShade', t); if (t > .25 && t < .33 || t > .37 && t < .45 || t > .53 && t < .61) p.smear = { floor: P.oy + 1, life: .08, c: arm().look }; return p; },
@@ -116,7 +124,7 @@ function flyCrow(o, dt) {
   const pass = u < .5 ? 0 : 1; smite(Math.min(o.px, x) - 8, Math.max(o.px, x) + 8, y - 9, y + 9, Math.sign(o.vx) || o.F, 1, o.swept || (o.swept = new Set()));
   for (const f of G.foes) {
     if (!foeAlive(f) || o.hits[pass].has(f) || Math.abs(f.x - x) > 11 + f.r || y < f.y - (f.boss ? 108 : 54) || y > f.y + 6) continue; o.hits[pass].add(f); q.got = 1; const d = Math.sign(o.vx) || o.F, S = P.face, ang = Math.atan2(o.vy, o.vx);
-    const r = land(f, ARTS.hatchet, { side: d * S, k: f.boss ? 1.15 : 1, own: 1, vol: .7, cut: ang * RADEG(d), push: pass ? 120 : 70 }); if (r !== 'hit' && r !== 'kill') continue; slashAt(f.x, y, ang + .5 * o.s * d, 15, 1.5, 'steel', { d: .17, f }); if (pass === 0 && r === 'hit') f.flash *= .5; freeze(.028); feather2(f.x, y, d, 3);
+    const r = land(f, ARTS.hatchet, { shot: true, y, side: d * S, k: f.boss ? 1.15 : 1, own: 1, vol: .7, cut: ang * RADEG(d), push: pass ? 120 : 70 }); if (r !== 'hit' && r !== 'kill') continue; slashAt(f.x, y, ang + .5 * o.s * d, 15, 1.5, 'steel', { d: .17, f }); if (pass === 0 && r === 'hit') f.flash *= .5; feather2(f.x, y, d, 3);
   }
   if (u >= 1) { o.home = 1; o.gone = true; q.back = (q.back | 0) + 1; snd('axeCatch', undefined, 1, q.back); buzz('hit'); kick(-o.F * 3); feather2(P.x + P.face * 14, P.y - 32, -P.face, 6); FX.glint(P.x + P.face * 12, P.y - 34); }
 }

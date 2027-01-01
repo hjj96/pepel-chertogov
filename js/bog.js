@@ -45,8 +45,8 @@ function farShore(b, y0, spots) {
   for (let x = 6; x < b.w; x += R.range(12, 46)) { const den = vnoise(x / 130, 7, 705) * .7 + vnoise(x / 47, 8, 705) * .3; if (spots.some(([a, z]) => x > a && x < z) || den < .4) continue; const tall = smooth((den - .4) / .3); reedClump(b, x, y0 - 1, R.range(12, 26) + tall * 14, R.range(13, 24) + tall * 32, R.int(0, 1e5), { lean: R.range(-.03, .09), dense: .4 + tall * .22, tails: tall > .3 ? 1 : 0 }); }
 }
 /* передняя кромка островков: ковёр мха, корни, торфяной обрыв и вода у самого подножия */
-function frontMire(f, FY) {
-  const M = MIRE.moss, Q = MIRE.red, Pt = MIRE.peat, L = WOODS.litter, R = rng(711), w = f.w, D = new Float32Array(w), clump = new Float32Array(w + 20); for (let x = 0; x < w; x++) D[x] = bogD(x);
+function frontMire(f, FY, depth = bogD) {
+  const M = MIRE.moss, Q = MIRE.red, Pt = MIRE.peat, L = WOODS.litter, R = rng(711), w = f.w, D = new Float32Array(w), clump = new Float32Array(w + 20); for (let x = 0; x < w; x++) D[x] = depth(x);
   for (let x = -4; x < w + 8;) { const n = R.int(5, 12), h = R.range(5, 9) + vnoise(x / 40, 2, 712) * 5; for (let i = 0; i <= n; i++) if (x + i >= 0) clump[x + i] = Math.max(clump[x + i] || 0, h - Math.pow(Math.abs(i / n * 2 - 1), 2.2) * 4); x += n - 1; }
   for (let x = 0; x < w; x++) { if (D[x] <= 0) continue; const y = FY(x), dd = Math.round(D[x]), tf = clump[x], red = vnoise(x / 31, 6, 719) > .62, ragged = vnoise(x / 4.4, 5, 713) * 4, bank = 5 + vnoise(x / 9, 8, 714) * 5; for (let d = 0; d < dd && y + d < f.h; d++) {
     const e = dd - d; let c; if (mireAt(x, d)) continue; if (e < bank && dd < 250) { c = e < 2 ? Pt[0] : e > bank - 1.4 - ragged * .3 ? M[2] : Pt[clamp(2 + (vnoise(x / 5, d / 2.6, 715) > .6 ? 1 : 0) + (vnoise(x / 2.2, 3, 716) > .74 ? 1 : 0), 0, 6)]; }
@@ -60,8 +60,8 @@ function frontMire(f, FY) {
 }
 const b0 = (f, x, y, s, l, r) => { for (let i = 0; i < l; i++) { const u = i / l, X = x + s * i * .8, Yy = y + Math.sin(u * 2.4) * 5 + u * 4; for (let j = 0; j < 3 - u * 2; j++) f.set(X, Yy + j, r[j < 1 ? 5 : 3]); } };
 /* камыш, кувшинки, коряги, камни в воде перед тропой. Держатся ниже груди: бой виден */
-function nearWater(f, U) {
-  const R = rng(731), wet = x => x > 0 && x < f.w && [-14, 0, 14].every(d => bogD(clamp(x + d, 0, f.w - 1)) <= 0), dim = (c, d) => sink(c, d, 40, 150);
+function nearWater(f, U, depth = bogD) {
+  const R = rng(731), wet = x => x > 0 && x < f.w && [-14, 0, 14].every(d => depth(clamp(x + d, 0, f.w - 1)) <= 0), dim = (c, d) => sink(c, d, 40, 150);
   for (let i = 0; i < f.w / 13; i++) { const x = R() * f.w, d = 8 + R() * R() * 150; if (vnoise(x / 90, 3, 733) < .45 || !wet(x)) continue; lilyPad(f, x, U + d, 7 + d * .06 + R() * 4, i, { tint: c => dim(c, d), fl: R() < .13 }); }
   for (let x = 330; x < 3600; x += R.range(40, 120)) { if (!wet(x) || vnoise(x / 110, 5, 734) < .36) continue; const d = R.range(16, 70), h = Math.min(d + 7, R.range(18, 40)); reedClump(f, x, U + d, R.range(14, 34), h, R.int(0, 1e5), { lean: R.range(-.05, .1), r: REED.map(c => dim(c, d)), tail: CATTAIL.map(c => dim(c, d)) }); }
   for (let x = 360; x < 3560; x += R.range(150, 330)) { if (!wet(x)) continue; const d = R.range(24, 90), l = R.range(34, 78), t = R.range(5, 8), s = R() < .5 ? 1 : -1, bk = MIRE.bark; for (let q = 0; q < l; q++) { const yy = U + d - q * .1 * s; for (let j = 0; j < t; j++) f.set(x + q, yy + j - t, dim(bk[clamp((j < 1 ? 6 : j < t * .5 ? 4 : 2) - (hash2(q >> 3, j, 735) > .7 ? 1 : 0), 0, 7)], d)); if (vnoise(q / 8, 2, x | 0) > .55) f.rect(x + q, yy - t - 1, 1, 2, dim(MIRE.moss[5], d)); } const e = s > 0 ? x + l * .3 : x + l * .7; f.path([e, U + d - t, e + s * 7, U + d - t - 11, e + s * 12, U + d - t - 14], dim(bk[5], d), 2); }
@@ -176,12 +176,29 @@ async function buildBog(step) {
 const HUTX = 2300, HUTF = 88, DECK = 44, HUT = { t: 0, dx: 0, dy: 0, itch: 0, wait: 9, look: 0 };
 function stiltHut(A, B, Y) {
   const U = WORLD_UP, w = HUE.wood, d = U - DECK; for (const [x, s] of [[HUTX - 34, 1], [HUTX + 30, 2]]) boulderOf(B, x, U - 3, 46, 21, 900 + s, { moss: .6 }); boulderOf(B, 2148, U - 3, 30, 14, 903, { moss: .7 }); boulderOf(B, 2440, U - 3, 34, 15, 904, { moss: .7 });
-  /* подкосы между сваями достают до настила */
-  for (let x = 2138; x < 2440; x += 74) { for (const s of [-1, 1]) { const x0 = x + 37 - s * 34, y0 = d + 38; for (let i = 0; i <= 33; i++) for (let e = 0; e < 4; e++) B.set(x0 + s * i, y0 - i + e - 1, w[e < 1 ? 5 : e > 2 ? 1 : 3]); } }
+  /* В каждой паре пролётов раскосы сходятся у средней сваи. За
+     последней начинается наклонный спуск, под ним нет продолжения. */
+  const deck = BOGWALKS.find(q => q.id === 'hut');
+  for (let x = deck.x0 + 8; x + 74 < deck.x1; x += 74) {
+    for (const s of [-1, 1]) {
+      const foot = x + 37 + s * 37;
+      brace(B, foot, d + 38, x + 37, d + 5, 4, 905 + foot, { r: w });
+    }
+  }
   for (let x = 2136; x < 2446; x += 1) { const n = vnoise(x / 9, 2, 905) > .6 ? 1 : 0; for (let j = 0; j < 5; j++) B.set(x, d + 3 + j, w[j < 1 ? 5 : j > 3 ? 1 : 3 + n]); }
   /* столбы с фонарями по краям, перила из верёвки — за спиной */
-  for (const x of [2142, 2440]) { B.rect(x - 2, d - 54, 5, 56, (px) => w[px < x - 1 ? 2 : px < x + 1 ? 4 : 5]); B.rect(x - 3, d - 55, 7, 2, w[6]); const s = x < HUTX ? -1 : 1; B.path([x, d - 47, x + s * 11, d - 50], w[3], 3); B.path([x, d - 49, x + s * 11, d - 52], w[6]); }
-  for (const [a, z] of [[2142, 2176], [2392, 2440]]) for (let x = a; x < z; x++) { const u = (x - a) / (z - a), y = d - 27 + Math.sin(u * Math.PI) * 7; B.set(x, y, hex('#8a7448')); B.set(x, y + 1, hex('#4a3c22')); }
+  for (const x of [2142, 2440]) { B.rect(x - 2, d - 54, 5, 58, (px) => w[px < x - 1 ? 2 : px < x + 1 ? 4 : 5]); B.rect(x - 3, d - 55, 7, 2, w[6]); const s = x < HUTX ? -1 : 1; B.path([x, d - 47, x + s * 11, d - 50], w[3], 3); B.path([x, d - 49, x + s * 11, d - 52], w[6]); }
+  for (const [a, z] of [[2142, 2176], [2392, 2440]]) {
+    const peg = a === 2142 ? z : a;
+    stanchion(B, peg, d + 4, d - 33, 5, peg, { r: w });
+    joist(B, peg - 3, peg + 4, d - 34, 3, peg, { r: w });
+    for (let x = a; x <= z; x++) {
+      const y = d - 27 + Math.sin((x - a) * Math.PI / (z - a)) * 7;
+      B.set(x, y, hex('#8a7448')); B.set(x, y + 1, hex('#4a3c22'));
+    }
+    for (const x of [a, z]) for (let i = 0; i < 4; i++)
+      B.rect(x - 3, d - 28 + i, 7, 1, i % 2 ? hex('#674c2f') : hex('#ac8759'));
+  }
   /* вешала: рыба и пучки трав; сеть с поплавками */
   { const x0 = 2352, x1 = 2422, t = d - 52; for (const x of [x0, x1]) { B.path([x - 7, d + 1, x + 1, t], w[2], 4); B.path([x + 7, d + 1, x - 1, t], w[4], 4); B.path([x + 8, d + 1, x, t], w[6]); } B.rect(x0 - 8, t - 1, x1 - x0 + 16, 4, (x, y) => w[y < t ? 6 : y > t + 1 ? 1 : 4]); B.rect(x0 - 5, t + 21, x1 - x0 + 10, 3, (x, y) => w[y < t + 22 ? 5 : 3]);
     const fish = (x, y, k, L) => { const f = [ramp('#26302f #4b5d5c #7f958f #b9cabb #e4ecd8'), ramp('#2f2416 #5e4826 #98783f #cdb072 #efdfab')][k]; B.rect(x, y, 1, 4, hex('#8a7448')); for (const s of [-1, 1]) B.path([x, y + 6, x + s * 3, y + 2], f[2], 2); for (let j = 0; j < L; j++) { const u = j / L, hw = 1.2 + Math.sin(Math.min(1, u * 1.25) * Math.PI * .8) * 2.6; for (let e = Math.ceil(-hw); e <= hw; e++) B.set(x + e, y + 6 + j, f[clamp((e < -hw * .3 ? 1 : e < hw * .45 ? 2 : 4) - (u > .78 && e < 1 ? 1 : 0) + ((j + e) % 3 === 0 && u < .74 ? 1 : 0), 0, 4)]); } B.set(x + 1, y + 6 + Math.round(L * .84), INK); B.rect(x - 2, y + 6 + Math.round(L * .7), 4, 1, f[0]); }; for (let i = 0; i < 6; i++) fish(x0 + 6 + i * 11, t + 2, i % 3 === 1 ? 1 : 0, 13 + (i * 5) % 4);
@@ -198,33 +215,162 @@ const HUTW = 168, HUTB = 148, hutArt = () => made('helgahut', () => {
   /* мох в пазах */ for (let i = 0; i < 7; i++) for (let px = x - hw; px < x + hw; px++) if (vnoise(px / 5, i * 4, 924) > .56) { b.set(px, f - 2 - i * 7, M[3]); if (hash2(px, i, 925) > .7) b.set(px, f - 1 - i * 7, M[2]); }
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) { const y = f - 5 - i * 7, X = x + s * (hw - 1); b.ellipse(X + .5, y + .5, 4.4, 4, r[1]); b.ellipse(X + .5, y + .2, 3.6, 3.2, RING[s > 0 ? 3 : 2]); b.ellipse(X + .9, y, 1.7, 1.5, RING[s > 0 ? 4 : 3]); b.set(X, y, RING[1]); }
   /* фронтон */ const eave = f - 52, peak = f - 112, sk = 7; for (let px = x - hw - 1; px < x + hw + 1; px++) { const u = (px + .5 - x - sk * .6) / (hw + 8), t = Math.round(lerp(peak + 10, eave, Math.abs(u))); for (let y = t; y < eave + 1; y++) { const q = (px + 300) % 8; b.set(px, y, r[q === 0 ? 1 : clamp((hash2((px + 300) >> 3, 2, 926) > .55 ? 4 : 3) - (px < x - 12 ? 1 : 0) - (y < t + 7 ? 2 : 0), 0, 7)]); } }
+  // Смещённый конёк и лосиные рога над парой резных крыльев.
+  // Под длинным правым свесом подкос нагружает торец сруба.
+  const crest=x+sk;
+  joist(b,x-48,x+49,eave-4,8,926,{r});
+  for(const s of [-1,1]){
+    const a=crest+18*s;
+    stanchion(b,a,eave-3,eave-28,6,926+s,{r});
+    brace(b,a,eave-4,a+s*14,eave-14,4,927+s,{r});
+    for(let i=0;i<3;i++){
+      const u=crest+s*(4+4*i);
+      b.rect(u-1,eave-12+i,3,7-i,r[1]);b.rect(u,eave-12+i,1,6-i,M[4]);
+    }
+    const p=x+s*43;
+    if(s>0)shoreKnee(b,p,eave+3,s,16,r,928+s);
+  }
+  stanchion(b,crest,eave-12,peak+7,7,929,{r,k:-1});
   /* дерновая крыша: правый скат длиннее, верхушка сбита набок */
   for (const s of [-1, 1]) { const n = hw + (s > 0 ? 20 : 14); for (let i = 0; i <= n; i++) { const u = i / (hw + 6), px = x + sk + s * i - (s > 0 ? 2 : 0), y = lerp(peak, eave, u) + Math.sin(u * 3) * 3 + (vnoise(px / 11, 3, 927) - .5) * 3, th = 11 + vnoise(px / 9, 2, 928) * 4, red = vnoise(px / 12, 5, 929) > .66; for (let j = 0; j < th; j++) b.set(px, y + j, j < 2 ? (red ? MIRE.red : M)[red ? 4 : s > 0 ? 6 : 5] : j < 6 ? (red ? MIRE.red : M)[clamp((s > 0 ? 4 : 3) + (vnoise(px / 5, j, 930) > .6 ? 1 : 0) - (red ? 1 : 0), 0, 5)] : j < th - 3 ? S[2 + (vnoise(px / 3, j / 2, 931) > .6 ? 1 : 0)] : r[j < th - 1 ? 4 : 1]); const g0 = hash2(px, 5, 932); if (g0 > .5) { const l = 2 + hash2(px, 6, 932) * 6 | 0; for (let j = 0; j < l; j++) b.set(px + (j > l * .6 ? s : 0), y - 1 - j, M[j > l * .5 ? 7 : 5]); } if (hash2(px, 7, 932) > .66) for (let j = 0, l = 3 + hash2(px, 8, 932) * 9; j < l; j++) b.set(px, y + th + j, M[j < l * .5 ? 3 : 2]); } }
-  /* коньковые доски — как клюв и гребень: издали изба похожа на птицу */
-  for (const s of [-1, 1]) { b.path([x + sk + s * 3, peak + 5, x + sk - s * 11, peak - 14], r[s > 0 ? 3 : 5], 3); b.path([x + sk - s * 11, peak - 14, x + sk - s * 19, peak - 16, x + sk - s * 22, peak - 12], r[s > 0 ? 3 : 5], 2); b.set(x + sk - s * 15, peak - 16, INK); }
+  for(const s of [-1,1]){
+    const a=crest-(s>0?2:0),n=hw+(s>0?20:14);
+    for(let i=0;i<=n;i++){
+      const u=i/(hw+6),X=a+s*i;
+      const v=rn(lerp(peak,eave,u)+Math.sin(u*3)*3+(vnoise(X/11,3,927)-.5)*3);
+      b.rect(X,v+7,1,7,(_,j)=>r[[6,4,3,3,2,1,0][j-v-7]]);
+      if(i%18===1)raftPin(b,X,v+10);
+    }
+  }
+  shoreCrest(b,crest,peak-10,HUTWOOD);
   /* труба из камней */ b.rect(x + 27, peak + 11, 12, 26, wash(HUE.rock, 3, 5, 4, 933)); b.rect(x + 25, peak + 8, 16, 4, HUE.rock[4]); b.rect(x + 25, peak + 8, 16, 1, HUE.rock[6]); b.rect(x + 38, peak + 12, 1, 24, HUE.rock[5]); for (let i = 0; i < 4; i++) b.rect(x + 27 + (i & 1) * 5, peak + 15 + i * 6, 6, 1, HUE.rock[1]);
-  /* дверь на высоком пороге */ { const dx = x - 27, dw = 21, dh = 36, dy = f - 3 - dh; b.rect(dx - 3, dy - 3, dw + 6, dh + 4, r[2]); b.rect(dx - 4, dy - 4, dw + 8, 2, r[6]); b.rect(dx + dw, dy, 2, dh, r[5]); for (let i = 0; i < 4; i++) b.rect(dx + i * 5.25, dy, 5, dh, r[i & 1 ? 3 : 4]); for (let i = 1; i < 4; i++) b.rect(dx + i * 5.25 - .5, dy, 1, dh, r[1]); for (const y of [dy + 6, dy + 26]) { b.rect(dx, y, 15, 3, HUE.iron[2]); b.rect(dx, y, 15, 1, HUE.iron[4]); } b.ellipse(dx + 16, dy + 18, 2, 2.4, HUE.iron[4]); b.rect(dx - 8, f - 3, dw + 16, 3, r[6]); b.rect(dx - 8, f, dw + 16, 2, r[2]); }
+  /* Правый край кладки доходит до ската под ним. */
+  for (let i=36;i<=38;i++) for (let y=peak+37;y<peak+45&&!b.get(x+i,y);y++) b.set(x+i,y,HUE.rock[i===38?5:3]);
+  raftDoor(b,x-17,f,37,HUTWOOD);
+  joist(b,x+3,x+33,f-15,4,934,{r});
   /* круглое окошко: крестовина и тёплый свет, ставни */ { const wx = x + 17, wy = f - 27; for (const s of [-1, 1]) { b.rect(wx + s * 15 - 4, wy - 9, 8, 19, (px, py) => r[clamp(3 + (s > 0 ? 1 : 0) - ((px - wx) % 4 === 0 ? 2 : 0), 0, 7)]); b.rect(wx + s * 15 - 4, wy - 9, 8, 1, r[6]); b.ellipse(wx + s * 15, wy, 1.6, 2, hex('#2a1d12')); } b.ellipse(wx, wy, 11, 11, r[2]); b.ellipse(wx, wy, 10, 10, r[5]); b.ellipse(wx + .4, wy + .6, 8.4, 8.4, r[1]); b.ellipse(wx + .5, wy + .8, 7.6, 7.6, (px, py) => py < wy ? hex('#ffd98a') : hex('#e39a42')); b.rect(wx - 8, wy, 17, 2, r[2]); b.rect(wx, wy - 8, 2, 17, r[2]); }
   /* травы под карнизом, лосиный рог, подкова */ for (const [q, c] of [[-38, '#7d6a92'], [2, '#8d9040'], [35, '#a08a3a'], [41, '#5f8a4a']]) { const y = eave + 1; b.rect(x + q, y, 1, 3, hex('#8a7448')); for (let i = 0; i < 9; i++) { const a = (hash2(i, q + 60, 7) - .5) * 1.2, l = 5 + hash2(i, q + 60, 8) * 6; b.line(x + q, y + 3, x + q + Math.sin(a) * l * .7, y + 3 + Math.cos(a) * l, mix(hex(c), INK, hash2(i, 3, 9) * .4)); } }
   { const hx = x + 5, hy = eave - 20, c = IVORY; b.ellipse(hx, hy + 3, 3.4, 5, c[3]); b.set(hx - 1, hy + 2, INK); b.set(hx + 1, hy + 2, INK); for (const s of [-1, 1]) { b.path([hx + s * 2, hy - 1, hx + s * 9, hy - 4, hx + s * 13, hy - 12], c[2], 2); b.path([hx + s * 8, hy - 4, hx + s * 15, hy - 6], c[3]); b.path([hx + s * 11, hy - 8, hx + s * 7, hy - 14], c[3]); } }
   calm(b); b.outline(rgb(9, 10, 8, 150)); return b.canvas();
 });
 /* нога: бедро, голень, три пальца с когтями. Кора шелушится кольцами, как на птичьей лапе */
-const legBuf = new Buf(170, 122), legCv = document.createElement('canvas');
-function hutLeg(b, hip, foot, s, lift, far) {
-  const r = far ? MIRE.bark.map(c => mix(c, hex('#1a1f1a'), .42)) : MIRE.bark, [hx, hy] = hip, [fx, fy] = foot, D = Math.hypot(fx - hx, fy - hy), a = 52, c = 52, q = clamp((a * a + D * D - c * c) / (2 * a * D), -1, 1), an = Math.atan2(fy - hy, fx - hx) + Math.acos(q), kx = hx + Math.cos(an) * a, ky = hy + Math.sin(an) * a;
-  const limb = (x0, y0, w0, x1, y1, w1, k) => { const n = Math.hypot(x1 - x0, y1 - y0) | 0, nx = -(y1 - y0) / n, ny = (x1 - x0) / n; for (let i = 0; i <= n * 2; i++) { const u = i / n / 2, w = lerp(w0, w1, u), X = lerp(x0, x1, u), Y = lerp(y0, y1, u); for (let e = -w; e <= w; e += .5) { const v = nx > 0 ? e / w : -e / w, ring = Math.floor(u * n / 5.4 + Math.abs(v) * .8), n1 = hash2(ring, k, 941); b.set(X + nx * e, Y + ny * e, r[clamp((v < -.62 ? 2 : v < .1 ? 4 : v < .7 ? 5 : 6) - ((u * n / 5.4 + Math.abs(v) * .8) % 1 < .2 ? 2 : 0) + (n1 > .7 ? 1 : 0), 0, 7)]); } } };
-  /* пальцы: корни обхватывают камень */
-  for (const [dx, dy, w] of [[-15, 4, 3], [17, 4, 3.2], [2, 7, 3.6]]) { const ex = fx + dx, ey = fy + dy + lift * .3; b.path([fx, fy - 4, fx + dx * .6, fy - 5 + lift * .5, ex, ey], r[1], w * 2 + 2); b.path([fx, fy - 4, fx + dx * .6, fy - 5 + lift * .5, ex, ey], r[4], w * 2); b.path([fx, fy - 6, fx + dx * .6, fy - 7 + lift * .5, ex, ey - 2], r[6], 1); b.poly([ex - 2, ey - 2, ex + 3, ey - 2, ex + Math.sign(dx) * 5 + 1, ey + 5], HUE.wood[1]); }
-  limb(kx, ky, 6.6, fx, fy - 2, 5, s + 3); limb(hx, hy, 10.5, kx, ky, 6.8, s); b.ellipse(kx, ky, 7.6, 7, r[2]); b.ellipse(kx + .6, ky - .6, 6.2, 5.8, r[4]); b.ellipse(kx + 1.2, ky - 1.6, 3.4, 3, r[6]); for (let i = 0; i < 5; i++) b.line(kx - 5, ky - 3 + i * 2, kx - 9 - (i & 1) * 3, ky + 1 + i * 2, MIRE.moss[3 + (i & 1)]);
+const legBuf = new Buf(202, 136), legCv = document.createElement('canvas');
+/* Верхняя ось сидит в пазу венца. У задней и передней опоры разные
+   плоскости сгиба, лапа остаётся на своём валуне при любой качке дома. */
+const HUTMETAL = ramp('#1a1814 #302620 #523727 #815738 #ae8050 #d9b677 #f9d99a');
+const HUTWOOD = ramp('#150f0d #291d16 #422b1b #624026 #885a33 #ac7c46 #d0a063 #e6bb76');
+function hutLeg(b, hip, foot, side, lift) {
+  const dark = side > 0 ? .25 : 0, shadow = hex('#181e1c');
+  const shade = r => r.map(c => mix(c, shadow, dark)), wood = shade(HUTWOOD), iron = shade(HUTMETAL), green = shade(MIRE.moss);
+  const [hx,axis] = hip, hy=axis-5, [fx,fy] = foot, ankle = [fx - side * (4 + 6*lift),fy - 10 + 3*lift];
+  const [ax,ay] = ankle, dx = ax-hx, dy = ay-axis, dist = Math.max(.01,Math.hypot(dx,dy));
+  const thigh = 32, shin = 33, along = (thigh*thigh - shin*shin + dist*dist)/(2*dist);
+  const bend = Math.sqrt(Math.max(0, thigh*thigh - along*along));
+  const knee = [hx + (dx*along+side*dy*bend)/dist,axis+(dy*along-side*dx*bend)/dist];
+  function pin(x,y,r,metal) {
+    b.ellipse(x,y,r+1,r+1,wood[0]).ellipse(x,y,r,r,metal[2]);
+    b.ellipse(x,y-.8,r-.45,r-1,metal[4]).ellipse(x-.6,y,r-1.6,r-1.6,metal[1]);
+    if(r>4) b.ellipse(x,y,r-2.7,r-2.7,metal[3]);
+    b.ellipse(x,y,1.9,1.9,iron[0]).rect(x-1,y-1,2,2,iron[4]).set(x,y-1,iron[6]);
+  }
+  function taper(a,z,r0,r1,seed,metal=false) {
+    const [x0,y0]=a, [x1,y1]=z, dx=x1-x0, dy=y1-y0, L=Math.max(1,Math.hypot(dx,dy));
+    const s=!metal&&dy<0?-1:1, nx=dy/L*s, ny=-dx/L*s;
+    for(let i=0;i<=Math.ceil(L*2);i++) {
+      const t=i*.5/L, r=lerp(r0,r1,t)+.45*Math.sin(t*2.7);
+      for(let j=-r-1;j<=r+1;j+=.45){
+        const v=j/r, X=x0+t*dx+nx*j, Y=y0+t*dy+ny*j;
+        const ring=(i*.5-Math.abs(v)*1.3+seed)%5.2, grain=vnoise(j/1.6,i*.04,seed);
+        let k=Math.round(4.8-3.1*Math.abs(v-.34))+(grain>.6?1:grain<.37?-1:0);
+        if(ring<.8) k-=2;
+        if(ring>.8&&ring<1.6&&v>.1) k++;
+        const band=metal&&((t>.19&&t<.29)||(t>.76&&t<.87));
+        b.set(Math.round(X),Math.round(Y),Math.abs(v)>1?wood[0]:band?iron[clamp(Math.round(5-4*Math.abs(v-.3)),1,6)]:wood[clamp(k,1,7)]);
+      }
+    }
+  }
+  const toe = (dx,h,width) => {
+    const tip=[fx+dx,fy+2+h+lift*(dx*side>0?5:1)], pad=[fx+dx*.53,fy-3+h+lift];
+    taper(foot,pad,width,width*.83,12);taper(pad,tip,width*.82,1.45,8);
+    const [x,y]=tip, sign=Math.sign(dx);
+    b.path([x-sign,y-1,x+sign*2,y,x+sign*3,y+3,x+sign*2,y+5],wood[0],3);
+    b.path([x-sign,y-1,x+sign*2,y,x+sign*3,y+3],iron[4],2);
+    b.line(x,y-1,x+sign*2,y,iron[6]);
+  };
+  toe(-side*13,1,2.4); toe(side*17,0,2.8); toe(side*6,3,3);
+  taper(ankle,foot,4.4,4,7); taper(knee,ankle,6,3.8,side+5,true);
+  pin(ax,ay,4.3,wood); taper(hip,knee,8.5,5.7,side+11,true);
+  const [kx,ky]=knee;
+  pin(kx,ky,6.8,iron);
+  for(let i=0;i<5;i++){
+    const x=kx+side*(4+i*.7),y=ky-5+i*.9,n=3+Math.round(hash2(i,side,9)*6);
+    b.line(x,y,x+side*1.6,y+n,green[1],2);
+    b.line(x,y,x+side,y+n*.66,green[4]);
+  }
+  /* Косынка, хомут и штырь видны снизу даже при глубоком приседе. */
+  b.poly([hx-15,hy-3,hx+15,hy-3,hx+8,hy+8,hx-7,hy+8],iron[0]);
+  b.poly([hx-13,hy-2,hx+13,hy-2,hx+6,hy+7,hx-6,hy+7],iron[3]);
+  b.rect(hx-14,hy,28,2,iron[5]);pin(hx,axis,6.4,iron);
+}
+
+function hutLift(q) {
+  return q.itch ? smooth(q.itch/.6)*(1-smooth((q.itch-1.86)/.64))*(1-smooth(q.sat||0)) : 0;
+}
+function hutToes(q, lift) {
+  return [30-20*lift, -20+lift*(Math.sin(q.t*15)*3-32)];
 }
 function updHut(dt) {
-  const q = HUT; q.t += dt; const near = Math.abs(P.x - HUTX) < 210 && level(-DECK, 60); q.dx = Math.sin(q.t * .42) * 3.4 + Math.sin(q.t * .19 + 2) * 2; q.hop = Math.max(0, (q.hop || 0) - dt * 1.9); q.sitT = Math.max(0, (q.sitT || 0) - dt); q.sat = (q.sat || 0) + clamp((q.sitT > 0 ? 1 : 0) - (q.sat || 0), -dt * 1.5, dt * 2.2); q.dy = Math.sin(q.t * 1.15) * 1.1 - Math.abs(Math.sin(q.t * .42)) * 1.6 + Math.sin(q.hop * Math.PI) * 9 - smooth(q.sat) * 25; q.wait -= dt; if (q.wait <= 0 && !q.itch) { q.itch = .001; q.wait = 17 + Math.random() * 14; if (near) snd('creak', HUTX, 1); } if (q.itch) { q.itch += dt; if (near && q.itch > .7 && q.itch < 2 && Math.random() < dt * 9) { snd('tapWood', HUTX + 30, .5); part(HUTX + 26 + rnd(-5, 5), -36 + rnd(-6, 6), rnd(-20, 20), rnd(-10, 10), rnd(.5, .9), pick(MIRE.moss), { g: 160, leaf: true }); } if (q.itch > 2.5) { q.itch = 0; if (near) { snd('thump', HUTX, .5); shake(.8); FX.dust(HUTX - 34, 5, 12, 12, -18); } } }
+  const q = HUT, near = Math.abs(P.x - HUTX) < 210 && level(-DECK, 60);
+  q.t += dt;
+  q.dx = Math.sin(q.t * .42) * 3.4 + Math.sin(q.t * .19 + 2) * 2;
+  q.hop = Math.max(0, (q.hop || 0) - dt * 1.9);
+  q.sitT = Math.max(0, (q.sitT || 0) - dt);
+  q.sat = (q.sat || 0) + clamp((q.sitT > 0 ? 1 : 0) - (q.sat || 0), -dt * 1.5, dt * 2.2);
+  q.dy = Math.sin(q.t * 1.15) * 1.1 - Math.abs(Math.sin(q.t * .42)) * 1.6 + Math.sin(q.hop * Math.PI) * 9 - smooth(q.sat) * 25;
+  // Приседая, изба опускает поднятую лапу и опирается на оба валуна.
+  q.wait -= dt;
+  if (q.wait <= 0 && !q.itch && !q.sat) {
+    q.itch = .001; q.wait = 17 + Math.random() * 14;
+    if (near) snd('creak', HUTX, 1);
+  }
+  if (!q.itch) return;
+  q.itch += dt;
+  if (near && q.itch > .7 && q.itch < 2 && !q.sat && Math.random() < dt * 9) {
+    const [x,y] = hutToes(q,hutLift(q));
+    snd('tapWood', HUTX + x, .5);
+    part(HUTX + x + rnd(-5, 5), y + 4 + rnd(-6, 6), rnd(-20, 20), rnd(-10, 10), rnd(.5, .9), pick(MIRE.moss), { g: 160, leaf: true });
+  }
+  if (q.itch >= 2.5 || q.sat === 1) {
+    q.itch = 0;
+    if (near) { snd('thump', HUTX + 30, .5); shake(.8); FX.dust(HUTX + 30, 5, 12, 12, -18); }
+  }
 }
 function drawHut(X, Y, w, dt) {
-  if (X(HUTX - 100) > w || X(HUTX + 100) < 0) return; const q = HUT, b = legBuf.clear(), cx = 85, y0 = 118, u = q.itch ? smooth(Math.min(1, q.itch / .5)) * (1 - smooth((q.itch - 2) / .5)) : 0, sc = u * Math.sin(q.t * 17) * 5; const F = [[cx - 34, y0 - 14], [cx + 30 - u * 34, y0 - 14 - u * 36 + sc]], hy = y0 - HUTF - q.dy + 6;
-  hutLeg(b, [cx + 26 + q.dx, hy], F[1], 2, u * 12, true); hutLeg(b, [cx - 26 + q.dx, hy], F[0], 1, 0, false); b.outline(EDGE); b.canvas(legCv); g.drawImage(legCv, X(HUTX - cx), Y(-y0)); g.drawImage(hutArt(), PX(X(HUTX - 84 + q.dx)), PX(Y(-HUTF - q.dy) - HUTB + 4));
-  /* свет окна и дым из трубы */ addLight(HUTX + 18 + q.dx, -HUTF - 28 - q.dy, 58, '#ffb45a', .8 + Math.sin(G.t * 7) * .05, .22); if (typeof smokeAt === 'function') smokeAt(X, Y, HUTX + 40 + q.dx, -HUTF - 98 - q.dy, 13, 96, .34);
+  if (X(HUTX - 116) > w || X(HUTX + 116) < 0) return;
+  const q = HUT, b = legBuf.clear(), cx = 101, y0 = 130;
+  const u = hutLift(q), [tx,ty] = hutToes(q,u);
+  const hx = Math.round(cx + q.dx - 3*u), floor = Math.round(y0 - HUTF - q.dy);
+  /* Зацеп у каждого камня свой. Вторая лапа тянется к мху под брёвнами. */
+  hutLeg(b,[hx+30,floor+10],[cx+tx,y0+ty],1,u);
+  hutLeg(b,[hx-30,floor+10],[cx-34,y0-20],-1,0);
+  b.outline(EDGE);
+  b.canvas(legCv); g.drawImage(legCv,X(HUTX-cx),Y(-y0));
+  const home=HUTX-cx+hx, base=floor-y0;
+  g.drawImage(hutArt(),X(home-84),Y(base-HUTB+4));
+  b.clear();
+  for (const side of [-1,1]) {
+    const x = hx + side*30, m=HUTMETAL;
+    b.rect(x-5,floor-3,11,11,m[0]).rect(x-4,floor-2,9,10,m[2]);
+    for (const sign of [-1,1]) {
+      b.rect(x+sign*3,floor-2,1,9,m[4]);
+      b.rect(x+sign*2-1,floor,2,2,m[1]).set(x+sign*2,floor,m[6]);
+    }
+    b.rect(x-5,floor+4,11,2,m[4]);b.rect(x-4,floor+4,8,1,m[5]);
+  }
+  b.canvas(legCv); g.drawImage(legCv,X(HUTX-cx),Y(-y0));
+  /* Окно и устье трубы в той же сетке, что сруб и его хомуты. */
+  addLight(home+17, base-27, 58, '#ffb45a', .8 + Math.sin(G.t * 7) * .05, .22);
+  if (typeof smokeAt === 'function') smokeAt(X, Y, home+33, base-104, 13, 96, .34);
 }
 
 /* ---------- ворота омута ---------- */

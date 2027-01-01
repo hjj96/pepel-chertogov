@@ -17,7 +17,7 @@ function tryArt(dir) {
   I.take('heavy'); startArt(A, dir); return true;
 }
 function startArt(A, dir) {
-  aim(dir); pSet('art'); P.charge = 0; P.might = Math.max(0, P.might - (A.cost ?? ART.cost)); P.mightT = 0; P.st -= A.st || 20; P.stLock = .5; P.hits = null;
+  aim(dir); pSet('art'); P.charge = 0; P.might = Math.max(0, P.might - (A.cost ?? ART.cost) * (!G.fall && northMaster() ? .8 : 1)); P.mightT = 0; P.st -= A.st || 20; P.stLock = .5; P.hits = null;
   P.art = { a: A, hit: (A.hits || []).map(() => new Set()), seen: new Set(), n: 0, x0: P.x, y0: P.y }; G.arts = (G.arts | 0) + 1; snd('artUp', undefined, .8); buzz('hit');
   lamp(P.x, P.y - 26, 84, A.light || '#ffb04a', .24); if (!G.taken.art) { G.taken.art = 1; saveGame(); } if (G.tip && G.tip.art) G.tip = null;
   if ((ART.said || (ART.said = new Set())).size < 99 && !ART.said.has(A.name)) { ART.said.add(A.name); FX.text(P.x, P.y - 84, A.name, RUNELIT.str[6]); }

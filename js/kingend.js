@@ -103,7 +103,7 @@ function drawDoorGlow(SX, SY) {
 function nightStart(from) {
   const keep = from !== 'new'; if (!keep) { try { localStorage.removeItem(KEY); } catch (e) {} saved = null; } P.nine = 0; P.rope = null; timers.length = 0; apply(null); G.fall = { from, keep }; refit(); document.body.classList.add('night');
   return enterLand('fall', true).then(() => {
-    Object.assign(G, { parts: [], orbs: [], waves: [], bits: [], spots: [], lesson: null, tip: null, lessons: 0, tips: 0, hint: 0, slow: 0, stop: 0, redness: 0, noLesson: false }); P.x = P.safe = 112; P.y = ground(112); P.face = 1; P.hp = P.chip = maxHp(); P.st = maxSt(); P.flasks = 0; P.might = 0; P.vx = P.vy = P.lag = P.rally = P.drag = P.brink = 0; P.air = false; P.spiked = P.skip = null; P.inv = 0; P.flash = 0; if (P.cape) P.cape.on = P.plume.on = false; pSet('cast'); P.act = 'nightVow'; NRUN.open = .01; G.cam.x = camAt(P.x); G.cam.h = P.camH = heightAt(P.x);
+    Object.assign(G, { parts: [], orbs: [], waves: [], bits: [], spots: [], lesson: null, tip: null, lessons: 0, tips: 0, hint: 0, slow: 0, stop: 0, redness: 0, noLesson: false }); P.x = P.safe = 112; P.y = ground(112); P.face = 1; P.hp = P.chip = maxHp(); P.st = maxSt(); P.flasks = 0; P.might = 1; P.mightT = 0; P.vx = P.vy = P.lag = P.rally = P.drag = P.brink = 0; P.air = false; P.spiked = P.skip = null; P.inv = 0; P.flash = 0; if (P.cape) P.cape.on = P.plume.on = false; pSet('cast'); P.act = 'nightVow'; NRUN.open = .01; G.cam.x = camAt(P.x); G.cam.h = P.camH = heightAt(P.x);
     setMode('play'); AU.music('fall'); G.banner = { s: LAND.title, short: LAND.short, sub: V.w < 330 ? '' : LAND.sub, c: 'area', t: 0, dur: 3.4 };
   });
 }

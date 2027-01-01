@@ -84,7 +84,7 @@ const chHatch = (x, y) => { const f = facet(x, y, 9, 8, 611), a = Math.floor(f.i
 /* ---------- усыпальница ---------- */
 const CHTOMB = { w: 440, h: 146, x0: -14 * CHS, top: 1036 };
 /* s — точек мира в точке листа вдоль дороги: у длинной земли их больше */
-const chS = M => M.s || CHS, chX = (M, x) => (x - M.x0) / chS(M), chY = (M, h) => (M.top - h) / CHS;
+const chS = M => M.s || CHS, chX = (M, x) => (x - M.x0) / chS(M), chY = (M, h) => (M.top - h) / (M.sy || CHS);
 /* проём виден, если хозяйская или соседняя палата пройдена; тайные — когда открыты */
 const CHHIDE = { 690: () => G.taken.crackw, 846: () => G.taken.slab };
 function chTomb(seen) {
@@ -183,7 +183,7 @@ function chBor() {
 
 /* под дорогой — маленький набросок усыпальницы и ходы к ней */
 function chMini(b, X, G0) {
-  const n = ROOMDEF.filter(been); if (!n.length) return; const x0 = X(790) + 2, x1 = X(1255), k = (x1 - x0 - 8) / TOMBW, y0 = 116, Y = h => y0 + (F1 - h) / 800 * 21, dots = (pts, c) => { const q = bend(pts, 0, 1); for (let i = 0; i < q.length; i += 2) if ((i >> 1) % 4 < 2) b.set(q[i], q[i + 1], c); };
+  const n = ROOMDEF.filter(chSeen); if (!n.length) return; const x0 = X(790) + 2, x1 = X(1255), k = (x1 - x0 - 8) / TOMBW, y0 = 116, Y = h => y0 + (F1 - h) / 800 * 21, dots = (pts, c) => { const q = bend(pts, 0, 1); for (let i = 0; i < q.length; i += 2) if ((i >> 1) % 4 < 2) b.set(q[i], q[i + 1], c); };
   for (const r of n) { const a = Math.round(x0 + 4 + r.x0 * k), w = Math.max(3, Math.round((r.x1 - r.x0) * k)), m = (r.x0 + r.x1) / 2, z = Math.round(Y(r.lo(m))), t = Math.min(z - 3, Math.round(Y(r.hi(m)))); b.rect(a - 1, t - 1, w + 2, z - t + 2, TUSH); b.rect(a, t, w, z - t, r.id === 'lake' ? CHPAL.b : VEL[7]); }
   if (n.some(r => r.id === 'ship')) { const a = x0 + 4 + 2977 * k; b.rect(a - 3, Y(F4) - 2, 7, 1, CHPAL.n); b.set(a, Y(F4) - 3, CHPAL.R); } dots([[X(790), G0(790) + 5], [x0 - 1, 106], [x0 + 2, Y(F1) - 2]], CHPAL.r); if (G.taken.port || G.taken.rise) dots([[x1 - 3, Y(F4) - 4], [x1 + 1, 118], [x1, G0(1255) + 17]], CHPAL.r);
 }
@@ -192,7 +192,7 @@ function chMini(b, X, G0) {
 const CHLAND = {
   road: { M: CHROAD, seed: 57, art: chRoad, mini: chMini, end: 2700, chests: { c1: 0, c2: 6, c3: 0, c4: 0, c5: 32, c6: 43 }, lists: { CHESTS: CHESTS.slice(), FINDS: [...FINDS, ...SECRETS] }, places: [[560, 'Стоянка'], [1070, 'Луг с курганом'], [1430, 'Застава'], [1800, 'Мост'], [2480, 'Колоннада'], [1e9, 'Врата Чертога']], foe: 'Хрунгнир' },
   forest: { M: CHBOR, seed: 73, art: chBor, mini: (...a) => chMiniPit(...a), end: 2822, chests: { w1: 28, w2: 28, w3: 30 }, lists: LANDS.forest.tables, places: [[440, 'Опушка'], [700, 'Ель-мать'], [1070, 'Помосты ловчего'], [1430, 'Двор Ульфа'], [1640, 'Ручей'], [2060, 'Лежачий дуб'], [2440, 'Волчье логово'], [1e9, 'Круг камней']], foe: 'Сэхримнир' },
-  tomb: { M: CHTOMB, seed: 41, art: () => chTomb(been), end: 2977, lists: TOMBLOOT, foe: 'Торгрим', rooms: ROOMDEF, floor: F4 },
+  tomb: { M: CHTOMB, seed: 41, art: () => chTomb(chSeen), end: 2977, lists: TOMBLOOT, foe: 'Торгрим', rooms: ROOMDEF, floor: F4 },
 };
 const CHNAME = { cell: 'Кладовая', tower2: 'Верхняя сторожевая', tower3: 'Нижняя сторожевая', ship: 'Зал ладьи' }, chRoomName = r => CHNAME[r.id] || r.name[0] + r.name.slice(1).toLowerCase();
 const CHART = { id: '', t: 0, cv: null, z: 0, papers: {}, tap: '' };
@@ -200,49 +200,490 @@ const CHART = { id: '', t: 0, cv: null, z: 0, papers: {}, tap: '' };
 function walked() { if (DEEP) return; const r = Math.min(190, V.w / 2 - 16), a = Math.round(G.cam.x - r), z = Math.round(G.cam.x + r), q = G.walk[LAND.id]; if (!q) G.walk[LAND.id] = [a, z]; else { if (a < q[0]) q[0] = a; if (z > q[1]) q[1] = z; } }
 /* в старой записи пути нет: он виден по зажжённым очагам и победам */
 const walkOf = d => d.walk || { road: [0, d.bossDead || d.won?.road ? 3200 : d.fires?.[1] ? 2560 : 620], ...(d.fires?.[2] || d.won?.forest ? { forest: [0, d.won?.forest ? 3200 : d.fires?.[3] ? 2560 : 1420] } : {}) };
-const chKnown = id => id === LAND.id || (CHLAND[id].rooms ? CHLAND[id].rooms.some(been) : !!G.walk[id]);
+/* На вольном листе виден рельеф всех земель. Сам герой по-прежнему
+   открывает палаты шаг за шагом. В журнале считаем только его следы. */
+const chSeen = r => G.roam || been(r);
+const chKnown = id => G.roam || id === LAND.id || (CHLAND[id].rooms ? CHLAND[id].rooms.some(been) : !!G.walk[id]);
 /* где это на листе */
 const chSpot = (id, x, h) => { const { M, rooms, spot } = CHLAND[id]; return spot?.(x, h) || (rooms ? [chX(M, x), chY(M, h)] : [chX(M, x), M.y - chLow(M, x) / M.k - Math.max(0, h - chLow(M, x)) * .3]); };
-const chPlace = (id, x, h) => { const { rooms } = CHLAND[id]; if (rooms) { const r = rooms.find(q => x >= q.x0 - 8 && x < q.x1 + 8 && h >= q.lo(clamp(x, q.x0, q.x1 - 1)) - 12 && h < q.hi(clamp(x, q.x0, q.x1 - 1)) + 8); return r ? { s: chRoomName(r), on: been(r) } : null; } const q = CHLAND[id].places.find(p => x < p[0]), w = G.walk[id] || [0, 0]; return { s: q[1], on: x > w[0] - 40 && x < w[1] + 40 }; };
+const chPlace = (id,x,h) => {
+  const d=CHLAND[id],rooms=d.rooms;
+  const place=d.place?.(x,h);if(place)return place;
+  if(rooms){
+    let r=rooms.find(q=>x>=q.x0-8&&x<q.x1+8&&h>=q.lo(clamp(x,q.x0,q.x1-1))-12&&h<q.hi(clamp(x,q.x0,q.x1-1))+8);
+    // В середине двадцатипиксельного проёма тоже можно оставить метку.
+    // Достаточно побывать хотя бы в одной из соседних комнат.
+    const p=LANDS[id]?.below;
+    if(!r&&p){
+      const cut=p.cuts.find(([a,z,u,v])=>x>=a&&x<=z&&h>=u-12&&h<v+8);
+      if(cut){
+        const [a,z,u]=cut;
+        const next=rooms.filter(q=>q.bot===u&&(q.x1===a||q.x0===z));
+        r=next.find(chSeen)||next[0];
+      }
+    }
+    return r?{s:chRoomName(r),on:chSeen(r)}:null;
+  }
+  const q=d.places.find(p=>x<p[0]),w=G.walk[id]||[0,0];
+  return {s:q[1],on:G.roam||x>w[0]-40&&x<w[1]+40};
+};
 function chBake(id) {
   const D = CHLAND[id], { M } = D, b = D.art(), out = CHART.papers[id] || (CHART.papers[id] = chSheet(M.w, M.h, D.seed)), q = new Buf(M.w, M.h); q.d.set(out.d);
-  if (!D.rooms) { const [a, z] = G.walk[id] || [0, 0], A = a < 200 ? -99 : chX(M, a), Z = z > (D.len || 3160) - 200 ? 999 : chX(M, z); D.mini?.(b, x => Math.round(chX(M, x)), x => Math.round(M.y - chLow(M, x) / M.k)); for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const n = (vnoise(y / 5, 1, 19) - .5) * 9 + (hash2(x, y, 20) - .5) * 7; if (x < A + n || x > Z + n) b.d[y * M.w + x] = 0; } const edge = x => Math.round(M.y - chLow(M, M.x0 + x * chS(M)) / M.k) - 12; if (Z < 900) chAt(b, CHSIGN.ask, Z + 13, edge(Z)); if (A > 24) chAt(b, CHSIGN.ask, A - 13, edge(A)); }
+  D.mini?.(b, x => Math.round(chX(M, x)), x => Math.round(M.y - chLow(M, x) / M.k));
+  if (!D.rooms && !G.roam) {
+    const [a,z] = G.walk[id] || [0,0], A = a < 200 ? -99 : chX(M,a), Z = z > (D.len || 3160) - 200 ? 999 : chX(M,z);
+    for(let y=0;y<M.h;y++) for(let x=0;x<M.w;x++){
+      const n = (vnoise(y / 5, 1, 19) - .5) * 9 + (hash2(x, y, 20) - .5) * 7;
+      if(x<A+n || x>Z+n) b.d[y*M.w+x]=0;
+    }
+    const edge=x=>Math.round(M.y-chLow(M,M.x0+x*chS(M))/M.k)-12;
+    if(Z<900)chAt(b,CHSIGN.ask,Z+13,edge(Z));
+    if(A>24)chAt(b,CHSIGN.ask,A-13,edge(A));
+  }
   for (let i = 0; i < q.d.length; i++) if (b.d[i] && out.d[i] && out.d[i] !== VEL[0]) q.d[i] = b.d[i]; return q.canvas();
 }
 /* метки поверх листа: очаги, огни, сундуки, выходы, угли, босс и сам герой */
 /* оружие, мимо которого прошли: знак места, пока оно не взято */
 const HAUNTS = [];
 function chMarks(id) {
-  const D = CHLAND[id], tomb = !!D.rooms, here = (x, h) => chPlace(id, x, h)?.on, m = [], put = (s, x, h, dy = 0) => { const [a, y] = chSpot(id, x, h ?? 0); m.push({ s, x: a, y: y - dy }); }, T = G.taken;
-  for (const q of D.lists.CHESTS) if (here(q.x, q.h || 0)) tomb ? put(T[q.id] ? 'open' : 'chest', q.x, q.h) : put(T[q.id] ? 'open' : 'chest', q.x, 0, D.chests[q.id]);
+  const D=CHLAND[id],tomb=!!D.rooms,here=(x,h)=>chPlace(id,x,h)?.on,m=[],T=G.taken;
+  const put=(s,x,h,dy=0,ink)=>{
+    const [a,y]=chSpot(id,x,h??0),mark={s,x:a,y:y-dy};
+    if(ink)mark.ink=typeof ink==='string'?{x,h:h||0,label:ink}:ink;
+    m.push(mark);
+  };
+  const liveChests=LAND.id===id&&LAND.north;
+  const chests=liveChests?G.chests:D.lists.CHESTS;
+  const rise=q=>liveChests&&!q.h?0:D.chestRise?.(q)??D.chests[q.id];
+  for(const q of chests)if(here(q.x,q.h||0)){
+    const ink=LANDS[id].north?northChestPoint(q,id):null;
+    put(T[q.id]?'open':'chest',q.x,tomb?q.h:0,tomb?0:rise(q),ink);
+  }
   /* ус Альвиса чует всё, что ещё не найдено, и там, где не хожено */
-  if (MOD.know) { for (const q of D.lists.CHESTS) if (!T[q.id] && !here(q.x, q.h || 0)) { tomb ? put('chest', q.x, q.h) : put('chest', q.x, 0, D.chests[q.id]); m[m.length - 1].dim = 1; } for (const q of D.lists.FINDS) if (!T[q.id]) { put('wink', q.x, q.h || 0, tomb ? 0 : 3); m[m.length - 1].dim = 1; } }
+  if (MOD.know) { for (const q of chests) if (!T[q.id] && !here(q.x, q.h || 0)) { tomb ? put('chest', q.x, q.h) : put('chest', q.x, 0, rise(q)); m[m.length - 1].dim = 1; } for (const q of D.lists.FINDS) if (!T[q.id]) { put('wink', q.x, q.h || 0, tomb ? 0 : 3); m[m.length - 1].dim = 1; } }
   for (const q of HAUNTS) if (q.land === id && q.on() && here(q.x, q.h || 0)) put(q.s, q.x, q.h0 || 0, q.dy || 0);
-  FIRES.forEach((f, i) => { if (f.land === id && here(f.x, f.h || 0)) put(G.fires[i] ? 'fire' : 'ash', f.x, f.h || 0); });
   if (id === 'tomb') for (const [i, x, h] of [[0, 870, F1 + 90], [1, 144, F2], [2, 466, F3]]) if (here(x, h)) put(litOf(i) ? 'cold' : 'bowl', x, h);
   if (G.known[id] && !G.won[id]) put('foe', D.end, D.floor || 0, D.up ?? (tomb ? 22 : 46)); if (G.stain && G.stain.land === id) put('coals', G.stain.x, G.stain.h || 0);
-  const go = (x, h, d, dy = 0) => { const [a, y] = chSpot(id, x, h); m.push({ way: d, x: a, y: y - dy }); }; if (id === 'road') { go(-60, 0, 'l', 8); if (T.barrow) go(790, 0, 'd', 21); if (T.port) go(1255, 0, 'd', 27); if (ropeOn()) go(ROPEX, 0, 'd', 13); } if (id === 'forest') { go(-70, 0, 'l', 8); if (G.won.forest) go(3150, 0, 'r', 8); if (here(DENX)) go(DENX, 0, 'd', 21); if (G.won.mine) go(FALLX, 0, 'd', 30); if (here(GATX)) go(GATX - 10, 0, 'd', -16); } if (id === 'tomb') { go(-30, F0, 'l', 5); if (T.rise) go(3240, F4 + 60, 'u'); } if (id === 'mine') { go(-26, M0, 'l', 6); if (G.won.mine) go(3920, M3, 'r', 8); } if (id === 'bog') { go(-70, 0, 'l', 8); if (G.won.bog) go(BOGEND + 60, 0, 'r', 8); } if (id === 'holm') { go(620, 0, 'l', 14); if (G.won.holm) go(ROPES.holm.x, 0, 'u', 46); } return m;
+  const go = (x, h, d, dy = 0) => { const [a, y] = chSpot(id, x, h); m.push({ way: d, x: a, y: y - dy }); }; if (id === 'road') { go(-60, 0, 'l', 8); if (T.barrow) go(790, 0, 'd', 21); if (T.port) go(1255, 0, 'd', 27); if (ropeOn()) go(ROPEX, 0, 'd', 13); } if (id === 'forest') { go(-70, 0, 'l', 8); if (G.won.forest) go(3150, 0, 'r', 8); if (here(DENX)) go(DENX, 0, 'd', 21); if (G.won.mine) go(FALLX, 0, 'd', 30); if (here(GATX)) go(GATX - 10, 0, 'd', -16); } if (id === 'tomb') { go(-30, F0, 'l', 5); if (T.rise) go(3240, F4 + 60, 'u'); } if (id === 'mine') { go(-26, M0, 'l', 6); if (G.won.mine) go(3920, M3, 'r', 8); } if (id === 'bog') { go(-70, 0, 'l', 8); if (G.won.bog) go(BOGEND + 60, 0, 'r', 8); } if (id === 'holm') { go(620, 0, 'l', 14); if (G.won.holm) go(ROPES.holm.x, 0, 'u', 46); }
+  northChartNotes(id,m,here,put,go);
+  /* Огонь не должен пропадать под стрелкой, даже у самого входа. */
+  for (const f of northFires(id)) if (G.fires[f.i] || here(f.x, f.h || 0)) {
+    put(G.fires[f.i] ? 'fire' : 'ash', f.x, f.h || 0);
+    m[m.length-1].fire=f.i;
+  }
+  // На свободном месте очаг отмечен тем же медальоном, что в атласе.
+  // Рядом со стрелкой, сундуком или находкой уменьшаем обод.
+  const fixed=m.filter(a=>a.fire==null&&a.s!=='marker'&&a.s!=='coals');
+  for(const a of m)if(a.fire!=null){
+    const {x,y}=a;
+    const crowded=fixed.some(other=>{
+      if(other.way)return Math.hypot(x-other.x,y-8-other.y)<14;
+      const r=chStampBounds(other);
+      return r.l<x+8.5&&r.r>x-8.5&&r.b>y-17&&r.t<y;
+    });
+    if(!crowded)a.badge=a.s==='fire'?CH_FLAME:CH_CINDERS;
+  }
+  chFloatSigns(id,m);
+  return m;
+}
+/* Снимок для сумки и для маленького листа в переплёте карты мира.
+   Держим их раздельно, иначе при возврате из атласа теряется выбор. */
+function chPage(id) {
+  return {id,cv:chBake(id),marks:chMarks(id),selected:null,fire:null,tap:''};
 }
 function showChart(id = LAND.id) {
-  const C = CHART, D = CHLAND[id]; if (!chKnown(id)) id = LAND.id; C.id = id; C.cv = chBake(id); C.marks = chMarks(id); C.tap = ''; C.z = 0; C.fresh = true;
-  $id('lands').replaceChildren(...Object.keys(CHLAND).filter(chKnown).map(k => { const b = el('button', '', LANDS[k].name); b.setAttribute('aria-pressed', k === id); b.onclick = () => { if (k !== C.id) { snd('ui'); showChart(k); $id('lands').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); } }; return b; })); chWords();
+  if(!chKnown(id)) id=LAND.id;
+  Object.assign(CHART,chPage(id),{z:0,fresh:true,zoom:null,fireSelect:null});
+  const lands=$id('lands'),index=el('label','roam-select'),select=el('select');
+  const ids=new Set([...northChartLinks(id),...Object.keys(NORTH_PINS).filter(chKnown)]);
+  select.setAttribute('aria-label','Выбрать карту местности');
+  for(const k of ids) {
+    const o=el('option','',northTitle(k));o.value=k;select.append(o);
+  }
+  select.value=id;
+  select.onchange=()=>{
+    if(select.value===id)return;
+    snd('ui');showChart(select.value);
+    if(!V.touch)lands.querySelector('select').focus({preventScroll:true});
+  };
+  index.append(select);
+  lands.replaceChildren(index);
+  const fires=CHART.marks.filter(m=>m.fire!=null);
+  if(fires.length) {
+    const row=el('div','chart-fires');
+    const label=el('label','roam-select'),list=el('select');
+    const start=el('option','','Костры');
+    start.value='';start.disabled=true;list.append(start);
+    list.setAttribute('aria-label','Выбрать костёр');
+    for(const m of fires){
+      const o=el('option','',FIRES[m.fire].name+(G.fires[m.fire]?'':' · погас'));
+      o.value=m.fire;list.append(o);
+    }
+    list.onchange=()=>{snd('ui');chPickFire(Number(list.value),true);};
+    CHART.fireSelect=list;
+    label.append(CH_FLAME.canvas(),el('span'),list);
+    const move=d=>()=>{
+      const i=fires.findIndex(f=>f.fire===CHART.fire);
+      const f=fires[i<0?(d<0?fires.length-1:0):(i+d+fires.length)%fires.length];
+      chPickFire(f.fire,true);
+    };
+    const prev=sagaBtn('‹',move(-1)), next=sagaBtn('›',move(1));
+    prev.setAttribute('aria-label','Предыдущий очаг');next.setAttribute('aria-label','Следующий очаг');
+    row.append(prev,label,next);lands.append(row);
+  }
+  const tools=el('div','chart-tools');
+  const hero=atlasBtn('','Показать, где ты сейчас',()=>{
+    if(id!==LAND.id)return showChart(LAND.id);
+    CHART.selected=null;CHART.fire=null;CHART.fresh=true;CHART.tap='';chWords();
+  });
+  hero.append(CHSIGN.hero.canvas());
+  const minus=atlasBtn('−','Отдалить',()=>chZoom(1/1.5));
+  const plus=atlasBtn('+','Приблизить',()=>chZoom(1.5));
+  tools.append(sagaBtn('Карта мира',()=>openAtlas(id,'bag'),'main'),hero,
+    minus,atlasBtn('Обзор','Показать всю местность',()=>chZoom(0)),plus);
+  lands.append(tools);
+  CHART.minus=minus;CHART.plus=plus;
+  $id('chart').setAttribute('aria-label',northTitle(id)+' · '+(G.roam?'Карта местности':'Карта пройденных мест'));
+  chWords();
+}
+function chPickFire(i,center=false) {
+  const f=FIRES[i], label=f.name+(G.fires[i]?' · горит':' · погас');
+  CHART.fire=i;CHART.selected={x:f.x,h:f.h||0,label};CHART.tap=label;
+  if(center)CHART.fresh=true;
+  chWords();
+}
+/* Радиус отмеряем на листе. В подземелье у каждого яруса своя высота,
+   а на дороге огонь может гореть на помосте над землёй. */
+function chHitFire(page,x,y,radius) {
+  let best=null, dist=radius;
+  for(const m of page.marks) if(m.fire!=null) {
+    const d=Math.hypot(m.x-x,m.y-(m.badge?8:4)-y);
+    if(d<dist){best=m.fire;dist=d;}
+  }
+  return best;
+}
+/* Над воротами стрелка поднята на 16 точек листа. В подземелье
+   это порой другой ярус. Берём выход у самой стрелки и ставим
+   метку на порог. У соседних стрелок на Броде выбираем ближнюю. */
+function chHitExit(page,x,y) {
+  let target,dist=6.5;
+  for(const m of page.marks)if(m.exit){
+    const d=Math.hypot(m.x-x,m.y-y);
+    if(d<dist){dist=d;target=m.exit;}
+  }
+  if(target)return {on:true,s:target.label,target};
 }
 function chWords() {
-  const { id, tap } = CHART, D = CHLAND[id], T = G.taken, box = $id('where'), at = id === LAND.id ? chPlace(id, P.x, 16 - P.y) : null, n = l => l.filter(q => T[q.id]).length, p = el('p', 'nums'), add = (s, a, z) => { const q = el('span', '', s + ' '); q.append(el('b', '', a), ' из ' + z); p.append(q); };
-  add('Сундуки', n(D.lists.CHESTS), D.lists.CHESTS.length); add('Находки', n(D.lists.FINDS), D.lists.FINDS.length); if (id === 'tomb') add('Холодные огни', litAll(), 3); if (id === 'bog' && T.helga === 1) add('Морошка', ['mo0', 'mo1', 'mo2'].filter(k => T[k]).length, 3); if (id === 'mine') add('Машины', ['sluice', 'dry', 'song', 'hot'].filter(k => T[k]).length, 4); const f = G.won[id] || G.known[id] ? el('p', 'foe' + (G.won[id] ? ' on' : ''), D.foe + (G.won[id] ? ' побеждён' : ' ждёт боя')) : null;
-  box.replaceChildren(el('p', 'at', tap || (at ? 'Ты здесь: ' + at.s : 'Коснись места, чтобы узнать имя')), p, ...(f ? [f] : []));
+  const {id,tap}=CHART,D=CHLAND[id],T=G.taken,box=$id('where');
+  const at=id===LAND.id?chPlace(id,P.x,16-P.y):null;
+  const n=l=>l.filter(q=>T[q.id]).length,p=el('p','nums');
+  const add=(s,a,z,icon)=>{
+    const q=el('span','',s+' ');
+    if(icon)q.prepend(icon.canvas());
+    q.append(el('b','',a),' из '+z);p.append(q);
+  };
+  if(northFires(id).length)add('Костры',northFireCount(id),northFires(id).length,CH_FLAME);
+  if(D.lists.CHESTS.length)add('Сундуки', n(D.lists.CHESTS), D.lists.CHESTS.length,CHSIGN.chest);
+  const items=northPrizes(id);
+  if(D.lists.FINDS.length||items.length)add('Находки', n(D.lists.FINDS)+items.filter(q=>T[q.key]).length, D.lists.FINDS.length+items.length,CHSIGN.wink);
+  if(D.rooms)add('Залы', D.rooms.filter(been).length,D.rooms.length);
+  if(id==='ring')add('Лучшая волна',T.ringBest||0,9);
+  if(id==='bone')add('Короткие пути',naveRoutesOpen(),3);
+  if(id==='shipcrypt')add('Щиты ладьи',rowerCount(),7);
+   if (id === 'tomb') add('Холодные огни', litAll(), 3); if (id === 'bog' && T.helga === 1) add('Морошка', ['mo0', 'mo1', 'mo2'].filter(k => T[k]).length, 3); if (id === 'mine') add('Машины', ['sluice', 'dry', 'song', 'hot'].filter(k => T[k]).length, 4); const f = D.foe && (G.won[id] || G.known[id]) ? el('p', 'foe' + (G.won[id] ? ' on' : ''), (G.won[id] ? 'Победа · ' : 'Владыка · ') + D.foe) : null;
+  const list=CHART.fireSelect;
+  if(list){
+    list.value=CHART.fire??'';
+    const icon=(CHART.fire!=null&&!G.fires[CHART.fire]?CH_CINDERS:CH_FLAME).canvas();
+    const name=list.previousElementSibling;
+    name.previousElementSibling.replaceWith(icon);
+    name.textContent=CHART.fire==null?'Костры':'Костёр '+(1+northFires(id).findIndex(f=>f.i===CHART.fire));
+    list.title=list.selectedOptions[0]?.textContent||'Костры';
+  }
+  box.replaceChildren(el('p','at',tap||(at?'Ты здесь · '+at.s:'Коснись места на карте')));
+  northChartActions(id,box);
+  box.append(p);if(f)box.append(f);
+  if(at&&!tap)box.append(el('p','chart-hint','Выбери место на карте, чтобы поставить метку.'));
+  box.scrollTop=0;
+}
+/* Одна и та же огненная чаша на большой карте, на плане и в списке.
+   На пергаменте хорошо виден обод из сажи, ночью — медная насечка. */
+const CH_BEACON=Buf.art([
+  '....#....','...#r#...','...#or#..','.#roo#r#.','.#oyooy#.',
+  '#rowyyor#','#oywwyyo#','#ryywwor#','.##rr##..','..#####..'
+],{'#':hex('#180b09'),r:hex('#e94819'),o:hex('#ff8c17'),y:hex('#ffdc45'),w:hex('#fffde1')});
+const CH_ASH=chSign([
+  '....kk...', '...kck...', '..kSk....','...kSk...', '....k....',
+  '.kk...kk.', 'kSSkkkSSk', 'kkSssSs+k', '.kk+++kk.', '..kkkkk..'
+]);
+function chMedallion(sign,hot,size=17){
+  const b=new Buf(size,size),edge=hot?'#ffcd64':'#b8c5c6',base=hot?'#bf6020':'#71808a',mid=size/2;
+  for(const [r,top,bottom=top] of [[mid,'#100b07'],[mid-1,edge,base],[mid-2,'#241410','#140c09']]){
+    const a=hex(top),z=hex(bottom);
+    b.ellipse(mid,mid,r,r,(x,y)=>y<mid?a:z);
+  }
+  b.blit(sign,mid-4.5,mid-5.5);
+  return b;
+}
+const CH_FLAME=chMedallion(CH_BEACON,true),CH_CINDERS=chMedallion(CH_ASH,false);
+const CH_SMALL_FLAME=chMedallion(CH_BEACON,true,13),CH_SMALL_CINDERS=chMedallion(CH_ASH,false,13);
+const chStamp=m=>m.badge||(m.s==='fire'?CH_BEACON:m.s==='ash'?CH_ASH:CHSIGN[m.s]);
+// Угли и путевой флажок могут оказаться где угодно. Сначала
+// оставляем место постоянным знакам, затем на этом же ярусе
+// сдвигаем только подписи. Концы пунктиров остаются на цели.
+function chStampBounds(m){
+  const b=m.way?null:chStamp(m),r=b?b.w/2:7.5;
+  return {l:m.x-r,r:m.x+r,t:m.y-(b?b.h:7.5)-(m.s==='coals'?1.5:0),b:m.y+(b?0:7.5)};
+}
+function chFloatSigns(id,marks){
+  const list=marks.filter(q=>q.s==='coals'||q.s==='marker');
+  if(!list.length)return;
+  const {M,rooms}=CHLAND[id],fixed=marks.filter(q=>!list.includes(q)).map(chStampBounds);
+  for(const a of list){
+    const pin=a.s==='marker',p=pin?northPin():G.stain;
+    const r=chStampBounds(a),hw=(r.r-r.l)/2,h=r.b-r.t;
+    const [x,y]=chSpot(id,p.x,p.h||0);
+    const target=pin?p:{x:p.x,h:p.h||0,label:'Потерянные угли · '+p.n};
+    let best;
+    const tryAt=(u,v)=>{
+      if(u<hw+5||u>M.w-hw-5||v<h+6||v>M.h-7)return;
+      if(fixed.some(q=>u+hw>q.l-1&&u-hw<q.r+1&&v>q.t-1&&v-h<q.b+1))return;
+      const score=Math.abs(u-x)*1.32+Math.abs(v-a.y)+(v>y?9:0);
+      if(!best||best.score>score)best={x:u,y:v,score};
+    };
+    // Сначала ищем место над целью. В многоярусном зале отдаём
+    // предпочтение соседству по горизонтали перед высоким сдвигом.
+    const limit=rooms?14:39;
+    for(let i=0;i<=limit;i++){
+      tryAt(x,a.y-i);
+      if(best)break;
+    }
+    if(!best||(rooms&&best.score>11)){
+      for(let d=8;d<=38;d+=2){
+        if(best&&1.32*d>=best.score)break;
+        for(const sign of [-1,1])for(const dy of [0,-5,4,-10,8,-14])tryAt(x+d*sign,a.y+dy);
+      }
+    }
+    if(!best){
+      for(let i=limit+1;i<M.h&&!best;i++){
+        tryAt(x,a.y-i);tryAt(x,a.y+i);
+      }
+    }
+    if(best&&(best.x!==a.x||best.y!==a.y)){
+      a.lead={x,y};a.x=best.x;a.y=best.y;
+    }
+    a.target=target;
+    fixed.push(chStampBounds(a));
+  }
+}
+// Рисунок знака может оказаться над соседним коридором. Сначала
+// проверяем окрашенные точки самого знака, потом соседние места.
+// Приближение к огню при неточном нажатии остаётся у chHitFire.
+function chInkTap(page,u,v){
+  let best,dist=1.2;
+  for(const a of page.marks){
+    if(!a.ink&&a.fire==null&&!a.dim)continue;
+    const b=chStamp(a);
+    const x=u-a.x+b.w/2,y=v-a.y+b.h;
+    if(x<-1||x>b.w+1||y<-1||y>b.h+1)continue;
+    // У открытой крышки и у погасшего очага внутри пусто.
+    if(Math.abs(x-b.w/2)<1.9&&Math.abs(y-b.h/2)<1.9&&dist>.9){
+      best=a;dist=.9;
+    }
+    for(let i=Math.max(0,Math.floor(x)-1);i<=Math.min(b.w-1,Math.floor(x)+1);i++){
+      for(let j=Math.max(0,Math.floor(y)-1);j<=Math.min(b.h-1,Math.floor(y)+1);j++){
+        if(!b.d[i+j*b.w])continue;
+        const d=Math.hypot(i+.5-x,j+.5-y);
+        if(d<dist){dist=d;best=a;}
+      }
+    }
+  }
+  if(!best)return;
+  if(best.dim)return {on:false};
+  if(best.fire!=null)return {fire:best.fire};
+  const target=best.ink;
+  // Подробное название из местного рисунка, только если он
+  // указывает ровно на тот же предмет и тот же этаж.
+  const local=CHLAND[page.id].tap?.(u,v)?.target;
+  const label=local?.x===target.x&&local.h===target.h&&(!target.chest||local.chest||!G.taken[target.chest])?
+    local.label:target.label;
+  return {on:true,s:label,target:{...target,label}};
+}
+function chFloatTap(page,u,v){
+  for(const m of page.marks)if(m.target){
+    const r=chStampBounds(m);
+    if(u>=r.l&&u<r.r&&v>=r.t&&v<r.b)
+      return {on:true,s:m.target.label,target:m.target};
+  }
+}
+function chDrawLeads(q,marks,z){
+  for(const a of marks)if(a.lead){
+    const x0=a.lead.x,y0=a.lead.y-1,x1=a.x-(a.s==='marker'?2:0),y1=a.y;
+    const n=Math.floor(Math.hypot(x1-x0,y1-y0)/3);
+    q.fillStyle=a.s==='marker'?'#943224':'#a16125';
+    for(let i=0;i<n;i++)q.fillRect(rn(lerp(x0,x1,i/n))*z,rn(lerp(y0,y1,i/n))*z,z,z);
+  }
+}
+// Держим остриё шлема над своим костром и входом. Если над ним
+// уже кромка подземного листа, сначала ищем место на том же ярусе.
+// Точка опоры и слой касаний всегда остаются в координатах земли.
+function chKnightSpot(page,[x,y]){
+  if(!page.marks?.length)return {y};
+  const items=[];
+  for(const m of page.marks){
+    const r=chStampBounds(m);
+    if(x<=r.l-6.5||x>=r.r+6.5||Math.abs(m.y-y)>90)continue;
+    items.push([r.t,r.b]);
+  }
+  const edge=(start,d)=>{
+    let a=start;
+    for(let i=0;i<items.length+1;i++){
+      const lo=d===1?a-19:a,hi=d===1?a:a+19;
+      const hit=items.find(([t,b])=>lo<b+1&&hi>t-1);
+      if(!hit)return a;
+      a=d===1?hit[0]-1:hit[1]+1;
+    }
+    return a;
+  };
+  const top=edge(y,1);
+  if(top>=24&&y-top<41)return {y:top};
+  // Сбоку шлем не опускается в коридор ниже. На узкой
+  // развилке делаем шаг за флажок и угли на том же ярусе.
+  const side=(dist,lifts)=>{
+    for(const dy of lifts)for(const dir of [1,-1]){
+      const u=x+dist*dir,v=y+dy;
+      if(u<13||u>page.cv.width-13||v<18||v>page.cv.height-5)continue;
+      if(page.marks.some(m=>{
+        const r=chStampBounds(m),cx=u-2*dir;
+        return r.t<v+1&&r.b>v-15&&r.l<cx+8.5&&r.r>cx-8.5;
+      }))continue;
+      return {x:u,y:v,side:dir};
+    }
+  };
+  if(CHLAND[page.id].rooms){
+    const same=side(18,[0,-11]);if(same)return same;
+  }
+  const below=edge(y,-1);
+  if(below+25<=page.cv.height&&below-y<=36)return {y:below,reverse:true};
+  for(let dist=18;dist<=64;dist+=2){
+    const a=side(dist,[0,8,-5,-11,11]);if(a)return a;
+  }
+  if(below+25<=page.cv.height)return {y:below,reverse:true};
+  return {y:Math.max(23,top)};
+}
+function chPaint(page,c,z,t,me) {
+  const q=c.getContext('2d');
+  q.imageSmoothingEnabled=false;
+  q.clearRect(0,0,c.width,c.height);
+  q.drawImage(page.cv,0,0,c.width,c.height);
+  const put=(m,x,y)=>{
+    const b=chStamp(m), a=b.cv||(b.cv=b.canvas());
+    q.drawImage(a,rn((x-a.width/2)*z),rn((y-a.height)*z),a.width*z,a.height*z);
+  };
+  for(const m of page.marks)if(m.s==='fire'){
+    const y=m.y-(m.badge?8:5);
+    glowAt(q,m.x*z,y*z,14*z,'255,103,13',.42+.06*Math.sin(t*5+m.x));
+  }
+  // Узкий обод под соседними знаками. Область касания у сундука
+  // остаётся прежней вплоть до внешних точек крышки.
+  for(const m of page.marks)if(m.fire!=null&&!m.badge)
+    put({badge:m.s==='fire'?CH_SMALL_FLAME:CH_SMALL_CINDERS},m.x,m.y+2);
+  chDrawLeads(q,page.marks,z);
+  for (const [i,m] of page.marks.entries()) {
+    if(m.dim) {
+      q.globalAlpha=.62+Math.sin(t*2.6+i*1.7)*.3; put(m,m.x,m.y); q.globalAlpha=1;
+    } else if(m.way) {
+      const a=made('way'+m.way,()=>{const b=new Buf(13,13);chWay(b,6,6,m.way);return b.canvas();});
+      const k=Math.sin(t*3+i)*.8*(m.way==='l'||m.way==='u'?-1:1),u=m.way==='l'||m.way==='r';
+      q.drawImage(a,rn((m.x-6.5+(u?k:0))*z),rn((m.y-6.5+(u?0:k))*z),13*z,13*z);
+    } else put(m,m.x,m.y-(m.s==='coals'?Math.abs(Math.sin(t*2.4)):0));
+  }
+  if(me) {
+    const place=chKnightSpot(page,me),flip=!!place.reverse;
+    if(place.side){
+      const a=made('chside',()=>{const b=new Buf(12,12);b.blit(CHSIGN.hero,1,1);b.outline(TUSH);return b.canvas();});
+      const p=made('chpoint',()=>{const b=new Buf(6,9);b.poly([1,4,5,1,5,8],CHPAL.R);b.outline(TUSH);return b.canvas();});
+      q.save();q.translate(rn(place.x*z),rn((place.y-7)*z));
+      q.scale(place.side,1);q.drawImage(p,-12*z,-4*z,6*z,9*z);
+      q.scale(place.side*(P.face<0?-1:1),1);q.drawImage(a,-6*z,-6*z,12*z,12*z);q.restore();
+    }else{
+      const a=made(flip?'chup':'chme',()=>{
+        const b=new Buf(12,17);
+        b.blit(CHSIGN.hero,1,flip?6:1);
+        b.poly(flip?[3,5,9,5,6,1]:[3,12,9,12,6,16],CHPAL.R);
+        b.outline(TUSH);return b.canvas();
+      });
+      const wave=Math.abs(Math.sin(t*2.6))*1.6;
+      const y=place.y+(flip?wave:-17-wave);
+      q.save();q.translate(rn(me[0]*z),rn(y*z));if(P.face<0)q.scale(-1,1);
+      q.drawImage(a,-6*z,0,12*z,17*z);q.restore();
+    }
+  }
+  if(page.selected) {
+    const p=page.selected,[x,y]=chSpot(page.id,p.x,p.h||0);
+    const big=page.marks.some(m=>m.badge&&m.fire===page.fire);
+    for(const s of [-1,1])for(const d of [-1,1]) {
+      const u=rn(x)+s*(big?11:8),v=rn(y)-(big?8:4)+d*(big?11:8);
+      q.fillStyle='#ffedaf';q.fillRect((u-1)*z,(v-1)*z,3*z,3*z);
+      q.fillStyle='#8c2515';q.fillRect((u-(s>0?4:0))*z,v*z,5*z,z);
+      q.fillRect(u*z,(v-(d>0?4:0))*z,z,5*z);
+    }
+  }
+}
+function chZoom(factor){
+  CHART.zoom=clamp(CHART.zoom*factor,1,4);
+  CHART.fresh=true;
+  drawChart(0);
 }
 function drawChart(dt) {
-  const C = CHART, c = $id('chart'), box = c.parentElement; if (!C.cv || !box.clientWidth) return; C.t += Math.min(dt, .05); const d = window.devicePixelRatio || 1, w = C.cv.width, h = C.cv.height, tall = innerHeight > innerWidth * .9, room = (tall ? Math.max(210, innerHeight * .4) : innerHeight - 96) * d;
-  let z = tall ? Math.round(2 * d) : Math.floor(box.clientWidth * d / w); if (!tall && z * w < box.clientWidth * d * .9) z++; while (z > 1 && z * h > room) z--; if (z !== C.z || c.width !== w * z) { C.z = z; c.width = w * z; c.height = h * z; c.style.width = w * z / d + 'px'; c.style.height = h * z / d + 'px'; C.fresh = true; }
-  const me = C.id === LAND.id ? chSpot(C.id, P.x, -P.y) : null; if (C.fresh) { C.fresh = false; const x = me ? me[0] : w / 2; box.scrollLeft = x * z / d - box.clientWidth / 2; }
-  const q = c.getContext('2d'), t = G.calm ? 0 : C.t; q.imageSmoothingEnabled = false; q.drawImage(C.cv, 0, 0, w * z, h * z);
-  const put = (s, x, y) => { const a = CHSIGN[s].cv || (CHSIGN[s].cv = CHSIGN[s].canvas()); q.drawImage(a, Math.round((x - a.width / 2) * z), Math.round((y - a.height) * z), a.width * z, a.height * z); };
-  for (const [i, m] of C.marks.entries()) if (m.dim) { q.globalAlpha = .62 + Math.sin(t * 2.6 + i * 1.7) * .3; put(m.s, m.x, m.y); q.globalAlpha = 1; } else if (m.way) { const a = made('way' + m.way, () => { const b = new Buf(13, 13); chWay(b, 6, 6, m.way); return b.canvas(); }), k = Math.sin(t * 3 + i) * .8 * (m.way === 'l' || m.way === 'u' ? -1 : 1), u = m.way === 'l' || m.way === 'r'; q.drawImage(a, Math.round((m.x - 6.5 + (u ? k : 0)) * z), Math.round((m.y - 6.5 + (u ? 0 : k)) * z), 13 * z, 13 * z); } else put(m.s, m.x, m.y - (m.s === 'coals' ? Math.abs(Math.sin(t * 2.4)) : 0));
-  if (me) { const a = made('chme', () => { const b = new Buf(12, 17); b.blit(CHSIGN.hero, 1, 1); b.poly([3, 12, 9, 12, 6, 16], CHPAL.R); b.outline(TUSH); return b.canvas(); }), y = me[1] - 17 - Math.abs(Math.sin(t * 2.6)) * 1.6; q.save(); q.translate(Math.round(me[0] * z), Math.round(y * z)); if (P.face < 0) q.scale(-1, 1); q.drawImage(a, -6 * z, 0, 12 * z, 17 * z); q.restore(); }
+  const C=CHART,c=$id('chart'),box=c.parentElement;
+  if(!C.cv||!box.clientWidth)return;
+  C.t+=Math.min(dt,.05);
+  const d=window.devicePixelRatio||1,w=C.cv.width,h=C.cv.height;
+  // Масштаб для экрана и целая точка растрового рисунка независимы.
+  // Даже при дробном DPR «Обзор» вмещает весь лист вместе с краями.
+  const fit=Math.min(box.clientWidth/w,(box.clientHeight||innerHeight)/h);
+  if(C.zoom===null)C.zoom=innerWidth<540?clamp(1.4/fit,1,4):1;
+  const scale=fit*C.zoom,z=clamp(rn(scale*d),1,4);
+  if(C.scale!==scale||z!==C.z||c.width!==w*z||c.height!==h*z) {
+    C.scale=scale;C.z=z;c.width=w*z;c.height=h*z;
+    c.style.width=Math.floor(w*scale)+'px';c.style.height=Math.floor(h*scale)+'px';C.fresh=true;
+    C.minus.disabled=C.zoom<=1;C.plus.disabled=C.zoom>=4;
+  }
+  const me=C.id===LAND.id?chSpot(C.id,P.x,-P.y):null;
+  if(C.fresh) {
+    const p=C.selected,[x,y]=p?chSpot(C.id,p.x,p.h||0):(me||[w/2,h/2]);
+    box.scrollLeft=x*scale-box.clientWidth/2;
+    box.scrollTop=(y-8)*scale-box.clientHeight/2;C.fresh=false;
+  }
+  chPaint(C,c,z,G.calm?0:C.t,me);
 }
-/* касание места называет его; мышью лист можно тянуть */
+/* Касание места называет его, мышью лист можно тянуть.
+   Перетаскивание не считается нажатием, даже если отпустили у огня. */
 function wireChart() {
-  const c = $id('chart'), box = c.parentElement; let drag = null; c.addEventListener('click', e => { if (drag && drag.far) return; const C = CHART, r = c.getBoundingClientRect(), k = C.cv.width / r.width, M = CHLAND[C.id].M, x = M.x0 + (e.clientX - r.left) * k * chS(M), h = CHLAND[C.id].rooms ? M.top - (e.clientY - r.top) * k * CHS : 0, q = CHLAND[C.id].tap?.((e.clientX - r.left) * k, (e.clientY - r.top) * k) || chPlace(C.id, x, h); C.tap = !q ? '' : q.on ? q.s : 'Тут ещё не хожено'; if (q) snd('ui'); chWords(); });
-  c.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { drag = { x: e.clientX, s: box.scrollLeft, far: false }; } }); addEventListener('pointermove', e => { if (!drag || !(e.buttons & 1)) return; const d = e.clientX - drag.x; if (Math.abs(d) > 5) drag.far = true; box.scrollLeft = drag.s - d; });
+  const c=$id('chart'),box=c.parentElement;
+  let drag=null;
+  c.addEventListener('click',e=>{
+    if(drag?.far)return;
+    const C=CHART,r=c.getBoundingClientRect(),D=CHLAND[C.id],M=D.M;
+    const k=C.cv.width/r.width,u=(e.clientX-r.left)*k,v=(e.clientY-r.top)*C.cv.height/r.height;
+    const x=M.x0+u*chS(M),h=D.rooms?M.top-v*(M.sy||CHS):0;
+    const q=chFloatTap(C,u,v)||chInkTap(C,u,v)||D.tap?.(u,v)||chHitExit(C,u,v);
+    const fire=q?q.fire:chHitFire(C,u,v,clamp((V.touch?16:10)*k,6,11));
+    if(fire!=null) {snd('ui');chPickFire(fire);return;}
+    const place=q||chPlace(C.id,x,h);
+    C.tap=!place?'':place.on?place.s:'Тут ещё не хожено';
+    northChartTap(C.id,x,h,place,false);
+    if(place)snd('ui');
+    chWords();
+  });
+  c.addEventListener('pointerdown',e=>{
+    drag=e.pointerType==='mouse'&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY,s:box.scrollLeft,t:box.scrollTop,far:false}:null;
+  });
+  addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId||!(e.buttons&1))return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(Math.hypot(dx,dy)>5)drag.far=true;
+    box.scrollLeft=drag.s-dx;box.scrollTop=drag.t-dy;
+  });
 }

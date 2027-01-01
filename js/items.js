@@ -71,6 +71,11 @@ const arm = () => G.fall ? DAYBREAK : ARMS[BAG.arm]; /* в прологе у г�
 function refit() {
   Object.assign(MOD, MOD0); for (const c of BAG.worn) for (const k in CHARMS[c].mod) MOD[k] += CHARMS[c].mod[k];
   for (const k in ATK) delete ATK[k]; Object.assign(ATK, arm().mv); LOOK.hero.weapon = arm().look; suit();
+  if (!G.fall && typeof northForge==='function') {
+    courtThread()?.sew();
+    MOD.dmg *= 1 + .08*northForge();
+    if (G.taken.inCell && LAND.id==='prison') northTakeSteel();
+  }
 }
 function loadBag(d) {
   const b = newBag(), known = (a, T) => [...new Set(Array.isArray(a) ? a : [])].filter(k => Object.hasOwn(T, k));
@@ -92,7 +97,7 @@ function gain(id, n = 1) {
   else if (GOODS[id]) { BAG.goods[id] = Math.min(99, (BAG.goods[id] | 0) + n); if (!BAG.quick || !BAG.goods[BAG.quick]) BAG.quick = id; }
   else if (wearOf(id)) { const [s, k] = id.split(':'); if (!BAG.gear[s].includes(k)) BAG.gear[s].push(k); G.offer = { id, t: 9 }; }
   else if (id in BAG.stuff) BAG.stuff[id] += n;
-  else if (REST[id] && REST[id].horn) { G.horn = (G.horn | 0) + 1; P.flasks++; }
+  else if (REST[id] && REST[id].horn) growHorn();
   else if (id === 'heart') { P.hp += 24; P.chip = P.hp; }
   if (!GOODS[id] && thing(id) && !REST[id]) fresh.add(id);
   G.cards.push({ id, n: id === 'hide' ? BAG.stuff.hide : n, t: 0 }); snd(GOODS[id] || id in BAG.stuff ? 'pick' : 'got'); saveGame();
@@ -110,6 +115,7 @@ function stockWorld() {
 }
 /* первая добыча с врага — наверняка, дальше как повезёт */
 function dropLoot(f) {
+  if(f.noLoot)return;
   if (G.fall) return; /* в ночь падения подбирать нечего */
   const add = (id, n = 1, key) => { const x = f.ledge ? f.x : brink(f.x, 12); G.loot.push({ x, h: f.ledge ? hOf(f.ledge, clamp(f.x, f.ledge.x0 + 1, f.ledge.x1 - 1)) : 0, loot: id, n, t: 0, id: key }); }, r = Math.random(), t = f.type; feast(f); if (f.gift && !owns(f.gift) && !G.loot.some(l => l.loot === f.gift)) return add(f.gift);
   if (t === 'mimic') { if (!BAG.arms.includes('brand')) add('brand'); return; }
@@ -137,7 +143,7 @@ function updLoot(dt) {
 /* что можно сделать с тем, что рядом */
 function lootPrompt() {
   const c = G.chests.find(c => !c.open && Math.abs(P.x - c.x) < 26 && level(yOf(c))) || G.foes.find(f => f.state === 'chest' && Math.abs(P.x - f.x) < 28 && level(f.y)); if (c) return { s: 'Открыть сундук', x: c.x, run: () => openChest(c) };
-  const o = G.offer; if (!o) return null; if (ARMS[o.id]) return o.id === BAG.arm ? null : { s: 'Взять в руку', x: P.x, run: () => drawArm(o.id) }; return wears(o.id) ? null : { s: 'Надеть', x: P.x, run: () => dress(o.id) };
+  const o = G.offer; if (!o || LAND.north && LADDERS.length && ladderPrompt()) return null; if (ARMS[o.id]) return o.id === BAG.arm ? null : { s: 'Взять в руку', x: P.x, run: () => drawArm(o.id) }; return wears(o.id) ? null : { s: 'Надеть', x: P.x, run: () => dress(o.id) };
 }
 function openChest(c) { P.face = Math.sign(c.x - P.x) || P.face; P.chest = c; pSet('open'); if (!c.hurt) P.inv = 1.5; }
 function actOpen(dt) {
@@ -185,7 +191,15 @@ function updFire(dt) {
   G.patches = G.patches.filter(q => q.t < 2.6);
   for (const w of G.flames) {
     const px = w.x; w.t += dt; w.x += w.dir * 250 * dt; const g = ground(w.x); if (inPit(w.x)) { w.t = 9; continue; } if (Math.floor(px / 9) !== Math.floor(w.x / 9)) { for (let i = 0; i < 6; i++) part(w.x + rnd(-5, 5), g, rnd(-14, 14), rnd(-170, -50), rnd(.22, .5), pick(C.ember), { g: 90, glow: true, s: Math.random() < .5 ? 2 : 1 }); FX.dust(w.x, 1, 5, 26); }
-    for (const f of G.foes) if (foeAlive(f) && !w.hits.has(f) && Math.abs(f.x - w.x) < 9 + f.r) { w.hits.add(f); const r = f.hurt({ dmg: Math.round(22 * power()), poise: 22, dir: w.dir, w: 1.4 }); if (r === 'guard') { w.t = 9; snd('block', f.x); FX.sparks(w.x, g - 18, -w.dir, 10); break; } if (r !== 'immune') { ignite(f, 1.6); impact(f.x - w.dir * 4, f.y - 16, w.dir, -40, 1.4); G.jit = f; snd('hitHard', f.x); } }
+    for (const f of G.foes) if (foeAlive(f) && !w.hits.has(f) && Math.abs(f.x - w.x) < 9 + f.r) {
+      w.hits.add(f);
+      const r = f.hurt({ dmg: Math.round(22 * power()), poise: 22, dir: w.dir, w: 1.4 });
+      if (r === 'none') continue;
+      steelImpact(f, r, { id: 'brand', x: f.x - w.dir * 4, y: f.y - 16, dir: w.dir, cut: -40, w: 1.4,
+        shot: true, element: 'fire', volume: .9, own: false });
+      if (r === 'guard') { w.t = 9; break; }
+      if (r === 'hit' || r === 'kill') ignite(f, 1.6);
+    }
   }
   G.flames = G.flames.filter(w => w.t < .62);
   /* горящие враги */

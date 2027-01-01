@@ -1,0 +1,359 @@
+/* Большой лист, витрины и разговоры у огня. */
+#saga {padding:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left));background:#060805cb}
+#saga .panel{overscroll-behavior:contain}
+#saga button{min-height:44px;padding:7px 12px 9px;line-height:1.13}
+/* Карта мира. Левый лист двигается под рамой, правый прокручивается
+   самостоятельно. Выбор земли, масштаб и выход всегда под рукой. */
+#saga .atlas-world{width:min(100%,1120px,calc(64vh + 490px));height:min(100%,964px);overflow:hidden;padding:clamp(5px,1.2vw,14px);display:grid;grid-template-columns:minmax(0,1fr) minmax(312px,1.03fr);grid-template-rows:minmax(0,1fr);gap:clamp(8px,1.6vw,20px);background:#14160f padding-box}
+.north-leaf{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:7px;min-height:0}
+.north-window{position:relative;min-height:0;overflow:hidden;overflow:clip;touch-action:none;isolation:isolate;background:repeating-linear-gradient(45deg,#161810 0 2px,#11130d 2px 6px);box-shadow:inset 0 0 0 2px #353426,inset 0 0 0 5px #10110b,inset 0 0 0 6px #29281c}
+.north-window.zoom{cursor:grab}
+.north-window.hot{cursor:pointer}
+.north-window.zoom.held{cursor:grabbing}
+.north-map{position:absolute;overflow:hidden;touch-action:none;box-shadow:0 2px 11px #030200}
+.north-map>canvas{width:100%;height:100%;inset:0}
+#saga button.north-pin{position:absolute;background:transparent;box-shadow:none;border:0;border-image:none;padding:0;min-height:0;width:8%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;touch-action:none;cursor:inherit}
+#saga button.north-pin:focus-visible{outline:2px solid #fff4b1;outline-offset:0}
+.north-tools.chips{display:grid;grid-template-columns:1fr 1.65fr 1fr 1.65fr;gap:5px}
+#saga .north-tools button{padding-inline:3px}
+#saga .north-tools button:nth-child(odd),#saga .north-index button{font-size:1.28em;padding:1px 5px 5px}
+.north-book{min-height:0;container-type:inline-size;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px}
+.north-head{padding:3px 4px 0}
+#saga .north-head h2{font-size:clamp(1.12em,2.4vw,1.48em)}
+.north-summary,.north-trails,.north-clue,.north-status{line-height:1.24;color:var(--dim)}
+.north-summary{margin-top:5px!important}
+.north-clue{color:#c4c0a3}
+.north-lock,.north-death{color:#eeaa85}
+.north-status{color:var(--ember);display:flex;align-items:center;gap:3px 12px;flex-wrap:wrap}
+.north-status span{color:#e8d6a1;margin-left:auto;white-space:nowrap}
+.north-trails{color:#d6be7c;padding-top:8px;border-top:2px solid #393725}
+.north-foot,.north-index,.saga-actions{display:grid;gap:7px;grid-template-columns:1fr 1fr}
+.north-foot:has(.north-hero){grid-template-columns:48px minmax(0,1.35fr) minmax(0,1fr)}
+.north-foot:has(.north-find){grid-template-columns:1.28fr 1.15fr 1fr}
+.north-foot:has(.north-find):has(.north-hero){grid-template-columns:44px 1.28fr 1.15fr 1fr}
+#saga .north-foot button{padding-inline:3px}
+.north-find select{appearance:none;cursor:pointer;background:#27271b;color:#ffdd93;border:2px solid #736948;padding:3px 23px 4px 5px;text-align:center;text-align-last:center;font:inherit;width:100%;border-radius:0}
+.north-find select:focus-visible{outline:2px solid var(--ember)}
+#saga .north-find::after{right:11px;width:7px;height:7px}
+.north-index{grid-template-columns:48px minmax(0,1fr) 48px;padding-inline:1px}
+#saga button.north-hero{display:grid;place-items:center;padding:2px}
+#saga .north-hero canvas{position:static;width:24px;height:24px}
+#saga .north-detail{display:flex;flex-direction:column;gap:10px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-color:#74664b #151711;scrollbar-width:thin;padding:5px 8px 14px 5px;min-height:0;scroll-padding-block:5px 14px;mask-image:linear-gradient(#000 calc(100% - 12px),#0000)}
+#saga .north-detail>*{flex-shrink:0}
+#saga .north-detail h3{font-size:1.18em;color:#ffe9b2}
+.north-long{display:none}
+@container(max-width:345px){
+  .north-foot button span{display:none}
+  .north-foot .north-find select{font-size:16px;padding-right:18px}
+}
+@container(max-width:325px){
+  #saga .north-book #roam-index{font-size:16px;padding-left:6px;padding-right:24px}
+  .north-index .roam-select::after{right:11px;width:7px;height:7px}
+  .north-foot{gap:3px;font-size:16px}
+  .north-foot:has(.north-find):has(.north-hero){grid-template-columns:36px 1fr 1.28fr 1fr}
+}
+@container(max-width:278px){
+  .north-long{display:block}
+}
+.north-fires{display:grid;gap:3px}
+#saga .north-fires button{display:flex;text-align:left;align-items:center;justify-content:flex-start;gap:9px;padding:8px 14px 10px 10px}
+#saga .north-fires button.unlit{color:#c3bfae}
+#saga .north-fires .aimed{border-image-source:var(--slab-main);color:#fff3c9}
+#saga .north-links button canvas,.north-signs canvas{position:static;width:20px;height:20px;flex-shrink:0}
+#saga .north-fires button canvas{position:static;width:30px;height:30px;flex:none}
+#saga .north-fires b{color:#ffd47d;padding-right:10px;border-right:2px solid #867043}
+#saga .north-fires .unlit b{color:#b4bfbe;border-color:#646961}
+#saga .north-fires small{font-size:.88em;margin-left:auto;color:#ccc7af;white-space:nowrap}
+#saga .north-fires .kindled small{color:#ffdc91}
+.north-local{display:flex;flex-direction:column;gap:6px}
+.north-inset{position:relative;display:grid;grid-template-columns:100%;width:min(100%,calc(min(25vh,186px)*var(--mini-ratio)));align-self:center}
+.north-mini{position:static;width:100%;height:auto;cursor:pointer;touch-action:pan-y}
+.north-number{position:absolute;grid-area:1/1/2/2;pointer-events:none;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-50%);gap:2px;padding:1px 5px 2px 3px;color:#ffe9ac;background:#20150d;box-shadow:0 0 0 1px #ffd078,0 0 0 3px #24140b;font-size:16px;line-height:1.1}
+.north-number canvas{position:static;width:16px;height:18px}
+.north-number.aimed{background:#84250e;color:#fff4af;box-shadow:0 0 0 2px #fff3ac,0 0 0 4px #461705;z-index:1}
+#saga .north-links button{flex:1 1 36%;padding-inline:6px;display:flex;align-items:center;justify-content:center;gap:5px}
+#saga .north-links{gap:4px}
+#saga .north-path{align-items:center;gap:5px;color:var(--dim)}
+#saga .north-path button{padding-inline:9px}
+.north-goal{color:#ffe8a4}
+.north-signs{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:.95em}
+.north-signs span{display:flex;align-items:center;gap:8px}
+.north-quote{color:#e2d4ac}
+#rest .ways .north-home{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#rest .ways .north-home button{padding-inline:6px;display:block;text-align:center}
+@media(max-height:535px) and (min-width:611px){
+  #saga .atlas-world{width:min(100%,calc(76vh + 538px));padding:4px;grid-template-columns:minmax(0,.83fr) minmax(310px,1fr);gap:10px}
+  .north-book,.north-leaf{gap:4px}
+  #saga .north-head h2,#saga .north-detail h3{font-size:1.12em}
+  #saga button{min-height:38px;padding-block:4px 6px}
+  #saga .north-detail{gap:6px}.north-summary{font-size:.9em}
+}
+@media(max-height:535px),(max-width:610px){
+  #saga .north-fires button{min-height:40px;padding:5px 10px 6px 7px;gap:6px}
+  #saga .north-fires button canvas{width:26px;height:26px}
+  #saga .north-fires b{padding-right:7px}
+  @container(min-width:350px){
+    .north-local:has(button){display:grid;grid-template-columns:minmax(0,1fr) 114px;align-items:center}
+    .north-local .north-inset{justify-self:center}
+    #saga .north-local button{padding-inline:6px;min-height:58px}
+  }
+}
+@media(max-width:610px),(max-width:835px) and (max-aspect-ratio:4/5){
+  #saga .atlas-world{width:min(100%,526px);padding:4px;grid-template-columns:100%;grid-template-rows:minmax(0,1.35fr) minmax(228px,1fr);gap:6px}
+  .north-book{gap:4px;grid-template-rows:auto minmax(0,1fr) auto}
+  .north-head{display:none}.north-leaf{gap:5px}
+  #saga .north-detail{gap:6px;padding:4px 5px 14px}
+  #saga .north-detail h3{font-size:1.1em}
+  #saga .north-fires button{font-size:.94em;gap:6px}
+  #saga button{padding-inline:6px;min-height:40px}
+  .north-foot:has(.north-hero){grid-template-columns:40px minmax(0,1.3fr) minmax(0,1fr);gap:5px}
+}
+@media(max-width:610px) and (max-height:520px){
+  #saga .atlas-world{grid-template-columns:minmax(0,.78fr) minmax(212px,1fr);grid-template-rows:minmax(0,1fr)}
+  .north-book,.north-leaf{font-size:16px}
+  #saga .north-index:has(.roam-select){grid-template-columns:34px minmax(0,1fr) 34px;gap:3px}
+}
+@media(max-height:480px) and (min-width:611px){
+  .north-head{display:none}.north-book{grid-template-rows:auto minmax(0,1fr) auto}
+}
+@media(max-width:355px),(max-width:700px) and (max-height:460px){
+  #saga .atlas-world{font-size:17px}
+  #saga .north-fires button{font-size:16px}
+  #saga .north-tools button{padding-inline:2px}
+  .north-tools.chips{gap:2px}
+}
+
+#saga .refuge-card{width:min(100%,615px);max-height:min(100%,840px);height:auto;grid-template-rows:auto auto auto minmax(0,1fr) auto;overflow:hidden;padding:clamp(6px,2vw,16px);gap:10px}
+.refuge-top{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.north-talk{color:#dbcda7;line-height:1.24}
+.refuge-wallet{color:#ffcb72;padding-top:8px;border-top:2px solid #484431}
+.refuge-list{min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px;scrollbar-color:#74664b #151711}
+#saga .refuge-choice{display:flex;text-align:left;gap:10px;align-items:center;flex-shrink:0;min-height:64px}
+#saga .refuge-choice>canvas,.dice-hand canvas{position:static;width:42px;height:42px;flex-shrink:0}
+.refuge-choice>span{display:grid;gap:4px;flex:1}
+.refuge-choice strong,.refuge-choice b{font-weight:400}.refuge-choice b{max-width:23%;margin-left:auto;color:#ffca76}
+.refuge-choice small{font-size:.87em;color:#bebba4}.refuge-choice:disabled small{color:#a09e8a}.refuge-choice:disabled b{color:#ba9577}
+.dice-hand{display:flex;align-items:center;gap:10px}
+.dice-hand span{flex:1}.dice-hand b{color:var(--ember);font-weight:400}
+@media(max-height:500px){
+  #saga .refuge-card{gap:4px;padding-block:4px}
+  .refuge-top h2{font-size:1.12em}
+  .refuge-wallet{padding-top:2px}.north-talk{font-size:.92em}
+}
+@media(max-width:385px){
+  #saga .refuge-choice{gap:5px;font-size:.95em}
+  #saga .refuge-choice>canvas,.dice-hand canvas{width:32px;height:32px}
+}
+
+
+/* Прилавок. Рядом с портретом всегда видны кошель и ответ мастера.
+   На узком экране листается только товарная часть. */
+#saga .refuge-card.trade{width:min(100%,590px);height:min(100%,840px);grid-template-rows:auto minmax(0,1fr) auto;gap:8px;line-height:1.16}
+.refuge-invite .refuge-top canvas{width:64px;height:64px;position:static;flex:none}
+.refuge-invite .refuge-top{align-items:center;flex-wrap:nowrap}
+.trade-samples{position:static;width:min(100%,432px);height:auto;flex:none;align-self:center;margin-top:8px}
+.trade-intro{display:grid;align-content:start;gap:10px}
+.trade .refuge-top{flex-wrap:nowrap;align-items:center;gap:12px}
+.trade .refuge-top canvas{width:64px;height:64px;position:static;flex:none}
+.trade .north-talk{color:#dfd3b1}
+.trade .north-talk.trade-reply{color:#c4edbc;text-wrap:balance}
+.trade .refuge-wallet{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 0;border-block:2px solid #49422c;color:#c4b799}
+.trade .refuge-wallet span{white-space:nowrap}
+.trade .refuge-wallet b{font-weight:400;color:#ffd47c}
+.trade-advice,.trade-source{font-size:.92em;line-height:1.15;color:#d7c593}
+.trade-source{padding:3px 4px;color:#ffca76}
+.trade-shelves{display:flex;flex-direction:column;min-height:0;gap:6px}
+.trade-shelves nav{flex:none;display:flex;gap:6px;padding:0 4px}
+.trade-shelves .refuge-list{flex:1;scrollbar-width:thin}
+#saga .trade-tabs button{flex:1;color:#c5c1a8;padding:5px 6px 7px}
+#saga .trade-tabs button[aria-pressed=true]{color:#ffe49e}
+#saga .trade-weapon button{padding:5px 6px 7px;min-width:44px}
+#saga .trade-weapon [data-trade=arm]{flex:1;display:flex;align-items:center;gap:6px;text-align:left;padding-inline:12px;color:#ffe4a0}
+.trade-weapon [data-trade=arm] canvas{position:static;width:32px;height:32px;flex-shrink:0}
+.trade-weapon [data-trade=arm] small{margin-left:auto;color:#b1d6be;flex-shrink:0}
+#saga .trade .refuge-choice{align-items:flex-start;gap:12px;padding:12px 14px 14px;min-height:70px;touch-action:pan-y}
+.trade .refuge-choice>canvas{align-self:center}
+.trade .refuge-choice>span{gap:4px}
+.trade .refuge-choice strong{display:flex;align-items:baseline;gap:9px;justify-content:space-between;color:#ffedc7}
+.trade .refuge-choice b{flex:none;max-width:45%;text-align:right;white-space:pre-line}
+.trade .refuge-choice small{font-size:.9em;color:#d2ccb1;text-wrap:pretty}
+.trade .refuge-choice:disabled small{color:#b4ad97}
+.trade .refuge-choice:disabled strong{color:#dcccb1}
+.trade .refuge-choice:disabled b{color:#ceaa82}
+.trade .refuge-choice.trade-owned b{color:#aad4b0}
+.trade .refuge-choice .trade-stat{color:#a7d6ca}
+.trade .refuge-choice.main .trade-stat{color:#ffdc94}
+.trade .refuge-choice:disabled .trade-lock{color:#f29c7b}
+#saga .trade .saga-actions{padding:0 4px}
+#saga .trade .saga-actions button{padding-inline:3px}
+@media(min-width:730px),(min-width:536px) and (max-height:490px){
+  #saga .refuge-card.trade{width:min(100%,940px);height:min(100%,670px);grid-template-columns:31% minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:16px 21px}
+  .trade-shelves{grid-column:2;grid-row:1/3;min-height:0}
+  .trade-intro{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#74664b #151711;touch-action:pan-y;gap:20px;padding:4px}
+  .trade .refuge-top{display:grid;justify-items:center;text-align:center}
+  .trade .refuge-top canvas{width:96px;height:96px}
+  .trade .refuge-top h2{margin-bottom:5px}
+  .trade .refuge-wallet{display:grid;gap:9px;padding-block:12px}
+  .trade .refuge-wallet span{display:flex;justify-content:space-between}
+  .trade .saga-actions{grid-template-columns:1fr}
+}
+@media(max-width:440px){
+  #saga .refuge-card.trade{font-size:clamp(17px,5vw,20px);padding-inline:4px}
+  .trade-intro{padding:0 4px;gap:7px}
+  .trade .refuge-top canvas{width:48px;height:48px}
+  .trade .refuge-top h2{font-size:1.26em}
+  .trade .refuge-wallet{gap:5px 12px;padding-block:6px}
+  #saga .trade .refuge-choice{gap:7px;padding:10px 11px 12px;font-size:1em}
+  #saga .trade .refuge-choice>canvas{width:32px;height:32px}
+  .trade .refuge-choice b{font-size:.95em}
+  #saga .trade-weapon [data-trade=arm]{padding-inline:8px;font-size:.95em}
+  .trade-weapon [data-trade=arm] canvas{display:none}
+}
+@media(max-height:660px){
+  #saga .refuge-card.trade{gap:5px 10px;padding-block:5px}
+  .trade-intro{gap:7px}
+  .trade .refuge-top{display:flex;text-align:left;gap:8px}
+  .trade .refuge-top h2{margin:0;font-size:1.25em}
+  .trade .refuge-top canvas{width:48px;height:48px}
+  .trade .refuge-wallet{gap:4px 10px;padding-block:5px}
+  .trade .north-talk,.trade-advice{font-size:.91em;line-height:1.11}
+  .trade-shelves{gap:2px}
+}
+@media(max-height:490px){
+  #saga .refuge-card.trade{padding:3px;font-size:clamp(17px,2.4vw,19px)}
+  .trade .saga-actions{grid-template-columns:1fr 1fr}
+  .trade .north-status{font-size:.9em}
+  .trade .refuge-top canvas{width:40px;height:40px}
+  .trade-intro{gap:5px}
+  #saga .trade .refuge-choice{padding:9px 10px 11px;gap:8px}
+  #saga .trade .refuge-choice>canvas{width:32px;height:32px}
+  #saga .trade .saga-actions button{font-size:.93em}
+}
+@media(max-width:535px) and (max-height:545px){
+  #saga .refuge-card.trade{grid-template-rows:minmax(60px,31%) minmax(0,1fr) auto}
+  .trade-intro{overflow:auto;touch-action:pan-y}
+}
+
+/* Выбор любой земли на том же листе, включая узкий экран. */
+#b-roam small{display:block;color:#ffdea1;font-size:max(14px,.78em);line-height:1.04}
+#title .row{align-items:stretch}
+#title .row button{min-width:175px;padding:8px 20px 11px;line-height:1.15}
+#title .row #b-roam{min-width:258px}
+.roam-select{position:relative;display:grid;align-items:stretch;min-height:39px}
+.roam-select::after{content:"";position:absolute;right:15px;top:calc(50% - 7px);width:8px;height:8px;border:solid #ffd975;border-width:0 3px 3px 0;transform:rotate(45deg);pointer-events:none}
+#roam-index{font:inherit;font-size:max(16px,.96em);text-overflow:ellipsis;appearance:none;background:#24251b;color:var(--ink);border:2px solid #736948;padding:6px 31px 7px 10px;width:100%;border-radius:0;cursor:pointer}
+#roam-index:focus-visible{outline:2px solid var(--ember)}
+@media(max-width:610px){
+  #title .row{gap:7px;flex-direction:column}
+  #title .row button{min-height:44px}
+  .north-index:has(.roam-select){grid-template-columns:39px minmax(0,1fr) 39px}
+}
+@media(min-width:611px) and (max-height:520px){
+  #title .row{gap:5px;width:min(100%,760px)}
+  #title .row button{font-size:clamp(15px,2.1vw,20px);padding-inline:10px;min-width:0;flex:1}
+  #title .row #b-roam{min-width:0;flex:1.5}
+  #title .keys{font-size:14px}
+}
+
+/* Местный лист. Фиксированная рама не меняется от длинных подписей
+   и новых действий. При увеличении движется только сам пергамент. */
+#bag.map .panel{width:min(100%,1170px);height:min(100%,530px);grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#bag.map h2{position:absolute;clip-path:inset(50%)}
+#bag.map .tabs{grid-column:1;grid-row:1}
+#bag.map #b-bag{grid-column:2;grid-row:1;position:static;min-height:44px;justify-self:end;padding:6px 20px;box-shadow:none}
+#bag.map .atlas{grid-column:1/3;grid-row:2;min-height:0;gap:8px 14px;grid-template-columns:minmax(0,1fr) clamp(225px,28vw,282px);grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"map place" "map fires" "map info" "tool info"}
+#bag.map #lands{display:contents}
+#bag.map .leaf{grid-area:map;min-height:0;overflow:auto;display:flex;background:#13140f;box-shadow:inset 0 0 0 2px #383627;scrollbar-color:#826438 #191913;scrollbar-width:thin}
+#bag.map .leaf::-webkit-scrollbar{display:block;width:5px;height:5px;background:#191913}
+#bag.map .leaf::-webkit-scrollbar-thumb{background:#826438}
+#bag.map #chart{margin:auto;flex:none;touch-action:pan-x pan-y}
+#bag.map #lands>.roam-select{grid-area:place}
+#bag.map #lands select{font:inherit;font-size:max(16px,.96em);text-overflow:ellipsis;appearance:none;background:#24251b;color:var(--ink);border:2px solid #736948;padding:6px 31px 7px 10px;width:100%;border-radius:0;cursor:pointer}
+#bag.map #lands select:focus-visible{outline:2px solid var(--ember)}
+#bag.map #lands button{color:var(--ink)}
+#bag.map #lands button:disabled{color:#8a8874}
+#bag.map #lands .chart-fires{display:grid;grid-area:fires;grid-template-columns:42px minmax(0,1fr) 42px;gap:4px}
+#bag.map #lands .chart-fires select{position:absolute;inset:0;opacity:0;height:100%}
+#bag.map #lands .chart-fires label{background:#24251b;border:2px solid #736948}
+#bag.map #lands .chart-fires label:focus-within{outline:2px solid var(--ember)}
+#bag.map #lands .chart-fires span{white-space:nowrap;align-self:center;padding-inline:36px 22px;color:#ffdc95}
+#bag.map #lands .chart-fires .roam-select::after{right:11px;width:7px;height:7px}
+#bag.map #lands .chart-fires canvas{position:absolute;pointer-events:none;left:6px;top:calc(50% - 13px);width:26px;height:26px}
+#bag.map #lands .chart-tools{grid-area:tool;display:grid;grid-template-columns:1.55fr 44px 1fr 1.15fr 1fr;gap:5px}
+#bag.map #lands .chart-tools button{display:grid;place-items:center}
+#bag.map #lands .chart-tools canvas{position:static;width:24px;height:24px}
+#bag.map #lands .chart-tools button:first-child{border-image-source:var(--tab-on)}
+#bag.map #where{grid-area:info;align-content:start;min-height:0;gap:8px;overflow:auto;scrollbar-width:thin;touch-action:pan-y;padding:3px;scrollbar-color:#74664b #151711}
+#bag.map #where .north-links{gap:4px}
+#bag.map #where .north-links button{min-height:42px;padding:5px 8px;flex:1 1 auto}
+#bag.map #where .north-links button.main{flex-basis:100%;border-image-source:var(--tab-on)}
+#bag.map #where .at{color:#ffdc95}
+#bag.map #where .nums{flex-direction:column;border-top:2px solid #484431;padding-top:6px}
+#bag.map #where .nums canvas{display:inline-block;position:static;width:20px;height:auto;vertical-align:middle;margin-right:6px}
+#bag.map #where .chart-hint{line-height:1.2;color:#c9bf99}
+@media(min-width:540px) and (max-width:740px){
+  #bag.map .panel{padding-inline:6px}
+  #bag.map .atlas{grid-template-columns:minmax(0,1fr) 216px;gap:5px 8px}
+  #bag.map #lands .chart-tools{grid-template-columns:minmax(0,1fr) 39px 36px 64px 36px;gap:2px}
+  #bag.map #lands button{font-size:16px;padding-inline:1px}
+  #bag.map #lands .chart-fires span{font-size:16px}
+  #bag.map #lands .chart-fires{grid-template-columns:36px minmax(0,1fr) 36px}
+}
+@media(max-height:460px){
+  #bag.map .panel{gap:4px 8px}
+  #bag.map .atlas{row-gap:5px}
+  #bag.map #lands button,#bag.map #lands .roam-select{min-height:40px}
+  #bag.map #where{gap:4px}
+}
+@media(max-width:539px){
+  #bag.map .panel{height:100%;padding:5px 6px;gap:5px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:1fr}
+  #bag.map .tabs{grid-column:1/-1}
+  #bag.map .panel #b-bag{grid-column:1/-1;grid-row:3;justify-self:stretch}
+  #bag.map .atlas{grid-column:1/-1;grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1.3fr) auto minmax(0,1fr);gap:5px;grid-template-areas:"place" "fires" "map" "tool" "info"}
+  #bag.map #where .nums{flex-direction:row}
+  #bag.map #lands .chart-tools{grid-template-columns:minmax(0,1fr) 40px 36px 60px 36px;gap:2px;font-size:16px}
+}
+/* Листы Чертога. Иллюстрация на широкой странице кладётся над
+   текстом, в низком окне остаётся рядом с выбором. */
+#end .panel,#saga .north-vow{width:min(100%,662px);gap:10px;padding:clamp(7px,1.3vw,16px);grid-template-columns:100%;grid-auto-rows:max-content;scrollbar-width:thin}
+#end .afterword,.north-vow .afterword{position:static;width:100%;height:auto;object-fit:contain;outline:1px solid #625134}
+#end h2,.north-vow h2{text-align:center}
+#end p,.north-vow p{text-align:center;line-height:1.24;text-wrap:pretty}
+#end #end-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;line-height:1.2;padding-block:6px;border-block:1px solid #4d4735;text-align:center}
+#end #end-stats dt,.north-vow .north-clue{font-size:.92em;color:#c3a86f}
+#end #end-stats dd{color:#f3e9c2;font-variant-numeric:tabular-nums}
+.last-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#end .last-choices:has(#b-retell:not([hidden])){grid-template-columns:repeat(3,minmax(0,1fr))}
+#end .last-choices button,#saga .last-choices button{padding-inline:6px;line-height:1.1}
+#saga .north-vow .last-choices>button:last-child:nth-child(odd){grid-column:1/-1}
+#saga .north-cycle{width:min(100%,490px)}
+@media(max-width:489px){
+  #end .panel,#saga .north-vow{font-size:clamp(16px,4.2vw,19px);gap:8px}
+  #end #end-stats{grid-template-columns:1fr 1fr}
+  #end .last-choices:has(#b-retell:not([hidden])){grid-template-columns:1fr 1fr}
+  #end .last-choices:has(#b-retell:not([hidden])) #b-stay{grid-column:1/-1}
+}
+@media(min-width:552px) and (max-height:590px){
+  #end .panel,#saga .north-vow{width:min(100%,966px);grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);align-content:center;align-content:safe center;gap:8px 15px;font-size:clamp(16px,2.1vw,20px)}
+  #end #end-art,.north-vow .afterword{grid-column:1;grid-row:1/4;align-self:center}
+  #end #end-title,#end #end-story,#end #end-stats,.north-vow h2,.north-vow .north-talk,.north-vow .last-choices{grid-column:2}
+  .north-vow .north-clue{grid-column:1/-1}
+  #end .last-choices{grid-column:1/-1}
+  #end #end-stats{gap:4px;padding-block:3px}
+  #end .last-choices button{min-height:40px;padding-block:5px}
+}
+@media(max-height:390px) and (min-width:552px){
+  #end .panel,#saga .north-vow{font-size:16px;gap:5px 10px}
+  #end #end-stats{line-height:1.05}
+}
+/* Маленькая звонница Туми */
+#saga .pier-song{width:min(97%,458px)}
+.pier-strip,.pier-bells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.pier-strip{border-block:2px solid #6c4626;background:#221611;padding:5px 0}
+.pier-strip>div,#saga .pier-bells button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px}
+#saga .pier-bells button{min-width:0;padding:5px 2px 8px}
+.pier-strip canvas,.pier-bells canvas{position:static;image-rendering:pixelated;height:auto;width:24px;flex-shrink:0}
+.pier-bells canvas{width:min(96%,102px)}
+.pier-strip small{color:#d5b686}
+@media (max-height:510px){.pier-bells canvas{width:53px}.pier-strip>div{flex-direction:row}.pier-strip canvas{width:16px}}
+#bag.map #where .fire-address{box-sizing:border-box;min-width:0;width:100%;min-height:42px;padding:4px 7px;border:2px solid #aa8748;background:#13140f;color:#f6dfa4;font:16px monospace;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}

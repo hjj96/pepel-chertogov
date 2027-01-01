@@ -86,8 +86,8 @@ const cartSees = q => { if (!riding() || CART.s === 'in' && CART.t < .2) return 
 
 /* ---------- поза ---------- */
 const P_CART = pose({ ln: 7, hy: 1, hdx: 1, ax: -5, ay: 9, ab: 5, wa: -146, bx: 14, by: 12, bb: 3, sf: .6, f1x: 7, f2x: -7 }), P_CARTLOW = pose({ ln: 30, hx: -3, hy: 11, hdx: 3, hdy: 4, nod: 18, ax: 1, ay: 12, ab: 6, wa: -168, bx: 14, by: 7, bb: 4, sf: .6, f1x: 9, f2x: -9 }), P_CARTUP = pose({ ln: -5, hy: -1, hdx: -1, nod: -8, ax: -9, ay: 1, ab: 6, wa: -118, bx: 13, by: 11, bb: 4, sf: .6, f1x: 6, f2x: -6, f1y: -2, f2y: -2 }), P_CARTOW = pose({ ln: -13, hx: -3, hy: 3, hdx: -3, nod: -20, ax: -7, ay: 2, ab: 6, wa: -120, bx: 12, by: 4, bb: 5, sf: .6, f1x: 8, f2x: -8 });
-function ridePose() {
-  const q = CART; if (q.s === 'in' || q.s === 'out') { const u = clamp(q.t / .44, 0, 1); return mixPose(airPose(arm().hold), q.s === 'in' ? P_CART : pose({}), smooth((u - .72) / .28)); }
+function ridePose(q = CART) {
+  if (q.s === 'in' || q.s === 'out') { const u = clamp(q.t / .44, 0, 1); return mixPose(airPose(arm().hold), q.s === 'in' ? P_CART : pose({}), smooth((u - .72) / .28)); }
   const acc = clamp((q.v - (q.pv ?? q.v)) * .35, -1, 1); q.pv = q.v; q.lean = lerp(q.lean || 0, acc * 30 * P.face, .08); let p = { ...P_CART }; p.ln -= q.lean + q.a * P.face * 26; p.hy += -q.dip * .5; p.sy = Math.sin(q.ph * 1.7) * .5 * Math.min(1, Math.abs(q.v) / 120); p.by += Math.sin(q.ph * 1.7 + 1) * .6;
   const up = q.air ? clamp(q.vy / 200, -.5, 1) : 0; if (up) p = mixPose(p, P_CARTUP, Math.abs(up) * .8); if (q.duck > 0) p = mixPose(p, P_CARTLOW, smooth(q.duck)); if (q.head > 0) p = mixPose(p, P_CARTOW, smooth(q.head / .2)); if (q.cutT < .4 && !(arm().sling)) { const c = sample('atk1', q.cutT), k = 1 - smooth((q.cutT - .28) / .12); p = mixPose(p, { ...c, hx: 1, hy: p.hy, f1x: 7, f1y: 0, f2x: -7, f2y: 0, f1p: 0, f2p: 0 }, k); if (q.cutT > .085 && q.cutT < .22) p.smear = { floor: P.oy + 1, life: .09, c: arm().look }; } return p;
 }

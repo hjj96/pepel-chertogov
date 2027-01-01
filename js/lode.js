@@ -116,7 +116,7 @@ function nearRail(f, x0, x1, hf) { const m = HUE.iron; for (let x = x0; x < x1; 
 /* медная клетка с огнём внутри. kind: 0 — огонь, 1 — кристалл */
 const pitLamp = kind => forged('lantern' + kind, () => { const b = new Buf(17, 25), c = MINE.copper, h = kind ? MINE.gem : FORGE_HOT, P = (p, q) => b.poly(p, q); b.ellipse(8, 2, 2, 2, c[3]); b.ellipse(8, 2, .7, .7, 0); P([5, 5, 12, 5, 15, 9, 2, 9], c[3]); P([8, 4, 12, 5, 15, 9, 9, 9], c[4]); b.rect(2, 9, 13, 1, c[1]); P([3, 10, 14, 10, 13, 19, 4, 19], kind ? h[2] : h[1]); P([5, 11, 12, 11, 11, 18, 6, 18], kind ? h[3] : h[2]); P([7, 12, 10, 12, 10, 17, 7, 17], kind ? h[5] : h[3]); for (const x of [3, 8, 13]) b.rect(x, 10, 1, 9, c[x === 13 ? 4 : 1]); b.rect(3, 19, 11, 2, c[3]); b.rect(3, 19, 11, 1, c[4]); b.rect(5, 21, 7, 1, c[1]); b.rect(7, 22, 3, 1, c[2]); return b.outline(EDGE).canvas(); });
 /* крюк в стене или балке; len — длина цепи */
-function hangLamp(b, x, y, len = 14, o = {}) { const m = HUE.iron; if (o.arm) { b.rect(x - o.arm * 13 - 2, y - 3, 4, 14, m[2]); b.rect(x - o.arm * 13 - 2, y - 3, 4, 1, m[4]); b.path([x - o.arm * 13, y, x + 1, y], m[2], 3); b.path([x - o.arm * 13, y - 1, x + 1, y - 1], m[4]); b.path([x - o.arm * 12, y + 9, x - o.arm * 3, y + 1], m[2], 2); } else { b.rect(x - 2, y - 2, 5, 3, m[2]); b.rect(x - 2, y - 2, 5, 1, m[4]); } MLAMP.push([x, y - WORLD_UP, len, hash2(x, y, 3) * 9, o.kind || 0, o.r || 0]); }
+function hangLamp(b, x, y, len = 14, o = {}) { const m = HUE.iron; if (o.arm) { b.rect(x - o.arm * 13 - 2, y - 3, 4, 14, m[2]); b.rect(x - o.arm * 13 - 2, y - 3, 4, 1, m[4]); b.path([x - o.arm * 13, y, x + 1, y], m[2], 3); b.path([x - o.arm * 13, y - 1, x + 1, y - 1], m[4]); b.path([x - o.arm * 12, y + 9, x - o.arm * 3, y + 1], m[2], 2); } else { b.rect(x - 2, y - 2, 5, 3, m[2]); b.rect(x - 2, y - 2, 5, 1, m[4]); } MLAMP.push([x, y - WORLD_UP, len, hash2(x, y, 3) * 9, o.kind || 0, o.r || 0, o.stop]); }
 
 /* ---------- гранёная кладка ---------- */
 /* крупные блоки со скошенными углами: швы глубокие, у каждого камня одно пятно */
@@ -191,9 +191,13 @@ function pipe(b, pts, w, seed, o = {}) { const c = o.r || MINE.copper, h = w / 2
 /* готовая деталь рудника: рисуется один раз, в тоне его камня */
 const FORGED = {}, forged = (k, f) => FORGED[k] || (FORGED[k] = inTone(MINE.stone, f));
 /* живое поверх росписи: фонари качаются на цепях, огни мерцают */
-function drawLamps(X, Y, w) {
-  const T = G.t; for (const [x, y, len, ph, kind, r] of MLAMP) { const sx = X(x), sy = Y(y); if (sx < -110 || sx > w + 110 || sy < -90 || sy > V.h + 90) continue; const d = P.x - x, wind = Math.abs(d) < 30 && Math.abs(P.y - 30 - y - len) < 46 ? clamp(P.vx / 900, -.24, .24) : 0, s = swayOf(x, y, wind), a = Math.sin(T * 1.1 + ph) * .045 + s; g.save(); g.translate(sx + .5, sy); g.rotate(a); if (len > 1) g.drawImage(pitChain(), 0, 0, 5, len, -2.5, 0, 5, len); g.drawImage(pitLamp(kind), -8.5, len - 2); g.restore(); const lx = x - Math.sin(a) * (len + 12), ly = y + Math.cos(a) * (len + 12); addLight(lx, ly, r || (kind ? 92 : 112), kind ? MINE.teal : MINE.lamp, (kind ? .78 : .9) + Math.sin(T * 7 + ph) * .04, kind ? .2 : .24); }
-  for (const [x, h, r, c, a, glow, f] of GLEAM) { if (X(x) < -r || X(x) > w + r || Y(-h) < -r || Y(-h) > V.h + r) continue; addLight(x, -h, r, c, a + Math.sin(T * 6 + x * .3) * f, glow); }
+function drawLamps(X, Y, w, lamps = MLAMP, gleams = GLEAM) {
+  const T = G.t; for (const [x, y, len, ph, kind, r, stop] of lamps) { const sx = X(x), sy = Y(y); if (sx < -110 || sx > w + 110 || sy < -90 || sy > V.h + 90) continue; const d = P.x - x, wind = Math.abs(d) < 30 && Math.abs(P.y - 30 - y - len) < 46 ? clamp(P.vx / 900, -.24, .24) : 0, s = swayOf(x, y, wind);
+    // В нишах ход дужки ограничен щеками скобы. Свободный подвес остаётся прежним.
+    const swing = Math.sin(T * 1.1 + ph) * .045 + s;
+    const a = stop ? stop * Math.tanh(swing / stop) : swing;
+    g.save(); g.translate(sx + .5, sy); g.rotate(a); if (len > 1) g.drawImage(pitChain(), 0, 0, 5, len, -2.5, 0, 5, len); g.drawImage(pitLamp(kind), -8.5, len - 2); g.restore(); const lx = x - Math.sin(a) * (len + 12), ly = y + Math.cos(a) * (len + 12); addLight(lx, ly, r || (kind ? 92 : 112), kind ? MINE.teal : MINE.lamp, (kind ? .78 : .9) + Math.sin(T * 7 + ph) * .04, kind ? .2 : .24); }
+  for (const [x, h, r, c, a, glow, f] of gleams) { if (X(x) < -r || X(x) > w + r || Y(-h) < -r || Y(-h) > V.h + r) continue; addLight(x, -h, r, c, a + Math.sin(T * 6 + x * .3) * f, glow); }
 }
 /* фонарь, задетый плечом, раскачивается и сам затихает */
 const SWAY = new Map(); function swayOf(x, y, push) { const k = x * 4099 + y | 0; let q = SWAY.get(k); if (!q) { if (!push) return 0; SWAY.set(k, q = { a: 0, v: 0, t: G.ft }); } const dt = clamp(G.ft - q.t, 0, .05); q.t = G.ft; q.v += (-26 * q.a - 1.3 * q.v + push * 60) * dt; q.a += q.v * dt; if (!push && Math.abs(q.a) + Math.abs(q.v) < .004) SWAY.delete(k); return q.a; }

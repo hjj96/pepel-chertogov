@@ -94,7 +94,7 @@ function bigShield(b, c, kind) {
   if (kind === 'spike') { b.poly([c - 5, c + 2.4, c - 3.2, c - 9.4, c + 5, c + 1.4, c + .6, c + 5.4], INK); b.poly([c - 4, c + 1.8, c - 2.8, c - 8, c + 4, c + 1, c + .4, c + 4.4], S.steel[3]); b.poly([c - 4, c + 1.8, c - 2.8, c - 8, c - .4, c + 3.6], S.steel[5]); b.poly([c + 4, c + 1, c - 2.8, c - 8, c + 1.4, c + 3.6], S.steel[2]); }
 }
 function blockKey() {
-  const n = 50, M = medal(n, { face: 'steel' }), t = new Buf(n, n + 2); if (arm().off) { const q = new Buf(n, n + 2), w = armAt(n, 'hatchet', -58, .84, 5.5, 1); q.d.set(w.d); q.mirror(25); M.blit(q.outline(INK), 0, 0); M.blit(w.outline(INK), 0, 0); return M; }
+  const n = 50, M = medal(n, { face: 'steel' }), t = new Buf(n, n + 2); if (arm().off) { const q = new Buf(n, n + 2), w = armAt(n, arm().northSteel ? arm().look : 'hatchet', -58, .84, 5.5, 1); q.d.set(w.d); q.mirror(25); M.blit(q.outline(INK), 0, 0); M.blit(w.outline(INK), 0, 0); return M; }
   const s = BAG.on.shield === 'crossbow' ? 'round' : BAG.on.shield; if (['round', 'buckler', 'spike'].includes(s)) bigShield(t, 25, s); else drawShield(t, 25, 24.6, 14, .97, dressed({ ...BAG.on })); M.blit(t.outline(INK), 0, 0); return M;
 }
 function bagKey() {
@@ -222,7 +222,10 @@ const _fl = new Buf(11, 15), _flCv = document.createElement('canvas');
 function drawPurse(ex, y, dt) {
   G.shown += (G.embers - G.shown) * .14; if (Math.abs(G.embers - G.shown) < .6) G.shown = G.embers; const s = String(Math.round(G.shown)), near = Math.abs(G.embers - G.shown) > 1; G.purse = clamp((G.purse || 0) + (near ? 5 : -1.6) * dt, 0, 1); const b = _fl.clear(), t = G.t, T = RUNELIT.str, k = 1 + G.purse * .22;
   for (let j = 0; j < 14; j++) for (let i = 0; i < 11; i++) { const v = (13.6 - j) / (11.4 * k), sway = Math.sin(t * 5.4 - j * .5) * .9 * v, w = v < .3 ? .9 + 3.2 * Math.sqrt(clamp((v - .02) / .26, 0, 1)) : 3.9 * (1.2 - v) + .6, d = Math.abs(i - 5 - sway) / w, h = 1.12 - d - Math.max(0, v - .72) * 1.5 + (vnoise(i / 2.2, (j + t * 15) / 2.6, 6) - .5) * .62 * (.4 + v); if (v > 1.05 || h < .16) continue; b.d[j * 11 + i] = T[clamp(rn(1.9 + h * 4.1 - v * 1.3 + G.purse * 1.6), 2, 7)]; }
-  b.outline(EDGE); drawText(g, s, ex, y, CREAM, 1); g.drawImage(b.canvas(_flCv), Math.round(ex - textWidth(s) - 14), y - 3);
+  const left=Math.round(ex-textWidth(s)-14),alpha=g.globalAlpha;
+  if(G.inBoss&&LAND.purseAlpha)g.globalAlpha*=LAND.purseAlpha(left,ex,y);
+  b.outline(EDGE); drawText(g, s, ex, y, CREAM, 1); g.drawImage(b.canvas(_flCv),left,y-3);
+  g.globalAlpha=alpha;
 }
 /* хвостик речи: от плашки к голове */
 function tailTo(x, y) { g.fillStyle = '#16170f'; g.fillRect(x - 2, y - 2, 5, 2); g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y + 1, 1, 1); g.fillStyle = '#0b0c08'; for (let i = 0; i < 4; i++) { g.fillRect(x - 3 + i, y - 1 + i, 1, 1); g.fillRect(x + 3 - i, y - 1 + i, 1, 1); } }

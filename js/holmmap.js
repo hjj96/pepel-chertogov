@@ -2,7 +2,7 @@
 /* Лист Хольма. Остров от пристани до быка моста: угольные срубы, зола вместо травы, дым выше крыш.
    Погреб лежит под улицей, поэтому и на листе он под ней — от колодца до люка в кузне. */
 const CHHOLM = { w: 440, h: 146, x0: 540, s: 8.4, y: 106, k: 3.2, pts: LANDS.holm.tables.HPTS };
-const CHCEL = { a: 137, z: 222, y: 137, h: 15 }, chCelX = x => CHCEL.a + 4 + (x - CEL.a) / (CEL.z - CEL.a) * (CHCEL.z - CHCEL.a - 8), chCelOn = () => (G.walk.holm || [999])[0] < 600;
+const CHCEL = { a: 137, z: 222, y: 137, h: 15 }, chCelX = x => CHCEL.a + 4 + (x - CEL.a) / (CEL.z - CEL.a) * (CHCEL.z - CHCEL.a - 8), chCelOn = () => G.roam || (G.walk.holm || [999])[0] < 600;
 
 /* язычок огня: три слоя, кончик клонится по ветру */
 function chFlame(b, x, y, h, w = h * .5) { for (const [k, c] of [[1.3, TUSH], [1, CHPAL.r], [.72, CHPAL.o], [.42, CHPAL.Y]]) { const H = h * (k > 1 ? 1.08 : k), W = w * k; b.poly([x - W / 2, y, x - W * .56, y - H * .34, x - W * .1, y - H * .62, x + W * .34, y - H, x + W * .5, y - H * .42, x + W / 2, y], c); } }

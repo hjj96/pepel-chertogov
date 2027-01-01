@@ -1,0 +1,15 @@
+await testPlace("forest",GATX);
+G.foes=[];G.taken['house-snorri']=1;hereAt(GATX);
+use('Топи');await travelTo('delta');
+const [,x]=refugeVisitors().find(([k])=>k==='snorri');
+check('из бора на первую ступень',P.x===65&&P.y===-103&&!exitAt()&&refugeHitch(x,ground(x),false)[0]-P.x>=43);
+hereAt(36);use('по ручью');await travelTo('forest');testStep(91);
+check('назад в бор',Math.abs(P.x-GATX)<31&&P.y===ground(P.x)&&!P.lag);
+hereAt(GATX);use('Топи');await travelTo('delta');
+hereAt(3603);use('Топь');await travelTo('bog');
+check('дошёл до старой Топи',P.x>76&&P.x<123);
+hereAt(403,12);testStep(26);stillShot('bog-walk');
+check('гати Топи прогибаются',WALKS[0].on.some(o=>o.stood&&o.k>1));
+hereAt(42);use('деревне');await travelTo('delta');
+check('из Топи на доски',P.x>3520&&P.x<3553&&P.y<-10);
+hereAt(1575,24);testStep(36);check('доски нижнего яруса',MOSS_WALKS[5].on.some(o=>o.stood&&o.k>1));

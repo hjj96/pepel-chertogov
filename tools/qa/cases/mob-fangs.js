@@ -1,0 +1,40 @@
+G.taken.jump=G.taken.parry=G.taken['guide-web']=G.taken['guide-wild']=1;
+G.god=false;
+function bite(f,tag,dist,h){
+  G.foes=[f];northR().legendT=0;
+  hereAt(f.x-dist,h);P.inv=0;P.hp=P.chip=maxHp();
+  f.aware=true;f.cool=0;f.face=f.toP();
+  check(tag+' · прыжок',waitFor(()=>f.state==='atk',90));
+  check(tag+' · блик',waitFor(()=>f.g1,28));
+  stillShot('fang-'+tag+'-cue');
+  const cue=f.warning;
+  const attached=()=>cue?.t<.26&&Math.abs(cue.x-f.wx(f.tip[0]))<1&&Math.abs(cue.y-f.wy(f.tip[1]))<1;
+  check(tag+' · у клыка',attached());
+  const y=cue.y;
+  testStep(10);stillShot('fang-'+tag+'-wind');
+  check(tag+' · движется с клыком',attached()&&Math.abs(cue.y-y)>1);
+  check(tag+' · урон',waitFor(()=>P.hp<maxHp(),16)&&P.hp>0);
+  stillShot('fang-'+tag+'-bite');
+  const reach=(f.wx(f.tip[0])-f.x)*f.face;
+  check(tag+' · дальность укуса',Math.abs(reach-f.atk.reach)<3);
+  G.foes=[];testStep(110);
+}
+await testPlace("web",365);
+const troop=G.foes;
+bite(troop.find(v=>v.northKind==='spider'),'spider',34);
+bite(sagaFoe('longlegs',732),'longlegs',46);
+bite(sagaFoe('spider',420,{hatch:true,hpMax:10,r:7,mid:9}),'hatch',-34);
+await testPlace("mine2",1916,'move',-LOWER_PIT.C);
+bite(northR().queen,'widow',51,LOWER_PIT.C);
+
+await testPlace('wild',5985);
+const guard=sagaFoe('spider',6090,{sleep:true});
+G.foes=[guard];P.inv=0;P.hp=P.chip=maxHp();northR().legendT=0;
+stillShot('fang-sleep');
+const low=guard.wy(guard.head[1]);
+check('лапки поджаты и глаза закрыты',guard.state==='sleep'&&!guard.eyes.length);
+hereAt(6044);
+check('на шум поднялся',waitFor(()=>guard.state==='rise',12));
+testStep(42);stillShot('fang-wake');
+check('распрямился и открыл глаза',guard.state==='rise'&&guard.eyes.length&&guard.wy(guard.head[1])<low-3);
+check('успел проснуться до атаки',P.hp===maxHp()&&waitFor(()=>guard.state==='atk',86));

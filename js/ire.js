@@ -28,7 +28,14 @@ function learnHabit(f, r) {
 { const strike2 = strikePlayer; strikePlayer = function (o) { const r = strike2(o); if (o.src && o.src.boss) learnHabit(o.src, r); return r; }; }
 /* прячешься за щит — чаще бьёт то, что щитом не держат; катаешься — длинные связки и придержанный замах; ловишь клинок — и то и другое */
 { const draw0 = Champion.prototype.draw1; Champion.prototype.draw1 = function (L) {
-  const h = ireSet(this) ? habitOf(this) : ''; if (h) for (const q of L) { const a = q[0]; if (typeof a !== 'object') continue; const many = a.hits && a.hits.length > 2; q[1] *= h === 'block' ? a.unblock ? 2.3 : many ? 1.5 : 1 : h === 'roll' ? many ? 1.8 : a.hang ? 1.5 : 1 : a.unblock ? 1.8 : a.hang ? 1.4 : 1; }
+  const h=ireSet(this)?habitOf(this):'';
+  if(h)for(const q of L){
+    const a=q[0];if(typeof a!=='object')continue;
+    const many=a.hits&&a.hits.length>2;
+    if(h==='block')q[1]*=a.unblock?2.3:many?1.5:a.stam>=46&&ireHalf(this)?1.65:1;
+    else if(h==='roll')q[1]*=many?1.8:a.hang?1.5:1;
+    else q[1]*=a.unblock?1.8:a.hang?1.4:1;
+  }
   return draw0.call(this, L); }; }
 
 /* ---------- замах: придержать или подменить ---------- */
@@ -46,6 +53,8 @@ const SHAMS = new Map();
 function surgeOn(f) {
   const I = ireSet(f), q = ireOf(f), k = ireHalf(f); if (!I || f.state !== 'idle' || P.state === 'die') return; if (!(q.left > 0)) q.left = Math.round(rnd(I.n[k][0] - .49, I.n[k][1] + .49));
   if (--q.left > 0) { f.cool = rnd(.03, I.gap[k]); return; }
+  q.study=G.ft-(q.studied??-9)>=8?habitOf(f):'';
+  if(q.study)q.studied=G.ft;
   q.puff = q.puffT = I.puff[k] * rnd(.9, 1.15); f.cool = q.puff + rnd(.05, .3); q.puffs = 0; if (!G.seen.puff && f.t0fight > 14) { G.seen.puff = 1; hint('Он переводит дух', 'твой черёд: бей или пей', 5); }
 }
 /* сбили, отбили, оглушили — натиск сорван */
@@ -91,9 +100,31 @@ function drawPuff(q, u, SX, SY, X, Y) {
 SFX.puffLord = (v, p, a) => { a.n({ type: 'bandpass', f: 300 * p, f2: 620 * p, d: .2, a: .1, v: .16 * v, q: .9 }); a.n({ type: 'bandpass', f: 560 * p, f2: 210 * p, d: .5, a: .06, v: .3 * v, q: .8, dl: .22 }); };
 { const up0 = Champion.prototype.update; Champion.prototype.update = function (dt) { ireStep(this, dt); up0.call(this, dt); if (this.ire && this.ire.puff > 0 && this.state === 'idle') this.vx *= Math.exp(-9 * dt); }; }
 { const up1 = Boss.prototype.update; Boss.prototype.update = function (dt) { ireStep(this, dt); up1.call(this, dt); if (this.ire && this.ire.puff > 0 && this.state === 'idle') this.vx *= Math.exp(-9 * dt); }; }
+/* На исходе выдоха выдаёт, что успел заметить. Трижды поставили
+   щит — мерит взглядом край. После перекатов провожает глазами шаг.
+   Когда рыцарь отбивает удары, смотрит на кисть. */
+function studyHabit(f,p,q){
+  if(!q.study||f.state!=='idle'||f.flash||f.dead||q.puff<=0||q.puff>.65)return;
+  const t=.65-q.puff,shield=q.study==='block',step=q.study==='roll';
+  const low=smooth(t/.12)*(1-smooth((t-.18)/.21));
+  const high=smooth((t-.2)/.19)*(1-smooth((t-.49)/.16));
+  p.lid=1-smooth((t-.16)/.06)*(1-smooth((t-.23)/.055));
+  p.face=t<.21?(shield?'doubt,0,1':step?'keen,-1,1':'keen,1,0'):
+    f.id==='bjarki'?'scorn':f.id==='nokk'?'keen,1,0':'grim';
+  if(f.id==='swine'){
+    p.na+=4*low-8*high;p.hd+=6*low-14*high;
+    p.jaw=Math.max(p.jaw||0,.79*high);
+  }else{
+    p.nod+=(shield?14:step?8:-6)*low-(f.id==='bjarki'?22:14)*high;
+    p.hdx+=(step?-2:1.6)*low+(f.id==='jarl'?-1:1)*high;
+    p.hdy+=1.3*low-.9*high;
+    if(f.id==='brokk'||f.id==='bjarki')p.jaw=Math.max(p.jaw||0,.76*high);
+  }
+}
 /* плечи ходят, голова опущена, оружие тянет руку вниз */
 function deepBreath(f, p) {
   const q = f.ire, u = q && q.deep; if (!(u > .01)) return; const T = (q.puffT - q.puff) / .56 * TAU, w = Math.sin(T - 1.2), k = smooth(u);
+  if(q.study)studyHabit(f,p,q);
   if (f.id === 'swine') { p.na += (9 + w * 6) * k; p.cy += (1 + w * 1.3) * k; p.hd += (8 - w * 4) * k; p.jaw = Math.max(p.jaw || 0, (.34 + .24 * w) * k); return; }
   p.ln += (3.4 + w * 2.6) * k; p.hy += (1 - w * .3) * k; p.sy += w * 1 * k; p.hdy += (1.2 + w * .5) * k; p.nod += (9 - w * 6) * k; p.jaw = Math.max(p.jaw || 0, (.36 + .26 * w) * k); p.ay += (1.6 + w * 1.1) * k; p.by += (1.6 + w * 1) * k;
 }

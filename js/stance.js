@@ -15,7 +15,7 @@ function pressStance(f, n, dir, into) {
 function breakStance(f, dir) {
   f.sta = 0; f.plan = []; f.trip = f.flung = f.open = false; f.lift = 0; f.set('stun'); f.stunDur = 2.7; f.broke = dir || 1; f.brokeT = G.t; f.vx = dir * (f.heavyBody ? 70 : 120); f.poise = f.poiseMax;
   const x = f.x - dir * 4, y = f.y - (f.mid || 22) - 4, told = (G.seen.broke | 0) >= 3 || G.lesson || G.fall; if (told) shout(f, 'Стойка сломана', C.gold[3]); snd('stanceUp', f.x); buzz('big'); freeze(G.calm ? .04 : .08); shake(2.6); kick(dir * 4, -1); FX.ring(x, y, 34, '#ffd77a', .22); G.rings[G.rings.length - 1].thin = 1 + (G.t * 60 | 0) % 97; FX.sparks(x, y, dir, 10); FX.sparks(x, y, -dir, 5); lamp(x, y, 78, '#d89a3c', .18); FX.dust(f.x, 8, 14, 50);
-  if (!told) { G.seen.broke = (G.seen.broke | 0) + 1; hint(V.touch ? 'Стойка сломана! Добей: «Удар»' : `Стойка сломана! Добей: ${I.pad ? 'RB' : 'J'}`, 'Пока ноги его не держат', 3.2); }
+  if (!told && !arm().ranged) { G.seen.broke = (G.seen.broke | 0) + 1; hint(V.touch ? 'Стойка сломана! Добей: «Удар»' : `Стойка сломана! Добей: ${I.pad ? 'RB' : 'J'}`, 'Пока ноги его не держат', 3.2); }
 }
 /* время лечит и стойку, но не под ядом */
 function stepStance(dt) {
@@ -57,7 +57,7 @@ function reelPose(f) {
 /* ---------- добивание: знак на кнопке «Удар» ---------- */
 /* раскрытый враг в пределах досягаемости; с какой он стороны — герой повернётся сам */
 const openFoe = side => G.foes.find(f => !f.dead && f.stunned && f.stunned() && Math.abs(f.x - P.x) < (arm().reach || 46) + 14 + f.r && level(f.y, 30) && (side === undefined || Math.sign(f.x - P.x || 1) === side));
-const killNow = () => G.mode === 'play' && P.state !== 'riposte' && P.state !== 'die' && !P.air && !!openFoe();
+const killNow = () => !arm().ranged && G.mode === 'play' && P.state !== 'riposte' && P.state !== 'die' && !P.air && !!openFoe();
 /* клинок входит в расколотое кольцо */
 ASMASK.kill = b => {
   for (let y = 0; y < ASN; y++) for (let x = 0; x < ASN; x++) { const dx = x + .5 - 13, dy = y + .5 - 14.4, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) / TAU * 9 + 9, gap = Math.abs(a % 1 - .5) > .4, j = (Math.floor(a) % 2 ? .9 : 0); if (r > 8.4 + j && r < 11.2 + j && !gap) b.set(x, y, r > 10.2 + j ? 1 : 2); }

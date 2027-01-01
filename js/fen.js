@@ -14,11 +14,11 @@ function mirrorOf(a, SX, SY, y0, k = .5) {
 let wadeN = 0, dripT = 1;
 const wetHere = (x, y = 0) => wetAt(clamp(x | 0, 0, LEVEL_W - 1)) && y > -4;
 function plashAt(x, k = 1) { ripple(x, k); for (let i = 0; i < 5 * k; i++) part(x + rnd(-6, 6), -1, rnd(-44, 44), rnd(-96, -26) * Math.sqrt(k), rnd(.25, .55), pick(WETC), { g: 400, wet: true }); }
-function updMire(dt) {
+function updMire(dt, walks = WALKS) {
   const inn = !P.air && wetHere(P.x, P.y) && P.state !== 'gone'; if (inn && !P.wasWet && P.fallV > 60) { snd('splash', P.x, .8); plashAt(P.x, 2.4); } P.wasWet = inn; if (inn) { if (Math.abs(P.vx) > 14) { wadeN += Math.abs(P.vx) * dt; if (wadeN > 19) { wadeN = 0; snd('plash', P.x, .5); plashAt(P.x, clamp(Math.abs(P.vx) / 80, .7, 1.7)); } } } else wadeN = 9;
   for (const f of G.foes) if (!f.dead && Math.abs(f.x - P.x) < 330 && Math.abs(f.vx || 0) > 10 && wetHere(f.x, f.y)) { f.wadeN = (f.wadeN || 0) + Math.abs(f.vx) * dt; if (f.wadeN > 26) { f.wadeN = 0; plashAt(f.x, f.huge ? 1.8 : .9); snd('plash', f.x, .24); } }
   if ((dripT -= dt) < 0) { dripT = rnd(.25, .9); const x = V.ex + Math.random() * V.w; if (wetHere(x)) ripple(x, rnd(.4, .8), -rnd(0, 26)); }
-  updWalks(dt);
+  updWalks(dt, walks);
 }
 
 /* ---------- трясина ---------- */
@@ -33,7 +33,7 @@ const MIREHOOKS = {
     if (!dt) return y + clamp((P.mud || 0) - 8, 2.5, 60); if (P.y - y > (P.mud || 0) - 12) P.mud = clamp(P.y - y, 0, 60); P.mud = (P.mud || 0) + MUD.rate * dt * (P.state === 'move' && Math.abs(P.vx) > 20 ? 1.15 : .85); if (Math.random() < dt * (2 + P.mud * .3)) bubble(P.x + rnd(-13, 13), rnd(1, 6));
     if (P.mud > MUD.max && !P.spiked) swallow(p); return y + P.mud;
   },
-  hold(x) { if (TOAD.fly > 0) return toadHold(x); const p = mireOf(P.x); if (!p || !P.mud || P.y < ground(P.x) + MUD.grip) return x; return clamp(x, p.x0 + 5, p.x1 - 5); },
+  hold(x) { if (LAND.id === 'bog' && TOAD.fly > 0) return toadHold(x); const p = mireOf(P.x); if (!p || !P.mud || P.y < ground(P.x) + MUD.grip) return x; return clamp(x, p.x0 + 5, p.x1 - 5); },
   heave: () => { if (!(P.mud > 5)) return 1; snd('gurgle', P.x, .5); for (let i = 0; i < 5; i++) { bubble(P.x + rnd(-12, 12), rnd(1, 7)); part(P.x + rnd(-8, 8), ground(P.x), rnd(-30, 30), rnd(-90, -30), rnd(.3, .6), pick(C.sap), { g: 420, wet: true, s: Math.random() < .4 ? 2 : 1 }); } return 1 - clamp(P.mud / 36, 0, 1) * .56; },
 };
 function swallow(p) { P.spiked = p; P.vx = P.vy = 0; if (P.state !== 'die') killPlayer(P.face); P.dieAnim = 'mired'; P.t = 0; snd('gurgle', P.x, 1.4); buzz('fall'); }

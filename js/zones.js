@@ -7,9 +7,9 @@ function soften(cv, k) { const w = cv.width, h = cv.height, a = document.createE
 /* облака: свет берётся из разницы плотности в сторону солнца, поэтому у клубов видны верх и низ */
 function skyArt(w, h, stops, seed, o = {}) {
   const b = new Buf(w, h), n = stops.length, D = (x, y) => { const e = smooth(x / w), f = q => { const X = q + (vnoise(q / 90, y / 60, seed + 9) - .5) * 70; return vnoise(X / 128, y / 27, seed) * .62 + vnoise(X / 52, y / 13, seed + 1) * .26 + vnoise(X / 19, y / 6, seed + 2) * .12; }; return lerp(f(x), f(x - w), e); }, G0 = new Float32Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) G0[y * w + x] = D(x, y);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) G0[y * w + x] = D(x, y + (o.from || 0));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const t = clamp((y / h - .3) / .7, 0, 1), d = G0[y * w + x], k = clamp(t * (n - 1) + (d - .5) * 1.5, 0, n - 1.01); let c = stops[k | 0]; const e = d - (o.cover ?? .54) - (.5 - t) * .05;
+    const t = clamp(((y + (o.from || 0)) / (o.horizon || h) - .3) / .7, 0, 1), d = G0[y * w + x], k = clamp(t * (n - 1) + (d - .5) * 1.5, 0, n - 1.01); let c = stops[k | 0]; const e = d - (o.cover ?? .54) - (.5 - t) * .05;
     if (e > 0) { const l = d - G0[Math.max(0, y - 7) * w + (x + 8) % w], v = e < .02 ? 0 : l > .05 ? 3 : l > .012 ? 2 : l > -.03 ? 1 : 0; c = mix(c, o.cloud[v], e < .02 ? .3 : .62); }
     b.d[y * w + x] = c;
   } return calm(b, 2);

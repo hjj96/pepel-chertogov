@@ -20,13 +20,18 @@ function govern(raw) {
 function resize() {
   const box = document.getElementById('stage').getBoundingClientRect(), dpr = window.devicePixelRatio || 1, w = box.width * dpr, h = box.height * dpr; if (!w || !h) return;
   V.land = w / h > 1.12; let s = V.land ? Math.round(h / 246) : Math.round(w / (w / h < .78 ? 268 : 300)); s = Math.max(1, s, Math.ceil(w / 620));
-  V.s = s; V.q = Math.min(s, gov.top); V.w = Math.ceil(w / s); V.h = Math.ceil(h / s); V.css = s / dpr;
+  // На коротком экране округление до двух точек на клетку отрезало
+  // почти треть высоты сцены. Оставляем место и для конька, и для
+  // дороги. Шаг отрисовки остаётся целым, кнопки живут в координатах CSS.
+  const pitch = V.land && h / s < 236 ? Math.max(1, h / 236, w / 620) : s;
+  V.s = s; V.q = Math.min(s, gov.top); V.w = Math.ceil(w / pitch - 1e-8); V.h = Math.ceil(h / pitch - 1e-8); V.css = pitch / dpr;
   /* точка рисунка кнопок: целое число точек экрана, около 1,4 точки разметки; на узком и на низком экране мельче, на большом — крупнее */
   V.k = Math.max(1, Math.round((V.touch ? Math.min(box.width, box.height) >= 600 ? 1.6 : clamp(V.land ? box.height / 290 : box.width / 280, 1, 1.4) : box.height >= 860 && box.width > 900 ? 2 : 1.3) * dpr)) / dpr;
   const low = V.touch && !V.land ? 178 * V.k / V.css : 0; /* место под кнопки */
   V.gy = Math.round(V.land ? V.h * .7 : Math.min(V.h * .74, Math.max(V.h * .46, V.h - low - 14))); const sr = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sr')) || 0; V.padR = (Math.max(8, sr) + 4 + 77 * V.k) / V.css;
   /* лёжа камень владыки ложится между джойстиком и кувырком */ V.barL = V.touch && V.land ? Math.ceil((26 + 84 * V.k) / V.css) : 6; V.barR = V.touch && V.land ? Math.floor(V.w - (sr + 6 + 130 * V.k) / V.css) : V.w - 6;
   cv.width = V.w * V.q; cv.height = V.h * V.q; LM.width = V.w + 1; LM.height = V.h + 1; cv.style.width = V.w * V.css + 'px'; cv.style.height = V.h * V.css + 'px'; g.imageSmoothingEnabled = lg.imageSmoothingEnabled = false;
+  document.documentElement.style.setProperty('--caption-foot',Math.ceil(32*V.css)+'px');
   /* шрифт меню: целое число пикселей экрана на пиксель буквы */
   const root = document.documentElement.style; root.setProperty('--k', V.k); if (_slabs.z) buildSlabs(); { const low = Math.min(box.width, box.height) < 600; root.setProperty('--ic', (low ? 24 * Math.max(1, Math.round(1.6 * dpr)) / dpr : 48) + 'px'); root.setProperty('--rk', V.touch || box.height < 660 ? V.k : Math.max(2, V.k)); } root.setProperty('--f', Math.round(2 * dpr) / dpr * 10 + 'px'); root.setProperty('--cap', Math.max(1, Math.round(V.k * 1.16 * dpr) / dpr) * 10 + 'px');
   const v = new Buf(V.w, V.h); for (let y = 0; y < V.h; y++) for (let x = 0; x < V.w; x++) { const a = (x / V.w - .5) * 2, b = (y / V.gy - .55) * 1.25, d = Math.hypot(a * .92, Math.min(b, .5)) + (hash2(x, y, 1) - .5) * .05, k = clamp((d - .72) * 5 | 0, 0, 4); if (k) v.d[y * V.w + x] = rgb(5, 6, 5, k * 26); }
@@ -87,16 +92,25 @@ function drawFrame(dt) {
   /* небо и дали */
   const fog = (y, v, a) => { g.globalAlpha = a; const o = ((T * v + ex * .4) % 512 + 512) % 512; for (let x = -o; x < w; x += 512) g.drawImage(W.fog, farX(x), farY(y)); g.globalAlpha = 1; };
   const open = DEEP ? holesAt(cx, WORLD_UP - gy - ch, w, h) ? h : 0 : skyRows(cx, w) - (WORLD_UP - gy - ch); g.globalAlpha = 1; g.save(); if (open < h) { g.fillStyle = '#0d0e09'; g.fillRect(0, 0, w, h); g.beginPath(); g.rect(0, 0, w, Math.max(0, open)); g.clip(); }
-  if (open > 0 && DEEP) LAND.depths?.(ex, eh, w, h, gy, SX, SY); else if (open > 0) { g.fillStyle = '#343e41'; g.fillRect(0, 0, w, h); const so = (T * 1.6 + ex * .02) % 620, sky = i => { for (let x = -so; x < w; x += 620) g.drawImage(i, farX(x), farY(gy - 464 + eh * .03)); };
+  if (open > 0 && DEEP) LAND.depths?.(ex, eh, w, h, gy, SX, SY); else if (open > 0) { g.fillStyle = '#343e41'; g.fillRect(0, 0, w, h); const so = ((T * 1.6 + ex * .02) % 620 + 620) % 620;
+  const sky = i => {
+    const y = farY(gy - 464 + eh * .03);
+    const top = y > 0 && LAND.north && W.vault ? W.vault(i, Math.ceil(y)) : null;
+    for (let x = -so; x < w; x += 620) {
+      if (top) g.drawImage(top, farX(x), y - top.height);
+      g.drawImage(i, farX(x), y);
+    }
+  };
   sky(W.sky); if (dusk > .01) { g.globalAlpha = dusk; g.fillStyle = '#14161e'; g.fillRect(0, 0, w, h); sky(W.skyDusk); g.globalAlpha = 1; }
   /* бледное солнце за тучами; к вечеру — низкое и красное */
   if (!LAND.indoor) { g.globalCompositeOperation = 'lighter'; const a = 1 - smooth(dusk * 1.6), b = smooth(dusk * 1.7 - .5); if (a > .02) { g.globalAlpha = a * .85; g.drawImage(SPR.sun, farX(w * LAND.sun[0] - ex * .035) - 120, gy - Math.round(Math.min(292, gy * .84)) - 120); } if (b > .02) { g.globalAlpha = b * .8; g.drawImage(LAND.sunArt ? LAND.sunArt() : SPR.sunLow, farX(w * .5 - (ex - LAND.sun[1]) * .06) - 120, gy - 150 - 120); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; drawBolt(w, gy); drawFlock(w, gy, ex, dusk); }
+  LAND.skylight?.(ex,eh,w,gy);
   const lay = (c, p, off) => g.drawImage(c, farX(-ex * p), farY(gy - c.base + off + eh * p));
   const [d0, d1, d2, d3] = LAND.lays; lay(W.far, d0[0], d0[1]); lay(W.near, d1[0], d1[1]); lay(W.hill, d2[0], d2[1]);
   fog(gy - 78 + eh * .3, 5, .8); lay(W.mid, d3[0], d3[1]); LAND.far?.(ex, eh, w, gy);
   if (dusk < 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - dusk) * (.8 + .2 * Math.sin(T * .4)); for (const x of LAND.rays) g.drawImage(SPR.rays, farX(x - ex * .85), gy - 392); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
   drawTrees(X, Y, w, true); drawStag(X, Y, w); fog(gy - 60 + eh * .7, -7, .55);
-  g.fillStyle = '#0d0e09'; g.fillRect(0, gy + ch + 4, w, h); drawGorge(X, Y, w, h); drawTrees(X, Y, w, false); }
+  g.fillStyle = '#0d0e09'; g.fillRect(0, gy + ch + (LAND.soilDepth ?? 4), w, h); drawGorge(X, Y, w, h); drawTrees(X, Y, w, false); }
   g.restore();
   g.drawImage(W.back, cx, 0, w, W.back.height, 0, gy + ch - WORLD_UP, w, W.back.height); LAND.back?.(X, Y, w, dt, SX, SY); drawBushes(X, Y, w); drawRavens(X, Y, w, SX, SY); if (!DEEP) fog(gy + eh - heightAt(clamp(cam.x, 0, LEVEL_W - 1)) - 58, 8, .5 - dusk * .2); /* дымка отделяет бойцов от леса за спиной */ drawFace(X, Y, w); drawProps(X, Y, w, 0, dt); drawTufts(0, X, Y, w); drawRigs(X, Y, w); drawProps(X, Y, w, 1, dt); drawShafts(X, w, gy, ch); drawRain(w, h, ex, false);
 
@@ -110,7 +124,10 @@ function drawFrame(dt) {
 
   /* куклы */
   const show = a => {
+    if (a.saga && sagaLordArt(a)) return true;
     const j = G.stop > 0 && a === G.jit && !G.calm ? (T * 60 | 0) % 2 ? 2 : -1 : 0, x = SX(a.x) + j; if (x < -170 || x > w + 170 || DEEP && (SY(a.y) < -60 || SY(a.y) > h + 130)) return false; a.draw ? a.draw() : heroPose();
+    if(a===P)LAND.heroBack?.(SX,SY,j);
+    if(a.torchLight&&a.tip)a.torchLight.x+=j;
     const cv = a.cv, F = a.face < 0 ? -1 : 1, dim = a.fade !== undefined && a.fade < 1; if (dim) g.globalAlpha = Math.max(.04, a.fade); const low = a.brim !== undefined ? Y(a.brim) : a.sink > 0 ? Y(DEEP && a.floor ? a.floor(a.x) : ground(a.x)) + 1 : 0; /* brim — ниже этой строки фигуры не видно: дно омута */ if (low) { g.save(); g.beginPath(); g.rect(0, 0, w, low); g.clip(); } const rx = a.rx, ry = a.ry, put = (c, x, y, r, n) => { g.save(); g.translate(x + j, y); g.scale(F, 1); g.drawImage(c, 0, r, c.width, n, 0, r, c.width, n); g.restore(); };
     /* ступни стоят на клетках мира, всё выше плывёт вместе с телом */
     const n = a.cut ? a.oy + a.cut : cv.height; if (n < cv.height) { const r = a.lowY + a.cut - 1; put(a.lowCv, X(a.x) - a.ox * F, Y(a.y) - a.lowY, r, a.lowCv.height - r); } put(cv, SX(a.x - rx * F), SY(a.y + (a.lag || 0) + (a.sink || 0) - ry), 0, n); if (low) g.restore(); if (dim) g.globalAlpha = 1; return true;
@@ -119,7 +136,8 @@ function drawFrame(dt) {
   drawSpots(X, Y); drawBits(X, Y, true); drawThings(X, Y, shadow, dt);
   drawStake(X, Y); for (const n of NPCS) { const x = X(n.x); if (n.gone || x < -80 || x > w + 80 || DEEP && (Y(n.y) < -60 || Y(n.y) > h + 130)) continue; if (n.seat) n.seat(X, Y, dt); else { shadow(n.x - (n.sits ? 3 : 0), n.y, n.sits ? 18 : 12); if (n.sits) g.drawImage(LOG, x - 21, Y(n.y) - 11); } show(n); }
   const order = G.foes.slice().sort((a, b) => (b.rear ? 1 : 0) - (a.rear ? 1 : 0) || (b.boss ? 1 : 0) - (a.boss ? 1 : 0) || (a.state === 'sleep' ? -1 : 0)); const vis = [], over = P.state === 'riposte' && P.stage === 1 && P.target && P.target.state === 'impaled' ? P.target : null;
-  const foe = f => { if (f.apart) { vis.push(f); return; } if (X(f.x) > -170 && X(f.x) < w + 170) { if (!f.dead && !(f.sink > 20) && !(f.crum >= 1)) shadow(f.x, f.floor ? f.floor(f.x) : ground(f.x), (f.shade || (f.boss ? 34 : f.state === 'down' ? 17 : f.r + 4)) * (f.lift ? .7 : 1) * (f.fade ?? 1)); f.behind?.(X, Y); if (show(f)) vis.push(f); } };
+  northSigns(X,Y,w);
+  const foe = f => { if (f.rye && ryeHidden(f)) return; if (f.apart) { vis.push(f); return; } if (X(f.x) > -170 && X(f.x) < w + 170) { if (!f.mirage && !f.dead && !(f.sink > 20) && !(f.crum >= 1)) shadow(f.x, f.floor ? f.floor(f.x) : ground(f.x), (f.shade || (f.boss ? 34 : f.state === 'down' ? 17 : f.r + 4)) * (f.lift ? .7 : 1) * (f.fade ?? 1)); f.behind?.(X, Y); if (show(f)) vis.push(f); } };
   for (const f of order) if (f !== over && !f.fore) foe(f);
   if (!P.spiked && !inPit(P.x) && P.state !== 'ladder' && P.state !== 'ride') shadow(P.x, floorY(P.x), P.state === 'downed' || P.state === 'die' ? 15 : P.air ? 7 : 10); drawFx('back', SX, SY, X, Y); drawGhosts(SX, SY); show(P); trailShot(dt); if (over) foe(over); /* клинок уходит в тело, наружу торчит остриё */
   drawBits(SX, SY, false);
@@ -137,15 +155,19 @@ function drawFrame(dt) {
   if (DEEP) LAND.fore?.(ex, eh, w, h, gy); else { const o = ((ex * 1.25) % 720 + 720) % 720, mid = ex + V.w / 2, br = Math.max(smooth((ex + w * .6 - BRIDGE.x0) / 90) * smooth((BRIDGE.x1 - ex - w * .4) / 90), ...PITS.map(p => 1 - smooth((Math.abs(mid - (p.x0 + p.x1) / 2) - 90) / 130))), y = farY(gy + (V.h - gy) * .36 + eh * .35 + br * (V.land ? 34 : 22)); drawFore(false, ex, w, y); const st = LAND.dark(mid); for (let x = -o; x < w; x += 720) { if (st < 1) g.drawImage(W.dark, farX(x), y); if (st > 0) { g.globalAlpha = st; g.drawImage(W.dark2, farX(x), y); g.globalAlpha = 1; } } g.fillStyle = '#0d0f08'; g.fillRect(0, y + 170, w, h); drawFore(true, ex, w, y); }
 
   /* карта света */
+  const heroLightIndex = lights.length;
   addLight(P.x, P.y - 22, 70, '#c9c4b0', .3 + dusk * .2, 0);
   for (const f of vis) if (f.boss && f.heartAt && f.heart > 0) addLight(f.wx(f.heartAt[0]), f.wy(f.heartAt[1]), 60 + f.heart * 40, f.hot ? '#ff7a2a' : '#c8703a', f.heart, .22);
   for (const f of vis) { const q = f.glim && f.glim(); if (q) addLight(...q); }
-  for (const f of vis) if (f.lamp && !f.dead) addLight(f.x, f.y, 62, f.lamp, .95 * (f.fade ?? 1), .34); else if (f.type === 'torcher' && f.tip && !(f.dead && f.t > 1)) addLight(f.wx(f.tip[0]), f.wy(f.tip[1]), 78, '#ff9d4c', .95 + Math.sin(T * 11 + f.home) * .07, .3);
+  for (const f of vis) if (f.lamp && !f.dead) addLight(f.x, f.y, 62, f.lamp, .95 * (f.fade ?? 1), .34); else if (f.type === 'torcher' && f.tip && !(f.dead && f.t > 1)) {
+    if(f.torchLight&&f.apart)continue;
+    addLight(f.torchLight?.x??f.wx(f.tip[0]),f.torchLight?.y??f.wy(f.tip[1]),78,'#ff9d4c',.95+Math.sin(T*11+f.home)*.07,.3);
+  }
   for (const v of G.waves) if (v.hot) addLight(v.x, ground(v.x) - 8, 54, v.cold ? '#7ad0ff' : '#ff7a2a', .9, .3);
   /* вспышки рядом не складываются в белое пятно: третья в одном месте почти не добавляет света */
   for (const [i, l] of G.lamps.entries()) { let s = 0; for (let j = 0; j < i; j++) if (Math.abs(G.lamps[j].x - l.x) < 70) s += G.lamps[j].k; l.k = 1.1 * (1 - l.t / l.d) * (G.calm ? .4 : 1); addLight(l.x, l.y, l.r, l.c, l.k * clamp(2 - s, .1, 1), .36); }
   drawFlies(SX, SY, w); lg.globalCompositeOperation = 'source-over'; lg.globalAlpha = 1; gradeLight(w, h, cx, gy + ch); lg.globalCompositeOperation = 'lighter';
-  if (DEEP) { shadeRooms(X, Y, w, h); LAND.beam?.(lg, X, Y, w, h); }
+  if (DEEP) { shadeRooms(X, Y, w, h, lights[heroLightIndex]); LAND.beam?.(lg, X, Y, w, h); }
   for (const l of lights) { const s = lightSprite(l.r, l.color); lg.globalAlpha = clamp(l.a * (.3 + air.dark * .42), 0, 1); lg.drawImage(s, X(l.x) - l.r, Y(l.y) - l.r); }
   g.globalCompositeOperation = 'multiply'; g.drawImage(LM, 0, 0); if (G.dusk) drawDusk(w, h); g.globalCompositeOperation = 'lighter'; sunGlow(w, h, gy);
   for (const l of lights) if (l.glow) { g.globalAlpha = l.glow * l.a * (.55 + air.dark * .5); g.drawImage(lightSprite(l.r, l.color), SX(l.x) - l.r, SY(l.y) - l.r); }
@@ -177,6 +199,7 @@ function rockSprite(k) { return _rocks[k] || (_rocks[k] = (() => { const b = new
 function chestSprite(k, gold) { const key = k * 2 + (gold ? 1 : 0); let c = _chest.get(key); if (!c) { const b = new Buf(36, 36); drawChest(b, 18, 33, k / 8, gold); b.outline(EDGE); c = b.canvas(); _chest.set(key, c); } return c; }
 function drawThings(X, Y, shadow, dt) {
   const w = V.w, seen = x => X(x) > -60 && X(x) < w + 60;
+  if (LAND.north && LAND.runtime) northCaches(X, Y, w);
   for (const c of G.chests) if (seen(c.x)) { const y = yOf(c), gold = P.chest === c && P.state === 'open' && !P.got; shadow(c.x, y, 17); g.drawImage(chestSprite(Math.round(c.k * 8), gold), X(c.x) - 18, Y(y) - 33); if (gold && c.k > .2) addLight(c.x, y - 18, 64, '#ffc85a', c.k, .4); }
   for (const l of G.loot) if (seen(l.x)) { const y = yOf(l) - 9 - Math.sin(Math.min(1, l.t / .45) * Math.PI) * 20, b = PX(Math.sin(G.t * 3 + l.x) * 1.4), x0 = X(l.x), y0 = PX(y - yOf(l)) + Y(yOf(l)) + b, k = Math.sin(G.t * 5 + l.x) > 0 ? 1 : 0; g.fillStyle = '#ffd975'; g.fillRect(x0 - 3 - k, y0, 7 + k * 2, 1); g.fillRect(x0, y0 - 5 - k, 1, 10 + k * 2); g.fillRect(x0 - 1, y0 - 2, 3, 5); g.fillStyle = '#fff8df'; g.fillRect(x0 - 1, y0 - 1, 3, 3); addLight(l.x, y, 40, '#ffe2a0', .8, .42); }
   for (const q of G.patches) if (seen(q.x)) { const a = clamp((2.6 - q.t) * 2.4, 0, 1), y = Y(q.h ? -q.h : bed(q.x)); g.globalAlpha = a; for (const o of q.slim ? [0] : [-13, 12, 0]) fireSm.put(X(q.x + o), y + 2, q.x + o, o ? .72 : 1); g.globalAlpha = 1; addLight(q.x, (q.h ? -q.h : ground(q.x)) - 10, q.dim ? 66 : 88, '#ff8a3a', q.dim ? a * .7 : a, q.dim ? .1 : .3); }
@@ -229,7 +252,11 @@ function drawLesson(X, Y) {
 function drawFloats(X, Y) { for (const f of G.floats) { const s = String(f.s), w = textWidth(s) >> 1, at = X(f.x); if (at < -6 || at > V.w + 6) continue; const up = Math.round((1 - easeOut(clamp(f.t * 9, 0, 1))) * 5); drawText(g, s, clamp(at, w + 4, V.w - w - 4), Math.max(4, Y(f.y) + up), f.c, .5, INK, clamp(Math.min(f.t * 14, (1.1 - f.t) * 3), 0, 1)); } }
 /* что сделает кнопка действия. На телефоне это пишет сама кнопка */
 function drawPrompt(X, Y) {
-  const q = G.prompt; if (!q || V.touch || G.mode !== 'play' || P.state !== 'move' || G.lesson) return; const k = I.pad ? 'A' : 'E', wide = (k, s) => textWidth(k) + textWidth(s) + 20, w = wide(k, q.s), w2 = q.alt ? wide('W', q.alt) + 4 : 0, x = clamp(X(q.x) - (w + w2 >> 1), 4, V.w - w - w2 - 4), y = Math.min(V.h - 20, Y(P.y) + 11); if (q.alt) promptBox(x, y, w2 - 4, I.pad ? '' : 'W', q.alt); promptBox(x + w2, y, w, k, q.s);
+  const q = G.prompt; if (!q || V.touch || G.mode !== 'play' || P.state !== 'move' || G.lesson) return; const k = I.pad ? 'A' : 'E', wide = (k, s) => textWidth(k) + textWidth(s) + 20, w = wide(k, q.s), w2 = q.alt ? wide('W', q.alt) + 4 : 0;
+  const y = Math.min(V.h - 20, Y(P.y) + 11, LAND.runtime?.promptCap ?? Infinity);
+  const left = LAND.north && y + 16 > V.h - 43 ? sagaCellEdge() : 4;
+  const last = V.w - w - w2 - 4, x = clamp(X(q.x) - (w + w2 >> 1), Math.min(left, last), last);
+  if (q.alt) promptBox(x, y, w2 - 4, I.pad ? '' : 'W', q.alt); promptBox(x + w2, y, w, k, q.s);
 }
 /* рамка с клавишей и словом; пустая клавиша — стрелка вверх на геймпаде */
 function promptBox(x, y, w, k, s) {
@@ -251,6 +278,7 @@ function drawBall(c, x0, y0) {
 }
 function drawBursts(X, Y) {
   for (const c of G.bursts) {
+    if (c.contact) { drawSteelMark(c,X(c.x),Y(c.y)); continue; }
     if (c.steel) { drawSteel(c, X(c.x), Y(c.y)); continue; } const u = c.n / 9, x0 = X(c.x), y0 = Y(c.y), k = c.k, H = c.c; if (c.max) drawBall(c, x0, y0); if (u >= 1) continue;
     if (c.n < 2.2 && !G.calm) { g.fillStyle = H[0]; const r = Math.round((c.n < 1 ? 5 : 3) * k); for (let j = -r; j <= r; j++) { const w = Math.round(Math.sqrt(r * r - j * j)); g.fillRect(x0 - w, y0 + j, w * 2 + 1, 1); } }
     for (let i = 0; i < 9; i++) { const h = hash2(i, c.seed, 3), an = c.a * .55 + (i / 8 - .5) * 2.5 + (h - .5) * .3, a0 = (4 + easeOut(u * 1.3) * 22 * (.55 + h * .7)) * k, len = 13 * (.5 + h) * (1 - u) * (1 - u) * k; if (len < 1) continue; const cs = Math.cos(an) * c.dir, sn = Math.sin(an); g.fillStyle = H[u < .3 ? 0 : u < .6 ? 1 : 2]; for (let q = 0; q < len; q++) { const w = u < .3 && q < len * .45 ? 2 : 1; g.fillRect(Math.round(x0 + cs * (a0 + q)), Math.round(y0 + sn * (a0 + q)), w, w); } }
@@ -267,6 +295,12 @@ function drawLabels(X, Y, vis) {
   const put = [];
   for (const f of G.foes) {
     if (f.boss || !vis.includes(f) || f.dead && f.t > .6 || (!f.aware || f.noname) && f.bar <= 0 || Math.abs(P.x - f.x) > 190) { f.up = undefined; continue; }
+    // У Кормчего есть камень с уроном, стихиями и стойкой. Над
+    // фигурой оставляем только отсчёт до конца оглушения.
+    if (f.northKind === 'drowned' && (f.dead || f.shownBar())) {
+      if (!f.dead && f.state === 'stun') leanRow(f, X(f.x), Y(f.y) - 52, 40);
+      continue;
+    }
     const bar = f.bar > 0, x = X(f.x), bw = f.huge ? 72 : f.hpMax > 110 ? 40 : 28, hw = Math.max(textWidth(nameOf(f)), bw) / 2 + 2, base = headOf(f) + rn(-(f.lift || 0)); let up = 0;
     for (let k = 0; k < 4; k++) { const q = put.find(o => Math.abs(o.x - x) < o.hw + hw && Math.abs(o.at - base - up) < 16); if (!q) break; up = q.at + 16 - base; }
     f.up = f.up === undefined ? up : Math.abs(up - f.up) < .6 ? up : lerp(f.up, up, .25); put.push({ x, hw, at: base + up }); const y = Y(f.y) - headOf(f) - PX(f.up);
@@ -320,25 +354,34 @@ function icon(id) { let c = _icons.get(id); if (!c) { let b = new Buf(24, 24); i
 /* ---------- интерфейс ---------- */
 /* строка управления рвётся только между подсказками */
 function hintLines(max) {
-  const s = I.pad ? ['Стик — шаг', 'RB удар', 'RT тяжёлый', gunOn() ? 'LB выстрел' : 'LB щит', 'B кувырок', 'X рог', 'A действие, прыжок'] : ['A D — шаг', 'W прыжок', 'J удар', 'K тяжёлый', gunOn() ? 'L выстрел' : 'L щит', 'Пробел кувырок', 'Q рог', 'E действие'];
+  const s = disarmed() ? (I.pad ? ['Стик — шаг', 'B кувырок', 'X рог', 'A действие, прыжок'] : ['A D — шаг', 'W прыжок', 'Пробел кувырок', 'Q рог', 'E действие'])
+    : I.pad ? ['Стик — шаг', 'RB удар', 'RT тяжёлый', gunOn() ? 'LB выстрел' : 'LB щит', 'B кувырок', 'X рог', 'A действие, прыжок'] : ['A D — шаг', 'W прыжок', 'J удар', 'K тяжёлый', gunOn() ? 'L выстрел' : 'L щит', 'Пробел кувырок', 'Q рог', 'E действие'];
   if (hasCells()) s.push(...I.pad ? ['Y припас', '↑ оружие', 'VIEW снаряжение'] : ['R припас', 'G оружие', 'I снаряжение']);
   const L = ['']; for (const q of s) { const t = L[L.length - 1] ? L[L.length - 1] + ' · ' + q : q; if (textWidth(t) > max && L[L.length - 1]) L.push(q); else L[L.length - 1] = t; } return L;
 }
 /* ячейки под рукой: оружие и припас. На телефоне их роль играют кнопки */
-const hasCells = () => BAG.arms.length > 1 || Object.values(BAG.goods).some(n => n > 0) || Object.values(BAG.gear).some(a => a.length > 1);
+const hasCells = () => !disarmed() && (BAG.arms.length > 1 || Object.values(BAG.goods).some(n => n > 0) || Object.values(BAG.gear).some(a => a.length > 1));
 /* карточка находки: что это и зачем */
 function drawCard(dt) {
   const c = G.cards[0]; if (!c) return; const it = thing(c.id), small = !!GOODS[c.id] && G.seen[c.id], dur = small ? 1.9 : 4.8; c.t += dt; if (c.t > dur || G.cards.length > 1 && c.t > dur * .55) { if (GOODS[c.id]) G.seen[c.id] = 1; G.cards.shift(); return; }
-  const x0 = V.land ? 12 + (HS.S ? HS.S.w : 0) : 9, x1 = V.land ? V.w - V.padR - 54 : V.w - 9, name = it.name + (c.n > 1 ? ' × ' + c.n : ''), most = Math.min(x1 - x0, 232), hd = wrapText(name, most - 42), ls = small ? [] : wrapText(it.what, most - 42), w = Math.min(most, Math.max(...hd.map(textWidth), ...ls.map(textWidth)) + 42), dy = (hd.length - 1) * 11, h = Math.max(32, 21 + ls.length * 11 + dy), a = clamp(Math.min(c.t * 7, (dur - c.t) * 5), 0, 1), x = Math.round(clamp((V.w - w) / 2, x0, Math.max(x0, x1 - w))), y = (V.land ? 6 : Math.max(58, HS.low + (G.shelf ? 28 : 14)) + (BS.b ? LORDH + 6 : 0)) - Math.round((1 - easeOut(clamp(c.t * 5, 0, 1))) * 8);
+  const x0 = V.land ? 12 + (HS.S ? HS.S.w : 0) : 9, x1 = V.land ? V.w - V.padR - 54 : V.w - 9;
+  if (LAND.north && V.land && (x1 - x0 < 178 || LAND.id === 'pass' && LAND.runtime?.chill >= .09)) return sagaSideCard(c,it,small,dur);
+  const name = it.name + (c.n > 1 ? ' × ' + c.n : ''), most = Math.min(x1 - x0, 232), hd = wrapText(name, most - 42), ls = small ? [] : wrapText(it.what, most - 42), w = Math.min(most, Math.max(...hd.map(textWidth), ...ls.map(textWidth)) + 42), dy = (hd.length - 1) * 11, h = Math.max(32, 21 + ls.length * 11 + dy), a = clamp(Math.min(c.t * 7, (dur - c.t) * 5), 0, 1), x = Math.round(clamp((V.w - w) / 2, x0, Math.max(x0, x1 - w))), y = (V.land ? 6 : Math.max(58, HS.low + (G.shelf ? 28 : 14)) + (BS.b ? LORDH + 6 : 0)) - Math.round((1 - easeOut(clamp(c.t * 5, 0, 1))) * 8);
   g.globalAlpha = a; plaque(x, y, w, h, 'bronze'); g.drawImage(icon(c.id), x + 5, y + 4); hd.forEach((l, i) => drawText(g, l, x + 35, y + 4 + i * 11, hex('#ffd975'))); ls.forEach((l, i) => drawText(g, l, x + 35, y + 16 + dy + i * 11, CREAM)); g.globalAlpha = 1;
 }
 function drawHud(dt) {
-  if (G.mode === 'end') return; drawHeroStone(5, 5, dt); if (!G.fall) { G.shelf = drawShelf(9, HS.low + 2, dt);
+  if (G.mode === 'end') return;
+  const lift=LAND.hudRise?.()||0;
+  if(lift){g.save();g.translate(0,-lift);}
+  drawHeroStone(5, 5, dt); if (!G.fall) { G.shelf = drawShelf(9, HS.low + 2, dt);
   drawCells(); drawCard(dt);
   /* счёт углей: рядом с сумкой, а на узком экране под ней */
-  if (V.land) drawPurse(V.w - 5 - V.padR, 8, dt); else drawPurse(V.w - 8, Math.ceil((12 + 38 * V.k) / V.css), dt); }
-  /* хозяин места — или тот, кто хозяином себя считает */ const b = G.foes.find(f => f.boss && G.inBoss || f.mini && f.shownBar()); if (b && (b.shownBar ? b.shownBar() : !['statue', 'wake'].includes(b.state) && !(b.dead && b.t > 2.4))) drawLordStone(b, dt); else BS.b = null;
-  if (G.hint > 0 && !V.touch && !G.inBoss && !BS.b) { G.hint -= 1 / 60; const ls = hintLines(V.w - (hasCells() ? 150 : 30)); g.globalAlpha = clamp(G.hint, 0, 1); ls.forEach((l, i) => drawText(g, l, V.w / 2, V.h - 6 - (ls.length - i) * 12, CREAM, .5)); g.globalAlpha = 1; }
+  if (V.land) drawPurse(V.w - 5 - V.padR, 8, dt); else drawPurse(V.w - 8, Math.ceil((12 + 38 * V.k) / V.css), dt); northCompass(); }
+  if(lift)g.restore();
+  /* хозяин места — или тот, кто хозяином себя считает */
+  if (G.inBoss && LAND.id === 'twins') { twinsStones(dt); return; }
+  const b = G.foes.find(f => f.boss && !f.dead && G.inBoss || f.mini && f.shownBar?.()); if (b && (b.shownBar ? b.shownBar() : !['statue', 'wake'].includes(b.state) && !(b.dead && b.t > 2.4))) drawLordStone(b, dt); else BS.b = null;
+  if (G.hint > 0 && !V.touch && !G.inBoss && !BS.b && !(LAND.runtime?.legendT>0)) { G.hint -= 1 / 60; const ls = hintLines(V.w - (hasCells() ? 150 : 30)); g.globalAlpha = clamp(G.hint, 0, 1); ls.forEach((l, i) => drawText(g, l, V.w / 2, V.h - 6 - (ls.length - i) * 12, CREAM, .5)); g.globalAlpha = 1; }
 }
 function drawBanner(dt) {
   const b = G.banner; b.t += dt; const a = clamp(Math.min(b.t * 2.2, (b.dur - b.t) * 1.6), 0, 1); if (b.t >= b.dur) { G.banner = null; return; }

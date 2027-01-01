@@ -138,6 +138,8 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
   #touch #btns span{display:none}
   #pad{height:70%;width:40%}#ring{opacity:.62}
   #acts{left:50%;bottom:44px;transform:translateX(-50%);max-width:44%;justify-items:center}#t-use,#t-alt{text-align:center}
+  #acts.north{bottom:max(44px,var(--caption-foot,44px));grid-auto-flow:column}
+  #acts.north button{min-height:44px;padding:5px 12px 7px}
   #title{padding-bottom:14px;gap:10px}
 }
 @media (max-height:720px){.panel{padding-block:12px}}
@@ -200,25 +202,27 @@ dt{color:var(--ember)}dd{margin:0;color:var(--dim)}#end dd{white-space:nowrap}
   #rest.wide :is(h2,.cost,#stats,#rune-say){grid-column:1}#rest.wide #stats{grid-row:3;align-content:center}#rest.wide #rune-say{grid-row:4;align-self:center}#rest.wide .ways{grid-column:2;grid-row:1/4;align-content:start;min-height:0;overflow:auto;padding:2px;scrollbar-width:thin}#rest.wide .pair{grid-column:2;grid-row:4}
 }
 @media (min-width:820px) and (min-height:461px){#rest.wide .panel{width:min(100%,872px)}}
-/* карта на широком экране: лист слева, земли и счёт справа, «Вернуться» в одном ряду с вкладками */
-@media (min-width:640px),(min-width:540px) and (max-height:460px){
-  #bag.map .panel{width:min(100%,780px);grid-template-columns:minmax(0,320px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}#bag.map h2{position:absolute;clip-path:inset(50%)}
-  #bag.map .tabs{grid-column:1;grid-row:1}#bag.map #b-bag{grid-column:2;grid-row:1;position:static;min-height:44px;justify-self:end;padding:6px 20px;box-shadow:none}
-  #bag.map .atlas{grid-column:1/3;grid-row:2;grid-template-columns:minmax(0,1fr) 194px;grid-template-rows:auto minmax(0,1fr);gap:8px 12px;min-height:0}
-  #bag.map .leaf{grid-row:1/3;align-self:center}#bag.map #lands{flex-direction:column;flex-wrap:nowrap;gap:6px}#bag.map #lands button{flex:none}#bag.map #where{min-height:0;overflow:auto;scrollbar-width:thin}#bag.map #where .nums{flex-direction:column}
-}
-/* телефон лёжа: земли в ряд под листом, счёт справа */
-@media (min-width:540px) and (max-height:460px){
-  #bag.map .atlas{grid-template-rows:auto auto;align-content:center;gap:8px 14px}#bag.map .leaf{grid-column:1;grid-row:1}#bag.map #lands{grid-column:1;grid-row:2;flex-direction:row;flex-wrap:wrap}#bag.map #lands button{flex:1 1 auto}#bag.map #where{grid-column:2;grid-row:1/3;align-self:center;max-height:100%}
-}
-@media (max-width:339px){#lands button{font-size:.9em;padding:6px 1px}}
-@media (min-width:540px) and (max-height:340px){#bag.map .atlas{grid-template-rows:minmax(0,1fr) auto;gap:5px 12px}#bag.map #lands{gap:4px}#bag.map .leaf{min-height:0;align-self:stretch;overflow-y:hidden;display:flex;align-items:flex-end}#bag.map #chart{flex:none}}
-@media (min-width:1000px) and (min-height:560px){#bag.map .panel{width:min(100%,1160px)}#bag.map .atlas{grid-template-columns:minmax(0,1fr) 194px}}
 /* ночь падения: сумки, рога и припасов ещё нет */
 #b-skip{display:none}.night #b-skip{display:block}.night :is(#b-gear,#t-item,#btns [data-a=heal],#b-reset,#pause .open-bag){display:none!important}
+.in-cell :is(#b-gear,#t-item,#btns [data-a=light],#btns [data-a=heavy],#btns [data-a=block],#pause .open-bag){display:none!important}
 .scene #touch{opacity:0;pointer-events:none}.scene #b-pause{opacity:.4}
 /* приём оружия: строка под героем; на лежачем телефоне — только знак и имя */
 .show.arms{grid-template-rows:repeat(3,max-content)}
 @media (min-width:640px) and (min-height:461px){.show.arms #doll{height:184px}.show.arms #about{min-height:0}}
 @media (min-width:760px) and (max-height:460px){.show.arms #doll{height:156px}}
 @media (min-width:540px) and (max-height:460px){.show.arms{grid-template-rows:max-content 1fr}.show.arms #about{grid-row:1/3}#sum.art{grid-column:1;grid-row:2;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.05}#sum.art canvas{width:42px;height:42px}#sum.art .say{display:none}}
+
+/* Выбор оружия во дворе. На телефоне полоса ложится между большими пальцами. */
+#steel-yard{position:absolute;top:max(9px,env(safe-area-inset-top));left:53%;transform:translateX(-50%);display:grid;grid-template-columns:1fr 24% 25%;gap:3px;width:min(470px,49%);font-size:clamp(14px,2.1vw,21px)}
+#steel-yard select,#steel-yard button{font:inherit;line-height:1.15;height:clamp(38px,6vh,48px);min-height:0;cursor:pointer;margin:0;padding:2px 6px}
+#steel-yard select{color:#ffe7ac;background:#201b12;border:2px solid #aa854d;box-shadow:0 0 0 2px #0f0f09,inset 0 -3px #100f09;border-radius:1px;text-overflow:ellipsis}
+#steel-yard select:focus-visible{outline:2px solid var(--ember)}
+#steel-yard button{color:#fae3b2}
+#steel-yard small{grid-column:1/-1;justify-self:center;margin-top:3px;padding:2px 8px;background:#0d0f08d9;text-align:center;white-space:pre-wrap;color:var(--ink);font-size:clamp(13px,1.35vw,17px)}
+#steel-yard.touch small{display:none}
+@media (orientation:landscape) and (max-width:1080px),(pointer:coarse) and (orientation:landscape){
+ #steel-yard{top:auto;bottom:max(12px,env(safe-area-inset-bottom));left:48%;width:min(490px,50%)}
+ #steel-yard:not(.touch) small{display:none}
+}
+@media (max-width:740px){#steel-yard{width:53%}#steel-yard select{padding-inline:1px}}
+@media (orientation:portrait){#steel-yard{width:94%;left:50%;top:max(84px,11vh)}}

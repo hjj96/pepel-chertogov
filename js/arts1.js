@@ -79,7 +79,7 @@ ARTS.spear = {
     if (n > q.n && q.n < q.max) {
       q.n++; const i = q.n - 1, a = S.fan[i % 12], h = { k: 1, reach: 74, back: 2, cut: a, own: 1, vol: .45 }; q.mark = 1; snd('thrust', undefined, .75); FX.dust(P.x - F * 10, 1, 3, 18);
       const L = inFront(8, 72); smite(P.x + F * 8, P.x + F * 74, P.y - 40, P.y - 2, F, .8, q.swept || (q.swept = new Set()));
-      for (const f of L) { const r = land(f, this, h); if (r !== 'hit' && r !== 'kill') continue; if (q.n % 3 !== 1 && r === 'hit') f.flash = 0; /* частые уколы не мигают белым */ if (!f.boss) f.vx = F * 26; const x = f.x - F * f.r * .4, y = P.y - 22 + Math.sin(a * RAD) * 34; slashAt(x, y, a * RAD * F, 15, 1.2, 'steel', { d: .16 }); FX.gash(x, y, F, a, f.gore, .7); freeze(.016); kick(F * 1.4); q.got = 1; }
+      for (const f of L) { const r = land(f, this, h); if (r !== 'hit' && r !== 'kill') continue; if (q.n % 3 !== 1 && r === 'hit') f.flash = 0; /* частые уколы не мигают белым */ if (!f.boss) f.vx = F * 26; const x = f.x - F * f.r * .4, y = P.y - 22 + Math.sin(a * RAD) * 34; slashAt(x, y, a * RAD * F, 15, 1.2, 'steel', { d: .16 }); if (steelSurface(f, r) === 'flesh') FX.gash(x, y, F, a, f.gore, .7); freeze(.016); kick(F * 1.4); q.got = 1; }
       if (q.n === q.max && q.max < 13 && I.down.heavy && P.st > 7) { q.max++; P.st -= 6; P.stLock = .5; }
     }
     if (q.n < q.max) { const r = roomTo(40); P.vx = F * Math.min(r > 6 ? 64 : 0, r / dt); return; }
@@ -162,6 +162,7 @@ function paintBreath(b, t, far, tail, k, pal = Fire.pal) {
 }
 ANIM.arBreath = [[0, P_IDLE], K(.09, { ln: -3, hx: -2, hy: 3.4, tw: -.6, ax: -3, ay: 2, ab: 6, wa: -14, bx: 13, by: 3, bb: 3, sf: .8, f1x: 8, f2x: -9, nod: 2 }, easeOut), K(.13, { ln: -4, hx: -2, hy: 4, tw: -.4, ax: 1, ay: 1, ab: 6, wa: -22, bx: 13, by: 2, bb: 3, sf: .8, f1x: 9, f2x: -9, nod: 2 }), K(.21, { ln: -8, hx: -4, hy: 4.6, tw: -1, hdx: -1, ax: -11, ay: -3, ab: 6, wa: -36, bx: 12, by: 5, bb: 4, sf: .7, f1x: 9, f1y: -3, f2x: -11, nod: -8 }, easeOut), K(.275, { ln: 12, hx: 5, hy: 6.4, tw: 1, hdx: 3, ax: 17, ay: 3, ab: 2, wa: 6, bx: -11, by: 5, bb: 4, f1x: 17, f2x: -15, f2p: -.6, nod: -4 }, whip), K(.6, { ln: 9, hx: 3, hy: 6, tw: 1, hdx: 3, ax: 17, ay: 1, ab: 2, wa: -4, bx: -12, by: 6, bb: 4, f1x: 17, f2x: -15, f2p: -.5, nod: -6 }), K(1, { ln: 6, hx: 2, hy: 5.4, tw: 1, hdx: 2, ax: 16, ay: -2, ab: 2, wa: -13, bx: -11, by: 6, bb: 4, f1x: 17, f2x: -14, f2p: -.5, nod: -7 }), K(1.1, { ln: 4, hx: 2, hy: 4, tw: .6, ax: 13, ay: 6, ab: 4, wa: 16, bx: -4, by: 7, f1x: 14, f2x: -10 }), [1.34, P_IDLE]];
 ARTS.brand = {
+  element: 'fire',
   name: 'Дыхание углей', what: 'Пламя срывается с клинка. Щит от него не спасёт.', st: 20, dur: 1.34, out: 1.12, next: 'atk2', dmg: 8, poise: 9, w: 1, cut: -10, art: true, over: true, burns: 2.6, light: '#ff9a40', firm: [.2, 1.05],
   go(t, dt, dir, q) {
     const B = BREATH, F = P.face; P.vx *= Math.exp(-12 * dt); if (Math.abs(dir) > .5 && t < .12) P.face = Math.sign(dir);
@@ -176,7 +177,7 @@ ARTS.brand = {
     /* касания волнами */
     if (t >= B.t0 + .06 + q.n * .115 && t < B.t1 + .02) {
       q.n++; const L = inFront(16, far + 26, 56, 10); smite(x0, x0 + F * far, y - 24, P.y - 2, F, .9, q.swept || (q.swept = new Set()), { fire: true });
-      for (const f of L) { const r = land(f, this, { cut: -8, own: 1, vol: .3 }); if (r !== 'hit' && r !== 'kill') continue; if (r === 'hit') f.flash = 0; if (!f.boss && !f.heavyBody) f.vx = F * 46; q.got = 1; FX.embers(f.x, f.y - (f.mid || 22), 5, 60); snd('sizzle', f.x, .25); }
+      for (const f of L) { const r = land(f, this, { shot: true, cut: -8, own: 1, vol: .3 }); if (r !== 'hit' && r !== 'kill') continue; if (r === 'hit') f.flash = 0; if (!f.boss && !f.heavyBody) f.vx = F * 46; q.got = 1; FX.embers(f.x, f.y - (f.mid || 22), 5, 60); snd('sizzle', f.x, .25); }
       if (L.length) kick(F * 1.2);
     }
     /* земля под пламенем занимается */ if (!q.pt && s > .5) { q.pt = 1; for (const d of [66, 98]) { const x = P.x + F * d; if (!nearPit(x) && !(DEEP && walled(P.x, x, P.y))) putFx({ x, y: floorY(x), d: 1.5, seed: d, front(q, u, SX, SY, X, Y) { fireSm.put(X(q.x), Y(q.y) + 2, q.seed, Math.min(1, u * 8) * (1 - smooth((u - .5) / .5))); addLight(q.x, q.y - 8, 50, '#ff8a3a', 1 - u, .2); } }); } }

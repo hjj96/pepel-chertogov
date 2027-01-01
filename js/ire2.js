@@ -21,7 +21,7 @@ function drawRidges(X, Y) {
   const kind = DEEP || !LAND.id || LAND.id === 'road' ? 'stone' : 'soil';
   for (const v of G.waves) {
     const k = Math.min(1, v.t * 16) * clamp(((v.hot ? 1.25 : .85) - v.t) / .14, 0, 1); if (k <= 0) continue; const c0 = Math.floor(v.x / 11);
-    if (!v.hot) for (let i = RIDGEH.length - 1; i >= 0; i--) { const c = c0 - v.dir * (i - 1), x = c * 11 + 5; if ((x - v.x) * v.dir > 13) continue; g.drawImage(ridgeArt(kind, i, ((c % 3) + 3) % 3, v.dir < 0 ? 1 : 0), X(x) - 9, Y(ground(x)) - 18 + Math.round((1 - k) * 8)); }
+    if (!v.hot) for (let i = RIDGEH.length - 1; i >= 0; i--) { const c = c0 - v.dir * (i - 1), x = c * 11 + 5; if ((x - v.x) * v.dir > 13) continue; g.drawImage(ridgeArt(kind, i, ((c % 3) + 3) % 3, v.dir < 0 ? 1 : 0), X(x) - 9, Y(v.bed ?? ground(x)) - 18 + Math.round((1 - k) * 8)); }
     if (v.toll) { const A = tollArt()[v.dir < 0 ? 1 : 0]; for (let i = 2; i >= 0; i--) { g.globalAlpha = k * [1, .7, .45][i]; g.drawImage(A[i], X(v.x - v.dir * (i * 8 - 3)) - 6, Y(ground(v.x)) - 21); } g.globalAlpha = 1; addLight(v.x, ground(v.x) - 9, 46, '#ffc870', k * .9, .34); }
   }
 }

@@ -294,7 +294,7 @@ class Copper extends Wild {
       const free = token(this) && !this.far(); this.keep(free ? 38 : 70, this.far() ? 74 : free ? 64 : 100, .5, .07); if (!free || this.cool > 0 || P.state === 'downed' || d > 84) return; const r = Math.random(); this.begin(r < (P.state === 'block' ? .35 : .58) ? CGA.scoop : CGA.smash);
     } else if (s === 'atk') {
       const a = this.atk; if (a === CGA.scoop && this.t > .3 && this.t < .66 && this.tip && Math.random() < .6) FX.sparks(this.wx(this.tip[0]), this.y - 1, -this.face, 1); this.attackTick(a); if (this.state !== 'atk') return;
-      if (a === CGA.smash && this.boomed && !this.wv) { this.wv = true; const x = this.x + this.face * 66; snd('slam', x, .8); shake(4); kick(0, 6); for (const k of [-1, 1]) G.waves.push({ x: x + k * 8, dir: k, t: .3, hot: false, free: true }); }
+      if (a === CGA.smash && this.boomed && !this.wv) { this.wv = true; const x = this.x + this.face * 66; snd('slam', x, .8); shake(4); kick(0, 6); for (const k of [-1, 1]) G.waves.push({ x: x + k * 8, dir: k, t: .3, hot: false, free: true, bed: this.mineBed }); }
       if (this.over()) { this.wv = false; this.heat = Math.min(1, this.heat + (a === CGA.smash ? .42 : .3)); if (this.heat > .93) { this.blown = this.shut1 = false; this.set('vent'); } else this.rest(.45, 1.1); }
     }
   }

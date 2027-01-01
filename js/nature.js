@@ -74,7 +74,10 @@ function drawBushes(X, Y, w) { const T = G.t; for (const s of BUSHES) { const x 
 /* трава: row 0 — за спинами, 1 — перед ступнями */
 function drawTufts(row, X, Y, w) {
   const l = TUFTS[row], a = -X(0) - 20, b = a + w + 40, { w: tw, h: th, bends } = TUFT, m = (bends - 1) / 2; let i = 0, j = l.length; while (i < j) { const q = i + j >> 1; if (l[q].x < a) i = q + 1; else j = q; }
+  const shade=row&&LAND.id==='wild' ? LAND.runtime?.dark||0 : 0;
+  if(shade)g.globalAlpha=clamp(1-.8*shade,.2,1);
   for (; i < l.length && l[i].x < b; i++) { const t = l[i]; g.drawImage(W.tufts || tuftArt, clamp(Math.round(m + t.b * m), 0, bends - 1) * tw, (t.cut ? TUFT.stub : t.k) * th, tw, th, X(t.x) - tw / 2, Y(t.y) - th + (row ? 4 : 1), tw, th); }
+  if(shade)g.globalAlpha=1;
 }
 
 /* ---------- вороны ---------- */
@@ -102,10 +105,31 @@ function ravenMood(r, T) {
   const u = (T + r.i * 2.3) % 11, win = (a, b, e = .16) => smooth(clamp(Math.min(u - a, b - u) / e, 0, 1)), low = r.h === 0, p = { open: 0, up: 0, tip: 0, tilt: 0, bob: 0, nod: 0, puff: .3 + Math.sin(T * 2 + r.i) * .2, look: win(2.2, 3.7) > .5 || win(6.3, 8) > .5 ? -1 : 1, lid: (T + r.i) % 3.1 > .12 && win(8.8, 10.6) < .5, caw: 0 };
   if (low) for (const q of [4.3, 4.75, 5.3]) p.nod += win(q, q + .34, .12) * 1.15; else for (const q of [4.3, 4.85]) { const w = win(q, q + .42, .14); p.caw = Math.max(p.caw, w); p.nod -= w * .22; } p.nod += win(6.4, 7.9) * (.62 + Math.sin(T * 13) * .16); p.puff += win(8.6, 10.8, .4) * .8; p.nod += win(8.8, 10.6, .4) * .18; if (win(3.8, 4.1, .01)) p.bob = Math.sin((u - 3.8) / .3 * Math.PI) * 2.6; return p;
 }
+/* На севере насестом бывает верхушка ограды, сушка рыбы или перила настила.
+   После привала эта доска уже другая. Находим по пикселям под лапами. */
+function seatRavens() {
+  for (const r of RAVENS) {
+    r.fright = 0; r.face = r.i & 1 ? 1 : -1;
+    r.perch = G.props.find(p => {
+      if (Math.abs(p.x - r.x0) > p.w / 2 + 2 || r.y0 >= p.y - 5) return false;
+      const x = rn(r.x0 - p.x + p.ax), y = rn(r.y0 - p.y + p.ay);
+      return p.raw.get(x, y) || p.raw.get(x, y + 1) || p.raw.get(x, y + 2);
+    });
+  }
+}
 function updRavens(dt) {
   for (const r of RAVENS) {
     r.t += dt; if (r.gone) continue; const d = P.x - r.x;
-    if (r.s === 'sit') { const near = Math.abs(d) < 46 + r.i * 5 && Math.abs(P.y - r.y) < 200, noise = G.shake > 2.5 && Math.abs(d) < 170; if ((near || noise) && G.mode === 'play' && P.state !== 'rest') { r.s = 'fly'; r.t = 0; r.face = d > 0 ? -1 : 1; r.vx = r.face * rnd(50, 80); r.vy = -rnd(60, 90); if (Math.abs(r.x - G.cam.x) < V.w * .7) snd('caw', r.x, .8); for (let i = 0; i < 4; i++) part(r.x, r.y - 4, rnd(-20, 20), rnd(-20, 10), rnd(.8, 1.6), hex('#1c2028'), { g: 26 }); } }
+    if (r.s === 'sit') {
+      const near = Math.abs(d) < 46 + r.i * 5 && Math.abs(P.y - r.y) < 200, noise = G.shake > 2.5 && Math.abs(d) < 170;
+      const alarm = LAND.north && (r.fright || r.perch && (r.perch.s !== 'ok' || r.perch.sh > 0));
+      if (near && !noise && !alarm && LAND.birdTrust?.(r)) continue;
+      if (G.mode === 'play' && (alarm || (near || noise) && P.state !== 'rest')) {
+        r.s = 'fly'; r.t = 0; r.face = d > 0 ? -1 : 1; r.vx = r.face * rnd(50, 80); r.vy = -rnd(60, 90);
+        if (Math.abs(r.x - G.cam.x) < V.w * .7) snd('caw', r.x, .8);
+        for (let i = 0; i < 4; i++) part(r.x, r.y - 4, rnd(-20, 20), rnd(-20, 10), rnd(.8, 1.6), hex('#1c2028'), { g: 26 });
+      }
+    }
     else { const climb = r.vy < -20, want = climb || (r.t + r.i) % 3.4 < 2.3 ? 1 : 0; r.flap = (r.flap ?? 1) + (want - (r.flap ?? 1)) * Math.min(1, dt * 5); r.ph = (r.ph || 0) + dt * TAU * (climb ? 4.6 : 3); r.vx += r.face * 40 * dt; r.vy += (Math.sin(r.t * 2.2) * 26 - 34 - r.vy) * dt; r.x += r.vx * dt; r.y += r.vy * dt; if (r.t > 7) r.gone = true; }
   }
 }

@@ -68,9 +68,28 @@ ARTS.maul = {
     }
   },
   /* попал в лад: звон расходится и бьёт всех рядом ещё раз */
-  ring(q, i, x, y) { snd('bong', x, .4 + i * .15); FX.ring(x, y - 11, 56 + i * 18, '#fff3c4', .26); lamp(x, y - 12, 110, '#ffcf7a', .16); FX.text(x, y - 46 - i * 5, 'В лад!', RUNELIT.str[6]); buzz('parry'); might(.04); for (const f of G.foes) if (foeAlive(f) && level(f.y, f.boss ? 80 : 40) && Math.abs(f.x - x) < 54 + i * 18 + f.r) { const s = Math.sign(f.x - P.x) || P.face; f.hurt({ dmg: Math.round(11 * power()), poise: 20, dir: s, w: 1.2 }); FX.sparks(f.x, f.y - (f.mid || 22), s, 5); } },
+  ring(q, i, x, y) {
+    snd('bong', x, .4 + i * .15); FX.ring(x, y - 11, 56 + i * 18, '#fff3c4', .26); lamp(x, y - 12, 110, '#ffcf7a', .16); FX.text(x, y - 46 - i * 5, 'В лад!', RUNELIT.str[6]); buzz('parry'); might(.04);
+    for (const f of G.foes) if (foeAlive(f) && level(f.y, f.boss ? 80 : 40) && Math.abs(f.x - x) < 54 + i * 18 + f.r) {
+      const dir = Math.sign(f.x - P.x) || P.face;
+      const r = f.hurt({ dmg: Math.round(11 * power()), poise: 20, dir, w: 1.2 });
+      if (r !== 'none') steelImpact(f, r, { id: 'maul', x: f.x, y: f.y - elMid(f), dir, cut: -8, w: 1.2,
+        blunt: true, shot: true, volume: .52, own: true });
+    }
+  },
   /* волна в обе стороны: плиты подпрыгивают одна за другой */
-  quake(x, y, all) { const n = all ? 8 : 4, K = all ? 1 : .6, seen = new Set(), P0 = power(); for (const s of [-1, 1]) for (let i = 1; i <= n; i++) later(.03 + i * .036, () => { const u = x + s * (20 + i * 17), g0 = floorY(u, y - 12); if (inPit(u) || Math.abs(g0 - y) > 26 || DEEP && walled(x, u, y - 8)) return; putFx({ x: u, y: g0, d: .34, seed: i + s, w: 9 + (i & 1) * 3, back: drawSlab }); FX.dust(u, 2, 6, 34); if (i & 1) FX.stone(u, g0, 3, 120); addLight(u, g0 - 6, 40, '#ff9a40', .7, .2); if (i % 3 === 0) snd('stompB', u, .6); smite(u - 9, u + 9, g0 - 20, g0 + 3, s, 1.6, null); for (const f of G.foes) if (foeAlive(f) && !f.fly && !seen.has(f) && Math.abs(f.x - u) < 12 + f.r && Math.abs(f.y - g0) < 24) { seen.add(f); f.hurt({ dmg: Math.round(20 * K * P0), poise: 40, dir: s, heavy: true, fell: true, w: 1.8 }); FX.sparks(f.x, f.y - 8, s, 6); } }); },
+  quake(x, y, all) {
+    const n = all ? 8 : 4, K = all ? 1 : .6, seen = new Set(), P0 = power();
+    for (const s of [-1, 1]) for (let i = 1; i <= n; i++) later(.03 + i * .036, () => {
+      const u = x + s * (20 + i * 17), g0 = floorY(u, y - 12); if (inPit(u) || Math.abs(g0 - y) > 26 || DEEP && walled(x, u, y - 8)) return; putFx({ x: u, y: g0, d: .34, seed: i + s, w: 9 + (i & 1) * 3, back: drawSlab }); FX.dust(u, 2, 6, 34); if (i & 1) FX.stone(u, g0, 3, 120); addLight(u, g0 - 6, 40, '#ff9a40', .7, .2); if (i % 3 === 0) snd('stompB', u, .6); smite(u - 9, u + 9, g0 - 20, g0 + 3, s, 1.6, null);
+      for (const f of G.foes) if (foeAlive(f) && !f.fly && !seen.has(f) && Math.abs(f.x - u) < 12 + f.r && Math.abs(f.y - g0) < 24) {
+        seen.add(f);
+        const r = f.hurt({ dmg: Math.round(20 * K * P0), poise: 40, dir: s, heavy: true, fell: true, w: 1.8 });
+        if (r !== 'none') steelImpact(f, r, { id: 'maul', x: f.x, y: f.y - 8, dir: s, cut: -82, w: all ? 1.8 : 1.4,
+          blunt: true, heavy: true, shot: true, volume: all ? .92 : .78, own: false });
+      }
+    });
+  },
   pose(t, q) {
     const B = BEAT3.beat, n = q.n; let p; if (n === 0) p = sample('arForge', t); else if (n < 3) p = sample('arForge2', (t - B[n - 1]) * .56 / (B[n] - B[n - 1])); else p = sample('arForgeEnd', t - B[2]);
     if (n < 3 && B[n] - t < .13 && B[n] - t > 0 || n > 0 && t - B[n - 1] < .03) p.smear = { floor: P.oy + 1, life: .1, c: arm().look }; q.gleam = n < 3 && B[n] - t < .24 && B[n] - t > .11 ? .75 + ((.24 - B[n] + t) / .13) * .25 : 0; return p;
@@ -99,13 +118,13 @@ ARTS.harpoon = {
     }
     if (q.fly === 1) {
       const px = q.x; q.x = F > 0 ? Math.min(q.x + C0.v * dt, q.x0 + q.L) : Math.max(q.x - C0.v * dt, q.x0 - q.L); smite(px, q.x, q.y - 4, q.y + 4, F, 1.6, q.swept || (q.swept = new Set())); if (Math.random() < .9) part(q.x - F * 20, q.y + rnd(-3, 3), -F * rnd(10, 60), rnd(-10, 10), rnd(.12, .26), pick(CLIP), { g: 0, floor: false });
-      for (const f of G.foes) if (foeAlive(f) && !q.seen.has(f) && (f.x - Math.min(px, q.x)) > -f.r && (Math.max(px, q.x) - f.x) > -f.r && q.y > f.y - (f.boss ? 104 : (f.mid || 22) * 2 + 6) && q.y < f.y + 3) { q.seen.add(f); const r = land(f, this, { own: 1, vol: .8, push: 20, k: f.boss ? 1.5 : 1 }); if (r === 'hit') q.got2.push({ f, dx: f.x }); q.got = 1; slashAt(f.x, q.y, 0, 20, 1.5, 'steel', { d: .18 }); snd('twang', f.x, .6); freeze(.03); lull(.5, .16); }
+      for (const f of G.foes) if (foeAlive(f) && !q.seen.has(f) && (f.x - Math.min(px, q.x)) > -f.r && (Math.max(px, q.x) - f.x) > -f.r && q.y > f.y - (f.boss ? 104 : (f.mid || 22) * 2 + 6) && q.y < f.y + 3) { q.seen.add(f); const r = land(f, this, { shot: true, y: q.y, own: 1, vol: .8, push: 20, k: f.boss ? 1.5 : 1 }); if (r !== 'hit' && r !== 'kill') continue; if (r === 'hit') q.got2.push({ f, dx: f.x }); q.got = 1; slashAt(f.x, q.y, 0, 20, 1.5, 'steel', { d: .18 }); snd('twang', f.x, .6); lull(.5, .16); }
       if (Math.abs(q.x - q.x0) >= q.L - 1) { q.fly = 2; q.tug = 1; if (q.wall) { snd('thunk', q.x); FX.sparks(q.x, q.y, -F, 8); } snd('twang', q.x, .7); }
     }
     q.tug = Math.max(0, (q.tug || 0) - dt * 3.4);
     if (t >= C0.pull && q.fly === 2) {
       q.fly = 3; q.t3 = t; q.x3 = q.x; q.tug = 1; snd('ropeRun', undefined, 1.3); snd('swing2', undefined, 1.1); shake(3); kick(-F * 7); buzz('big'); FX.dust(P.x + F * 12, 10, 9, 60); P.jolt?.(-F, .5); let n = 0;
-      for (const { f } of q.got2) { if (!foeAlive(f)) continue; const x1 = P.x + F * (f.r + 30 + n * 9); if (f.boss || f.fly || f.huge || typeof f.fell !== 'function' || f.type === 'drown') { land(f, this, { k: f.boss ? 1.6 : 1, side: -1, own: 1, w: 2 }); FX.gore(f.x, q.y, -F, f.gore, 12); snd('rip', f.x, .9); continue; } n++; const d = Math.abs(f.x - x1), up = clamp(130 + d * .5, 140, 215), T = up * 2 / 900; land(f, this, { k: .7, side: -1, own: 1, vol: .6 }); if (!foeAlive(f)) continue; if (f.sink) f.sink = 0; f.fell(-F, clamp(d / T, 30, 520), up); f.lieFor = 1.15; f.haulX = x1; q.haul = (q.haul || []).concat(f); }
+      for (const { f } of q.got2) { if (!foeAlive(f)) continue; const x1 = P.x + F * (f.r + 30 + n * 9); if (f.boss || f.fly || f.huge || typeof f.fell !== 'function' || f.type === 'drown') { land(f, this, { shot: true, y: q.y, k: f.boss ? 1.6 : 1, side: -1, w: 2 }); continue; } n++; const d = Math.abs(f.x - x1), up = clamp(130 + d * .5, 140, 215), T = up * 2 / 900; land(f, this, { shot: true, y: q.y, k: .7, side: -1, own: 1, vol: .6 }); if (!foeAlive(f)) continue; if (f.sink) f.sink = 0; f.fell(-F, clamp(d / T, 30, 520), up); f.lieFor = 1.15; f.haulX = x1; q.haul = (q.haul || []).concat(f); }
       if (n) { duskIt(.3, .3); freeze(.06); if (n > 2) FX.text(P.x, P.y - 74, 'Вот это улов!', C.gold[2]); } else if (!q.seen.size && Math.random() < .34) q.boot = { k: Math.random() * 3 | 0 };
     }
     /* у ног улов не проскакивает мимо */

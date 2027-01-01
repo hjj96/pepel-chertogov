@@ -38,6 +38,7 @@ const EL_NO = new Set();
 function elShrug(f, k) { const key = elKey(f) + k; if (EL_NO.has(key) || f === P) return; EL_NO.add(key); shout(f, k === 'blood' ? 'Крови в нём нет' : k === 'venom' ? 'Яд его не берёт' : k === 'ice' ? 'Холод ему нипочём' : 'Огонь ему нипочём', C.dust[2]); }
 /* урон самой стихии: щит и стойка от него не спасают */
 function elHurt(f, n, o = {}) {
+  if ((f.northGuard&&!f.northGuard.dead) || f.saga==='surt') return;
   n = Math.max(1, Math.round(n)); if (f === P) { wound(n); G.redness = Math.max(G.redness || 0, .2 + n * .008); if (P.hp <= 0 && !(typeof scaleSaves === 'function' && scaleSaves())) killPlayer(o.dir || P.face); return; }
   if (f.dead || !foeAlive(f) || ['roar', 'cast', 'sleep', 'wait', 'wake', 'yield'].includes(f.state)) return; f.hp -= n; f.bar = 4; f.lastDmg = (G.t - (f.dmgT ?? -9) < 1.3 ? f.lastDmg || 0 : 0) + n; f.dmgT = G.t; if (!o.soft) f.flash = FLASH;
   if (f.hp <= 0) { f.hp = 0; if (f.boss && f.fall) f.fall({ dir: P.face, w: 1.2 }); else f.die({ dir: o.dir || Math.sign(f.x - P.x) || 1, w: o.w || 1 }); }
@@ -46,7 +47,13 @@ const elMid = f => f.boss ? Math.min(60, (f.tall || 80) * .5) : f === P ? 24 : f
 /* чаша полна */
 function burstEl(f, k, o = {}) {
   const me = f === P, x = f.x, y = f.y - elMid(f), E = f.el[k], big = me ? maxHp() : f.hpMax, dir = me ? -P.face : Math.sign(f.x - P.x) || 1; E.on = ELON[k]; E.tick = 0; E.born = G.t; G.elSaid = G.elSaid || {}; const n = G.elSaid[k + me] = (G.elSaid[k + me] | 0) + 1, deep = f.boss && !me;
-  if (me) { if (n < 4) FX.text(P.x, P.y - 78, ELMINE[k], ELC[k][3]); } else if (n < 5) shout(f, ELWORD[k], ELC[k][3]); buzz(me ? 'hurt' : 'hard'); if (!me) { might(.04); G.elBursts = (G.elBursts | 0) + 1; }
+  if (me) { if (n < 4) FX.text(P.x, P.y - 78, ELMINE[k], ELC[k][3]); } else if(f.boss&&LORD_WORDS[f.saga]&&G.inBoss){
+    // Над высокими владыками всплывающая надпись попадала на лицо.
+    // Капля остаётся на камне и в тот миг, когда вместо слова есть реплика.
+    if(n<5)f.condition={word:ELWORD[k],ink:ELC[k][3],at:G.time};
+    if(f.saga==='surt'&&k==='ice')lordSpeak(f,'frost');
+  } else if (n < 5) shout(f, ELWORD[k], ELC[k][3]);
+  buzz(me ? 'hurt' : 'hard'); if (!me) { might(.04); G.elBursts = (G.elBursts | 0) + 1; }
   /* огонь топит лёд, лёд гасит огонь */
   if (k === 'fire' && elOn(f, 'ice') > 0) { healEl(f, 'ice'); steamAt(x, y); snd('sizzle', x, .8); } if (k === 'ice' && elOn(f, 'fire') > 0) { healEl(f, 'fire'); steamAt(x, y); snd('sizzle', x, .8); }
   if (k === 'fire') {
@@ -73,11 +80,15 @@ function clearEl(f) { if (f.el) for (const k of ELEMS) healEl(f, k); }
 /* во сколько раз тело сейчас медленнее */
 const elPace = f => elOn(f, 'ice') > 0 ? f.boss ? .8 : .55 : 1;
 /* тяжёлый удар раскалывает лёд */
-function elBreak(f, a) { if (!(elOn(f, 'ice') > 0) || !(a.heavy || a.breaks || a.blunt || a.big)) return 1; f.el.ice.crack = 1; return f.boss ? 1.3 : 1.6; }
+function elBreak(f, a) { if (a.hoardIce && !(a.heavy && P.charge >= a.hoardIce)) return 1; if (!(elOn(f, 'ice') > 0) || !(a.heavy || a.breaks || a.blunt || a.big)) return 1; f.el.ice.crack = 1; return f.boss ? 1.3 : 1.6; }
 function elCracked(f, hx, hy) { const q = elOf(f, 'ice'); if (!q || !q.crack) return; q.crack = 0; q.on = 0; q.n = 0; iceBurst(f.x, f.y, 34, 190); FX.ring(hx, hy, 40, '#e8fbff', .26); FX.ring(hx, hy, 22, '#ffffff', .14); lamp(hx, hy, 110, '#b8ecf6', .26); snd('iceBrk', f.x, 1.2); shout(f, 'Лёд расколот', ELC.ice[3]); shake(3); freeze(.05); pressStance(f, 18, Math.sign(f.x - P.x) || 1); }
 /* что несёт клинок: своя стихия, масло, огонь */
 function bladeEl(f, a, h, w) {
-  const el = h.el || a.el || !a.art && arm().el, k = (h.k || 1) * (a.heavy ? 1.7 + P.charge * .5 : clamp(w, .8, 1.5)); if (el) soakEl(f, el[0], el[1] * (a.art ? h.elk || 1 : k)); if (a.art && !el) return; const c = P.coat; if (P.burn > 0) soakEl(f, 'fire', .16 * (a.art ? .5 : k)); if (c && c.t > 0) soakEl(f, c.k, .22 * (a.art ? .5 : k));
+  if (!G.fall) {
+    const seal=northBless();
+    if (seal) soakEl(f,seal,a.heavy?.28:.18);
+  }
+  const el = h.el || a.el || !a.art && arm().el, k = (h.k || 1) * (a.heavy ? 1.7 + P.charge * .5 : clamp(w, .8, 1.5)); if (arm().edge) arm().edge(f, a, h, w); else if (el) soakEl(f, el[0], el[1] * (a.art ? h.elk || 1 : k)); if (a.art && !el) return; const c = P.coat; if (P.burn > 0) soakEl(f, 'fire', .16 * (a.art ? .5 : k)); if (c && c.t > 0) soakEl(f, c.k, .22 * (a.art ? .5 : k));
 }
 
 /* ---------- ход стихий ---------- */
@@ -183,7 +194,7 @@ function freezeMire(x) {
 }
 function floeStep(q, dt) { const was = q.t, m = rnd(q.p.x0 + 6, q.p.x1 - 6); q.t += dt; for (const k of [6.4, 7.6, 8.4]) if (was < k && q.t >= k) { snd('iceBrk', m, .5); iceBurst(m, -heightAt(m), 7, 60); } if (q.t >= FLOET) { q.gone = true; q.p.ice = false; snd('iceBrk', m, 1.2); for (let i = q.p.x0; i < q.p.x1; i += 10) iceBurst(i, -heightAt(i), 6, 120); if (P.x > q.p.x0 && P.x < q.p.x1 && !P.air) shake(2); } }
 /* лёд растекается от места удара */
-function drawFloes(SX, SY) { for (const q of FLOES) { const W2 = q.cv.width, r = Math.min(1, q.t / .4) * W2, a = clamp(q.from - q.x - r, 0, W2) | 0, z = clamp(q.from - q.x + r, 0, W2) | 0, sh = q.t > 6.4 ? Math.sin(G.t * 46) * (q.t - 6.4) * .35 : 0; if (z > a) g.drawImage(q.cv, a, 0, z - a, q.cv.height, Math.round(SX(q.x) + sh) + a, Math.round(SY(q.y)), z - a, q.cv.height); addLight((q.p.x0 + q.p.x1) / 2, q.y - 2, 64, '#8fc8d6', .45, .12); } }
+function drawFloes(SX, SY) { for (const q of FLOES) { const W2 = q.cv.width, r = (q.mended ? 1 : Math.min(1, q.t / .4)) * W2, a = clamp(q.from - q.x - r, 0, W2) | 0, z = clamp(q.from - q.x + r, 0, W2) | 0, sh = q.t > 6.4 ? Math.sin(G.t * 46) * (q.t - 6.4) * .35 : 0; if (z > a) g.drawImage(q.cv, a, 0, z - a, q.cv.height, Math.round(SX(q.x) + sh) + a, Math.round(SY(q.y)), z - a, q.cv.height); addLight((q.p.x0 + q.p.x1) / 2, q.y - 2, 64, '#8fc8d6', .45, .12); } }
 
 /* ---------- звук ---------- */
 Object.assign(SFX, {

@@ -90,10 +90,10 @@ function chMine(seen) {
   /* клеймо горняков в пустом углу */ { const x = 446, y = 47; for (let i = 0; i < 12; i++) { const a = i * TAU / 12; b.ellipse(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 2.4, 2.4, P.n); } b.ellipse(x, y, 12.4, 12.4, TUSH); b.ellipse(x, y, 11, 11, VEL[6]); b.ellipse(x, y, 8.6, 8.6, TUSH2); b.ellipse(x, y, 7.8, 7.8, VEL[7]); b.rect(x - 1, y - 2, 3, 9, P.n); b.rect(x + 1, y - 2, 1, 9, TUSH2); b.rect(x - 5, y - 6, 11, 5, P.r); b.rect(x - 5, y - 6, 11, 1, P.R); b.rect(x - 5, y - 2, 11, 1, P.O); }
   return b;
 }
-CHLAND.mine = { M: CHMINE, seed: 29, art: () => chMine(been), end: HEARTHX, lists: MINELOOT, foe: 'Брокк', rooms: MINEROOMS, floor: M3, up: 13 }; Object.assign(CHNAME, { den: 'Закуток лежебоки', forge: 'Кузня Брокка' });
+CHLAND.mine = { M: CHMINE, seed: 29, art: () => chMine(chSeen), end: HEARTHX, lists: MINELOOT, foe: 'Брокк', rooms: MINEROOMS, floor: M3, up: 13 }; Object.assign(CHNAME, { den: 'Закуток лежебоки', forge: 'Кузня Брокка' });
 /* под бором — набросок рудника задом наперёд: войдёшь у волков, выйдешь за водопадом */
 function chMiniPit(b, X, G0) {
-  const n = MINEROOMS.filter(been); if (!n.length) return; const x1 = X(DENX) + 6, x0 = X(FALLX) - 2, k = (x1 - x0 - 8) / MINEW, y0 = 116, Y = h => y0 + (M0 - h) / 720 * 20, dots = (pts, c) => { const q = bend(pts, 0, 1); for (let i = 0; i < q.length; i += 2) if ((i >> 1) % 4 < 2) b.set(q[i], q[i + 1], c); };
+  const n = MINEROOMS.filter(chSeen); if (!n.length) return; const x1 = X(DENX) + 6, x0 = X(FALLX) - 2, k = (x1 - x0 - 8) / MINEW, y0 = 116, Y = h => y0 + (M0 - h) / 720 * 20, dots = (pts, c) => { const q = bend(pts, 0, 1); for (let i = 0; i < q.length; i += 2) if ((i >> 1) % 4 < 2) b.set(q[i], q[i + 1], c); };
   for (const r of n) { const z = Math.round(x1 - 4 - r.x0 * k), w = Math.max(3, Math.round((r.x1 - r.x0) * k)), a = z - w, m = (r.x0 + r.x1) / 2, y1 = Math.round(Y(r.lo(m))), t = Math.min(y1 - 3, Math.round(Y(r.hi(m)))); b.rect(a - 1, t - 1, w + 2, y1 - t + 2, TUSH); b.rect(a, t, w, y1 - t, r.id === 'sump' ? CHPAL.b : r.id === 'forge' || r.id === 'melt' ? mix(VEL[7], CHPAL.o, .6) : r.id === 'grot' ? mix(VEL[7], CHPAL.t, .6) : VEL[7]); if (r.id === 'delve') { const x = x1 - 4 - WHEELX * k, y = Y(WHEELH); b.ellipse(x, y, 4, 4, TUSH); b.ellipse(x, y, 2.8, 2.8, VEL[7]); b.rect(x - 3, y, 6, 1, CHPAL.n); b.rect(x, y - 3, 1, 6, CHPAL.n); } }
   dots([[X(DENX), G0(DENX) + 5], [x1 + 1, 106], [x1 - 6, Y(M0) - 3]], CHPAL.r); if (G.won.mine) dots([[x0 + 5, Y(M3) - 5], [x0 + 1, 118], [X(FALLX), G0(FALLX) + 12]], CHPAL.r);
 }

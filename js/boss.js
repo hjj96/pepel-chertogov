@@ -100,9 +100,10 @@ function updShots(dt) {
   }
   G.shots = G.shots.filter(a => !a.dead && !(a.stuck && a.t > 4) && a.t < 6);
   for (const w of G.waves) {
-    w.t += dt; const px = w.x; w.x += w.dir * (w.hot ? 205 : 165) * dt; if (Math.floor(px / 11) !== Math.floor(w.x / 11)) { const g = ground(w.x); if (w.hot) { for (let i = 0; i < 5; i++) part(w.x + rnd(-5, 5), g, rnd(-14, 14), rnd(-150, -50), rnd(.25, .55), pick(w.cold ? GRAVE.slice(1) : C.ember), { g: 90, glow: true, s: Math.random() < .5 ? 2 : 1 }); } FX.stone(w.x, g, 2, 70); FX.dust(w.x, 3, 5, 26); }
-    smite(w.x - 7, w.x + 7, ground(w.x) - 16, ground(w.x) + 2, w.dir, 1.4, null, { soft: !w.hot });
-    if (!w.hit && Math.abs(w.x - P.x) < 11) { const r = strikePlayer({ dmg: w.hot ? 17 : 13, stam: 28, x: w.x - w.dir * 20, push: 110, cut: -50, hot: w.hot && !w.cold ? 1 : 0, low: true }); if (r !== 'dodge') w.hit = true; }
+    w.t += dt; const px = w.x; w.x += w.dir * (w.hot ? 205 : 165) * dt; if (Math.floor(px / 11) !== Math.floor(w.x / 11)) { const g = w.bed ?? ground(w.x); if (w.hot) { for (let i = 0; i < 5; i++) part(w.x + rnd(-5, 5), g, rnd(-14, 14), rnd(-150, -50), rnd(.25, .55), pick(w.cold ? GRAVE.slice(1) : C.ember), { g: 90, glow: true, s: Math.random() < .5 ? 2 : 1 }); } FX.stone(w.x, g, 2, 70); FX.dust(w.x, 3, 5, 26, g); }
+    const floor=w.bed ?? ground(w.x);
+    smite(w.x - 7, w.x + 7, floor - 16, floor + 2, w.dir, 1.4, null, { soft: !w.hot });
+    if (!w.hit && Math.abs(w.x - P.x) < 11 && (w.bed == null || Math.abs(P.y-floor)<23)) { const r = strikePlayer({ dmg: w.hot ? 17 : 13, stam: 28, x: w.x - w.dir * 20, push: 110, cut: -50, hot: w.hot && !w.cold ? 1 : 0, low: true }); if (r !== 'dodge') w.hit = true; }
   }
   G.waves = G.waves.filter(w => w.t < (w.hot ? 1.25 : .85) && (w.free ? !inPit(w.x) : w.x > ARENA.x0 - 10 && w.x < ARENA.x1 + 10));
   for (const r of G.rocks) { r.t += dt; if (!r.hit && r.t > .85) { r.hit = true; const g = ground(r.x); shake(2.5); snd('stone', r.x, 1.2); snd('stompB', r.x, 1.2); FX.stone(r.x, g, 12, 110); FX.dust(r.x, 8, 10, 50); smite(r.x - 15, r.x + 15, g - 50, g + 3, 1, 2, null, { from: r.x }); if (Math.abs(r.x - P.x) < 16) strikePlayer({ dmg: 19, x: r.x, push: 80, unblock: true, cut: 80 }); } }
@@ -112,7 +113,7 @@ function updShots(dt) {
 /* пал вместе с героем: угли всё равно его */
 function payDead() { const won = G.foes.find(f => f.boss && f.dead && !f.g1 && !f.paid); if (won) { won.paid = 1; G.embers += won.souls; } }
 function spawnFoes() { regrow(); payDead(); G.rests++;
-  G.shots = []; G.rocks = []; G.waves = []; G.inBoss = false; G.heart = null; stockWorld(); G.foes = LAND.spawn();
+  G.shots = []; G.rocks = []; G.waves = []; G.inBoss = false; G.heart = null; stockWorld(); G.foes = LAND.spawn(); circleGuard(G.foes);
 }
 function roadFoes() {
   /* один на пробу, дальше группами: поднявшиеся с двух сторон, застава с лучником, стая, хускарл с подручным */

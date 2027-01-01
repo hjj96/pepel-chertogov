@@ -2,9 +2,34 @@
 /* Рудник, левое крыло: рудная жила, тайник за стеной, казарма, затопленный забой. */
 
 /* ---------- глубина ---------- */
+/* Небольшой фонарь за лестницей. Считаем проекцию того же бруса,
+   что у крепи ниже. Второй параметр задаёт место на скосе или балке. */
+function driftPeg(x,base,w,h,vx,vy,step,post,cut,[row,u]){
+  const scale=(1-post/w)/(1+.1+row*step),v=Math.min(1,2-cut-Math.abs(u));
+  const ax=rn(vx+(x+u*w*.5-vx)*scale);
+  const ay=rn(vy+(base-h-vy)*scale*v);
+  const n=scale>.46?2:1;
+  return {x:ax,top:ay,y:ay+rn(scale*11)+n+2,n,scale};
+}
+function driftLight(b,q){
+  const {x,y,n,top}=q,c=MINE.copper,m=HUE.iron;
+  b.rect(x-1,top,3,2,m[1]);b.set(x,top,c[4]);
+  for(let i=top+2;i<y-n;i++){
+    b.set(x,i,(i-top)%2?m[3]:m[0]);
+    if(n===2&&(i-top)%2)b.set(x+1,i,m[0]);
+  }
+  b.rect(x-n,y-n,2*n+1,2*n+2,c[0]);
+  b.rect(x-n+1,y-n+1,2*n-1,2*n,hex('#f6a142'));
+  b.rect(x,y-n+1,1,n+1,hex('#ffe399'));
+  b.rect(x-n,y-n,2*n+1,1,c[3]);b.set(x,y-n-1,c[4]);
+  b.rect(x-n+1,y+n+1,2*n-1,1,c[2]);
+  gleam(x,WORLD_UP-y,n===2?34:27,MINE.lamp,.55,.13,.04);
+}
 /* боковая выработка уходит от нас: рамы крепи, рельсы и своды сходятся к дальней точке по настоящей перспективе */
 function deepDrift(b, x, base, w, h, seed, o = {}) {
-  const x0 = x - w / 2, x1 = x + w / 2, y0 = base - h, vx = x + (o.vx ?? w * .12), vy = base - h * (o.vy ?? .42), step = o.step ?? .55, far = o.far ?? 3.4, cut = o.cut ?? .34, p = MINE.rock, T = TIMB, m = HUE.iron, D = MINE.deep, post = o.post ?? 6, lz = o.lamp ?? 1.35, ls = 1 / (1 + lz), lx = vx + (x - vx) * ls - 3 * ls, ly = vy + (y0 + 13 - vy) * ls;
+  const x0 = x - w / 2, x1 = x + w / 2, y0 = base - h, vx = x + (o.vx ?? w * .12), vy = base - h * (o.vy ?? .42), step = o.step ?? .55, far = o.far ?? 3.4, cut = o.cut ?? .34, p = MINE.rock, T = TIMB, m = HUE.iron, D = MINE.deep, post = o.post ?? 6, lz = o.lamp ?? 1.35;
+  const peg=o.pendant&&driftPeg(x,base,w,h,vx,vy,step,post,cut,o.pendant);
+  const ls=peg?.scale??1/(1+lz),lx=peg?.x??vx+(x-vx)*ls-3*ls,ly=peg?.y??vy+(y0+13-vy)*ls;
   for (let y = Math.floor(y0); y < base; y++) for (let px = Math.floor(x0); px < x1; px++) {
     const X = px + .5, Y = y + .5, up = Y < vy, a = X < vx ? (vx - X) / (vx - x0) : (X - vx) / (x1 - vx), c = up ? (vy - Y) / (vy - y0) : (Y - vy) / (base - vy); let s = Math.max(a, c); if (up) s = Math.max(s, (a + c) / (2 - cut)); if (s > 1) continue; s = Math.max(s, .05); const z = 1 / s - 1, floor = !up && c >= a, side = a >= c, u = (X - vx) / s, q = (Y - vy) / s; let col, k;
     /* рама крепи: плоское кольцо на своей глубине */
@@ -14,7 +39,8 @@ function deepDrift(b, x, base, w, h, seed, o = {}) {
     const lit = Math.exp(-(((X - lx) ** 2 + (Y - ly) ** 2) / (520 * ls * ls))), dim = clamp(z / far, 0, 1), t = clamp(.18 + Math.pow(dim, .7) * .86 - lit * .5, 0, .97); b.set(px, y, mix(mix(col, D, t), hex('#e89a44'), lit * .3));
   }
   /* дальний фонарь */
-  if (o.lamp !== 0) { const n = Math.max(2, Math.round(7 * ls)); b.rect(lx - n / 2, ly, n, n + 1, hex('#f0a03c')); b.rect(lx - n / 2 + 1, ly + 1, Math.max(1, n - 2), n - 1, hex('#ffe9a8')); b.rect(lx - n / 2, ly - 1, n, 1, MINE.copper[1]); gleam(lx, WORLD_UP - ly - 2, 40, MINE.lamp, .62, .16, .05); }
+  if(peg)driftLight(b,peg);
+  else if (o.lamp !== 0) { const n = Math.max(2, Math.round(7 * ls)); b.rect(lx - n / 2, ly, n, n + 1, hex('#f0a03c')); b.rect(lx - n / 2 + 1, ly + 1, Math.max(1, n - 2), n - 1, hex('#ffe9a8')); b.rect(lx - n / 2, ly - 1, n, 1, MINE.copper[1]); gleam(lx, WORLD_UP - ly - 2, 40, MINE.lamp, .62, .16, .05); }
   /* край устья: порода отколота, видна её толща */
   for (let y = Math.floor(y0) - 3; y < base; y++) for (const [e, d] of [[x0, 1], [x1, -1]]) { const n = 1 + vnoise(y / 7, d, seed + 8) * 3 | 0; for (let i = 0; i < n; i++) if (y > y0 + cut * h * .3) b.set(e + i * d - (d < 0 ? 1 : 0), y, p[d > 0 ? 1 : 5]); }
 }

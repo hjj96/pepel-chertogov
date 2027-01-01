@@ -31,8 +31,8 @@ function updStamps(dt) {
   }
 }
 /* пест опускается на того, кто под ним; низкий пест просто не пускает */
-function pressOn(o, q, free, down, tall) {
-  const hero = o === P, dx = o.x - q.x, R = 13 + (hero ? 7 : Math.min(o.r || 8, 14)), up = -o.y - M3; if (Math.abs(dx) >= R || up < -8) return; if (hero && ['roll', 'downed', 'die', 'plunge'].includes(P.state)) tall = 20; if (up + tall < free || up > free) return;
+function pressOn(o, q, free, down, tall, floor = M3) {
+  const hero = o === P, dx = o.x - q.x, R = 13 + (hero ? 7 : Math.min(o.r || 8, 14)), up = -o.y - floor; if (Math.abs(dx) >= R || up < -8) return; if (hero && ['roll', 'downed', 'die', 'plunge'].includes(P.state)) tall = 20; if (up + tall < free || up > free) return;
   const side = Math.sign(dx) || -Math.sign(o.vx || o.face || 1), out = q.x + side * (R + 1);
   if (hero && P.air && P.vy < 0 && !down) { P.vy = 40; return; } if (!hero && !down) { o.x = out; return; } if (hero && !down && free > 41) return; o.x = out; if (!down || q.cd) return; q.cd = .3;
   if (hero) { const r = strikePlayer({ dmg: 32, stam: 90, x: q.x, push: 200, unblock: true, fell: true, cut: -80 }); if (r === 'hit') { snd('crunch', q.x, .8); FX.text(q.x + side * 30, P.y - 62, pick(['Бум!', 'Плющит!', 'Под пест попал']), C.ember[3]); } }
@@ -48,13 +48,17 @@ const rackGear = () => forged('rackgear', () => {
 const strapArt = () => forged('strap', () => { const b = new Buf(24, 8), m = HUE.iron; b.rect(1, 1, 22, 6, m[2]); b.rect(1, 1, 22, 1, m[4]); b.rect(1, 6, 22, 1, m[0]); for (const x of [3, 19]) { b.rect(x, 3, 2, 2, m[5]); } return b.outline(EDGE).canvas(); });
 /* цепь лежит горизонтально: готовая вертикальная, повёрнутая ровно на прямой угол */
 function layChain(x0, x1, y, off) { const c = pitChain(); g.save(); g.translate(Math.round(x0), Math.round(y)); g.rotate(-Math.PI / 2); const L = x1 - x0; for (let x = -((off % 6 + 6) % 6); x < L; x += 414) { const a = Math.max(0, -x), n = Math.min(414, L - x) - a; if (n > 0) g.drawImage(c, 0, a, 5, n, -2, x + a, 5, n); } g.restore(); }
-function drawStamps(X, Y, SX, SY, w) {
-  const a = SX(1504), z = SX(STAMPX[6] + RACKX), cy = Y(-CAMH), top = Y(-(M3 + 137)), f = Y(-M3); if (z < -70 || a > w + 70 || f < -20 || top > V.h) return;
-  layChain(Math.max(a, -20), Math.min(z, w + 20), cy - 11, Math.max(0, -20 - a) - STAMPCLK.s); layChain(Math.max(a, -20), Math.min(z, w + 20), cy + 11, Math.max(0, -20 - a) + STAMPCLK.s);
-  const c = stampArt(), gr = rackGear(), st = strapArt(); for (const q of STAMPS) {
-    const x = X(q.x); if (!onScreen(x, w, 80)) continue; const shy = q.p > .6 && q.p < .66 && q.y > 5 ? Math.round(Math.sin(G.t * 70)) : 0, y = Y(-M3 - STAMPB - q.y) - c.height + 1 + Math.round(q.jar * q.jar * -2), s = Math.max(0, top - y);
-    whirl(gr, x + RACKX, cy, q.p * TAU); g.drawImage(cogWheel(8, 9), x + RACKX - cogWheel(8, 9).width / 2, cy - cogWheel(8, 9).height / 2); g.drawImage(c, 0, s, c.width, c.height - s, x - c.width / 2 + shy, y + s, c.width, c.height - s); for (const h of [74, 100]) g.drawImage(st, x - 12, f - h - 4);
-    if (q.jar > .2) addLight(q.x, -M3 - 6, 40, '#ffb060', q.jar * .5, .3);
+function drawStamps(X, Y, SX, SY, w, floor = M3, stamps = STAMPS, clock = STAMPCLK, guides = [74, 100]) {
+  const a = SX(stamps[0].x - 76), z = SX(stamps.at(-1).x + RACKX), cy = Y(-floor - 116), top = Y(-(floor + 137)), f = Y(-floor); if (z < -70 || a > w + 70 || f < -20 || top > V.h) return;
+  layChain(Math.max(a, -20), Math.min(z, w + 20), cy - 11, Math.max(0, -20 - a) - clock.s); layChain(Math.max(a, -20), Math.min(z, w + 20), cy + 11, Math.max(0, -20 - a) + clock.s);
+  const c = stampArt(), gr = rackGear(), st = strapArt(); for (const q of stamps) {
+    const x = X(q.x); if (!onScreen(x, w, 80)) continue; const shy = q.p > .6 && q.p < .66 && q.y > 5 ? Math.round(Math.sin(G.t * 70)) : 0, y = Y(-floor - STAMPB - q.y) - c.height + 1 + Math.round(q.jar * q.jar * -2), s = Math.max(0, top - y);
+    whirl(gr, x + RACKX, cy, q.p * TAU);
+    const hub = cogWheel(8, 9);
+    if (stamps === STAMPS) g.drawImage(hub, x + RACKX - hub.width / 2, cy - hub.height / 2);
+    else whirl(hub, x + RACKX, cy, q.p * TAU);
+    g.drawImage(c, 0, s, c.width, c.height - s, x - c.width / 2 + shy, y + s, c.width, c.height - s); for (const h of guides) g.drawImage(st, x - 12, f - h - 4);
+    if (q.jar > .2) addLight(q.x, -floor - 6, 40, '#ffb060', q.jar * .5, .3);
   }
 }
 

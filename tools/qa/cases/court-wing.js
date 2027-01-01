@@ -1,0 +1,34 @@
+await testPlace('refuge',1090);
+const raven=()=>RAVENS.find(r=>r.x0===COURT_ROOK);
+const sit=()=>raven().s==='sit'&&!raven().gone;
+const s=()=>northR(),fly=()=>raven().s==='fly'&&!raven().gone;
+const wait=(n)=>{for(let i=0;i<n;i++){testStep(1);if(i%6===1)drawFrame(.025);}};
+const photo=(tag)=>stillShot('wing-'+tag);
+const lost=northRelics();
+hereAt(871);wait(4);
+check('обычные шаги',fly());wait(100);
+check('нет дара',!G.taken.hoodGift&&northRelics()===lost);
+gain('head:raven');putOn('head:raven');G.taken['tale-inn']=1;
+G.roam=true;G.taken.roamGather=1;
+function back(){
+  spawnFoes();hereAt(907);wait(2);
+  check('птица на поленнице',sit()&&!s().guest);
+}
+back();hereAt(875);wait(13);photo('first');
+check('тихие шаги',sit());
+wait(60);photo('fly');
+check('реплики не закрыли полёт',!s().saying);
+check('взлетел',raven().gone&&s().guest&&!fly());
+wait(35);photo('hood');
+check('сел на капюшон',Math.abs(s().guest.x-P.x)<6&&Math.abs(s().guest.y-P.y+40)<4);
+wait(39);photo('peck');
+wait(30);photo('glint');
+check('один дар',G.taken.hoodGift&&northRelics()===lost+1);
+I.kl=true;wait(20);I.kl=false;wait(15);photo('walk');
+check('не соскользнул',s().guest&&Math.abs(s().guest.x-P.x)<6&&s().guest.face===-1);
+press('light');wait(8);photo('free');check('взлетел до удара',!s().guest&&fly()&&raven().y<P.y-38);
+back();hereAt(826);wait(202);photo('again');
+check('повтор без нового дара',s().guest&&northRelics()===lost+1);
+wait(217);check('вылетел сам',fly()&&!s().guest);
+back();hereAt(847);wait(118);check('новое посещение',!!s().guest);
+putOn('head:wander');wait(2);check('переоделись',fly()&&!s().guest);

@@ -38,13 +38,15 @@ function swingOpen(f) {
   const hs = a.hits && a.hits.length ? a.hits : [a], from = hs[0].from ?? a.from, to = hs[hs.length - 1].to ?? a.to; return from < 9 && f.t > Math.min(a.glint ?? from, from - .3) - .02 && f.t <= to + .02;
 }
 /* куда целить во врага и где он будет, когда болт долетит */
+/* В северных поединках координата ног уже учитывает высоту прыжка. */
+const xbLift = f => LAND.north && f.boss && f.saga ? 0 : f.lift || 0;
 const xbMid = f => f.boss ? 44 : f.state === 'down' ? 7 : f.fly ? (f.mid || 0) + 2 : f.mid || 22;
 const xbLead = (x, y, vx = 0, vy = 0, g = 0) => { const t = Math.min(.4, Math.hypot(x - P.x, y - P.y + 35) / (XBV + Math.abs(vx))); return { x: x + vx * t, y: y + vy * t + g * t * t / 2 }; };
 /* цель: ближний впереди, но замахнувшийся важнее, а то, что летит в лицо, ещё важнее */
 function xbAim() {
   const F = P.face, X = P.x + F * 6, Y = P.y - 35; let best = null, bs = 1e9;
   for (const f of G.foes) {
-    if (!foeAlive(f) || f.state === 'chest' || (f.sink || 0) > 18 || (f.fade ?? 1) < .4) continue; const w = xbLead(f.x, f.y - xbMid(f) + (f.fly ? 0 : f.lift || 0), f.fly || f.state === 'leap' ? f.vx : 0, f.fly ? f.vy || 0 : 0), y = w.y, dx = (w.x - X) * F, dy = y - Y; if (dx < 2 || dx > XBR + f.r || Math.abs(dy) > dx * 1.1 + 22 || Math.abs(f.x - P.x) > V.w * .62) continue;
+    if (!foeAlive(f) || f.state === 'chest' || (f.sink || 0) > 18 || (f.fade ?? 1) < .4) continue; const w = xbLead(f.x, f.y - xbMid(f) + (f.fly ? 0 : xbLift(f)), f.fly || f.state === 'leap' ? f.vx : 0, f.fly ? f.vy || 0 : 0), y = w.y, dx = (w.x - X) * F, dy = y - Y; if (dx < 2 || dx > XBR + f.r || Math.abs(dy) > dx * 1.1 + 22 || Math.abs(f.x - P.x) > V.w * .62) continue;
     if (DEEP && !clearLine(P.x, P.y - 30, f.x, y)) continue; const q = Math.hypot(dx, dy) + (f.aware ? 0 : 24) - (f.state === 'atk' ? 70 : f.state === 'draw' ? 50 : 0); if (q < bs) { bs = q; best = { f, x: w.x, y }; }
   }
   const fly = (h, g, k) => { const w = xbLead(h.x, h.y, h.vx, h.vy, g), dx = (w.x - X) * F, dy = w.y - Y; if (h.back || h.vx * F > 0 || dx < 4 || (h.x - X) * F > 210 || Math.abs(dy) > dx * 1.1 + 16) return; const q = Math.hypot(dx, dy) - k; if (q < bs) { bs = q; best = { h, x: w.x, y: w.y }; } };
@@ -89,7 +91,7 @@ function stepXbolts(dt) {
 }
 function xbCheck(b) {
   if (b.wild && xgTouch(b)) return; const { x, y, F } = b;
-  for (const f of G.foes) if (foeAlive(f) && !b.seen.has(f) && Math.abs(f.x - x) < f.r * (f.boss ? .7 : .8) + 3 && (f.fly ? Math.abs(y - f.y) < (f.mid || 12) + 12 : y > f.y - (f.boss ? 100 : (f.mid || 22) * 2.15) + (f.lift || 0) && y < f.y + 4 + (f.lift || 0))) { b.seen.add(f); xbStruck(f, b); if (b.gone) return; }
+  for (const f of G.foes) if (foeAlive(f) && !b.seen.has(f) && Math.abs(f.x - x) < f.r * (f.boss ? .7 : .8) + 3 && (f.fly ? Math.abs(y - f.y) < (f.mid || 12) + 12 : y > f.y - (f.boss ? 100 : (f.mid || 22) * 2.15) + xbLift(f) && y < f.y + 4 + xbLift(f))) { b.seen.add(f); xbStruck(f, b); if (b.gone) return; }
   for (const h of G.hurls) if (!h.back && !h.gone && XBSHOT.has(h.kind) && Math.hypot(h.x - x, h.y - y) < 12) { h.gone = true; HURL[h.kind].land(h); b.gone = true; FX.ring(x, y, 20, '#ffd98a', .16); if (!G.seen.xpot) { G.seen.xpot = 1; FX.text(x, y - 14, 'Влёт!', C.gold[2]); } return; }
   for (const a of G.shots) if (!a.back && !a.dead && !a.stuck && Math.hypot(a.x - x, a.y - y) < 9) { a.dead = b.gone = true; FX.sparks(x, y, F, 9); snd('foil', x, .6); FX.text(x, y - 12, 'Стрелу стрелой!', C.gold[2]); return; }
   if (smite(x - 3, x + 3, y - 3, y + 3, F, 1, b.seen, { bolt: 1 })) { b.gone = true; snd('thunk', x, .7); return; }
@@ -99,9 +101,12 @@ const XBSHOT = new Set(['pot', 'coal', 'clod', 'quill']), XBWIND = new Set(['dra
 function xbStruck(f, b) {
   const F = b.F, hx = f.x - F * f.r * .4, hy = b.y, cut = b.a / RAD, open = swingOpen(f), sly = !f.boss && !f.aware && (f.state === 'idle' || f.state === 'work' || still(f)), was = f.hp;
   const r = f.hurt({ dmg: Math.round(9 * (b.k || 1) * power() * (sly ? MOD.surprise : 1) * (open ? 1.5 : 1)), poise: open ? 0 : XBWIND.has(f.state) ? 99 : 11, dir: F, w: .9, thrust: true, cut }); if (r === 'none') return; b.gone = true; f.aware = true;
-  if (r === 'guard' || r === 'immune' || r === 'parry') { FX.sparks(hx - F * 6, hy, -F, 9); snd('thunk', f.x); snd('block', f.x, .5); G.bits.push({ buf: xbShaft(), x: hx - F * 8, y: hy, vx: -F * rnd(30, 70), vy: rnd(-120, -70), a: 0, va: rnd(-14, 14), t: 0, life: 2.4 }); return; }
-  FX.gash(hx, hy, F, cut, f.gore, .8); FX.sparks(hx, hy, -F, 4); for (let i = 0; i < 9; i++) part(hx, hy, F * rnd(10, 90) + rnd(-20, 20), rnd(-80, 20), rnd(.25, .6), pick(XVEN.slice(1)), { g: 240, s: Math.random() < .3 ? 2 : 1 }); snd('stab', f.x, .9); buzz('tap'); freeze(.035); lamp(hx, hy, 34, '#b8cc6a', .08); regain(was - f.hp, hx, hy);
-  if (sly) shout(f, 'Врасплох', C.spark[1]); if (r === 'kill') { G.slow = Math.max(G.slow || 0, .14); FX.embers(f.x, f.y - 22, 10, 80); snd('crunch', f.x); buzz('hard'); return; }
+  steelImpact(f, r, { id: 'crossbow', x: hx, y: hy, dir: F, w: .9, thrust: true,
+    cut: b.vx ? Math.atan2(b.vy, Math.abs(b.vx)) / RAD : cut,
+    shot: true, element: 'venom', volume: open ? .95 : .82, own: open && r === 'hit' });
+  if (r === 'guard' || r === 'immune' || r === 'parry') { G.bits.push({ buf: xbShaft(), x: hx - F * 8, y: hy, vx: -F * rnd(30, 70), vy: rnd(-120, -70), a: 0, va: rnd(-14, 14), t: 0, life: 2.4 }); return; }
+  for (let i = 0; i < 9; i++) part(hx, hy, F * rnd(10, 90) + rnd(-20, 20), rnd(-80, 20), rnd(.25, .6), pick(XVEN.slice(1)), { g: 240, s: Math.random() < .3 ? 2 : 1 }); lamp(hx, hy, 34, '#b8cc6a', .08); regain(was - f.hp, hx, hy);
+  if (sly) shout(f, 'Врасплох', C.spark[1]); if (r === 'kill') { G.slow = Math.max(G.slow || 0, .14); FX.embers(f.x, f.y - 22, 10, 80); return; }
   soakEl(f, 'venom', open ? .34 : .22, { dir: F }); if (open && foeAlive(f)) xbOpen(f, hx, hy, F);
 }
 /* болт сбил замах: враг открыт для добивания */
@@ -114,16 +119,44 @@ function xbOpen(f, x, y, F) {
 /* ---------- рисунок ---------- */
 let _xsh = null; const xbShaft = () => _xsh || (_xsh = (() => { const b = new Buf(12, 3); b.rect(1, 1, 8, 1, XWOOD[4]); b.rect(0, 0, 2, 3, hex('#7a3a2a')); b.rect(9, 1, 2, 1, XSTEEL[4]); b.rect(11, 1, 1, 1, XVEN[2]); return b; })());
 const _xfly = new Map(); function xbDart(deg) { const k = rn(deg / 4); let c = _xfly.get(k); if (!c) { const b = new Buf(25, 25), a = k * 4 * RAD, C1 = Math.cos(a), S1 = Math.sin(a), at = u => [rn(12 + C1 * u), rn(12 + S1 * u)]; b.line(...at(-9), ...at(4), XWOOD[4]); for (const s of [-1, 1]) b.line(rn(12 - C1 * 10 - S1 * s), rn(12 - S1 * 10 + C1 * s), rn(12 - C1 * 7 - S1 * s), rn(12 - S1 * 7 + C1 * s), hex('#8a4030')); b.line(...at(5), ...at(8), XSTEEL[5]); b.line(...at(9), ...at(10), XVEN[3]); _xfly.set(k, c = b.canvas()); } return c; }
+// Первые три кадра видимый хвост сходит с жёлоба на траекторию
+// из xbLoose. Вплотную к врагу проверка попадания по-прежнему идёт от плеча.
+function xbFlight(b) {
+  if (!b.muzzle || b.t >= .05) return b;
+  const t = b.t / .05, d = b.t + 7 / XBV;
+  return { x: lerp(b.muzzle.x + b.vx * d, b.x, t), y: lerp(b.muzzle.y + b.vy * d, b.y, t) };
+}
 HEROSHOW.push((SX, SY) => {
   const put = (x, y, a, F) => { const c = xbDart(a / RAD); if (F > 0) g.drawImage(c, SX(x) - 12, SY(y) - 12); else { g.save(); g.translate(SX(x), 0); g.scale(-1, 1); g.drawImage(c, -12, SY(y) - 12); g.restore(); } };
   for (const p of XB.pins) { g.globalAlpha = clamp((4 - p.t) * 1.6, 0, 1); put(p.x, p.y, p.a, p.F); } g.globalAlpha = 1;
-  for (const b of XB.fly) { const c = Math.cos(b.a) * b.F, s = Math.sin(b.a); for (let i = 1; i < 34; i++) { if ((b.x - c * (10 + i) - (b.wild ? b.x0 : P.x + 20 * b.F)) * b.F < 0) break; g.globalAlpha = .5 * (1 - i / 34); g.fillStyle = i < 12 ? '#d6e6a0' : '#8a9a5a'; g.fillRect(SX(b.x - c * (10 + i)), SY(b.y - s * (10 + i)), 1, 1); } g.globalAlpha = 1; put(b.x, b.y, Math.atan2(b.vy, Math.abs(b.vx)), b.F); }
+  for (const b of XB.fly) {
+    const c = Math.cos(b.a) * b.F, s = Math.sin(b.a);
+    const { x, y } = xbFlight(b);
+    for (let i = 1; i < 34; i++) {
+      if ((x - c * (10 + i) - (b.wild ? b.x0 : P.x + 20 * b.F)) * b.F < 0) break;
+      g.globalAlpha = .5 * (1 - i / 34); g.fillStyle = i < 12 ? '#d6e6a0' : '#8a9a5a';
+      g.fillRect(SX(x - c * (10 + i)), SY(y - s * (10 + i)), 1, 1);
+    }
+    g.globalAlpha = 1; put(x, y, Math.atan2(b.vy, Math.abs(b.vx)), b.F);
+  }
 });
 const _xspr = new Map(); function xbSpr(q) { const pull = rn(clamp(q.pull, 0, 1) * 4), gr = rn(q.gear / TAU * 16) % 16, hm = q.hum > 0 ? rn(Math.sin(G.ft * 84) * q.hum * 2.4) : 0, key = q.n + ',' + (q.load ? 1 : 0) + ',' + pull + ',' + gr + ',' + hm; let s = _xspr.get(key); if (!s) _xspr.set(key, s = xbowArt(new Buf(32, 27), 10, 16, 1, { n: q.n, load: q.load, pull: pull / 4, gear: gr / 16 * TAU, hum: hm })); return s; }
 /* нарисовать под углом a (радианы) за рукоять; тетива живая: дрожит после выстрела */
 const xbPut = (b, x, y, a, k, q) => spin(b, xbSpr(q), x, y, 10, 16, a, k);
 /* в руке: лежит вдоль предплечья, а при выстреле смотрит на цель */
-function xbHeld(b, H, E, p, L, two) { const k = L.k || 1, fa = Math.atan2(H[1] - E[1], H[0] - E[0]) + .16, w = (p.xk || 0) * (1 - two), st = 3 * RAD, a = rn(lerpAng(fa / RAD, p.xa || 0, w) * RAD / st) * st; xbPut(b, lerp(H[0], lerp(E[0], H[0], .5), two) + .5, lerp(H[1], lerp(E[1], H[1], .5), two) + .5, a, k, p.xb || XBFULL); }
+function xbHeld(b, H, E, p, L, two) {
+  const k = L.k || 1, fa = Math.atan2(H[1] - E[1], H[0] - E[0]) + .16, w = (p.xk || 0) * (1 - two), st = 3 * RAD;
+  const a = rn(lerpAng(fa / RAD, p.xa || 0, w) * RAD / st) * st;
+  const x = lerp(H[0], lerp(E[0], H[0], .5), two) + .5, y = lerp(H[1], lerp(E[1], H[1], .5), two) + .5;
+  xbPut(b, x, y, a, k, p.xb || XBFULL);
+  // Снимаем конец жёлоба один раз, в первом кадре отдачи. Дальше
+  // болт живёт в мире и не следует за рукой при прыжке или развороте.
+  if (b !== P.buf || XB.t > .04 || w < .5) return;
+  const dart = XB.fly.find(d => !d.wild && !d.muzzle && d.F === P.face && d.t <= .04);
+  if (!dart) return;
+  const c = Math.cos(a) * k, s = Math.sin(a) * k;
+  dart.muzzle = { x: P.wx(x + 14 * c + 5 * s), y: P.wy(y + 14 * s - 5 * c) };
+}
 /* за спиной, у костра и в сумке */
 function xbRest(b, cx, cy, r, sf) { if (sf > .99) { xbowArt(b, cx - 4.4, cy + 2.8, .82, XBFULL); return; } const k = r / 8.6, a = (sf < .6 || sf > .94 && sf < .96 ? -112 : 78) * RAD, c = Math.cos(a), s = Math.sin(a); xbPut(b, cx - (4 * c + 2.6 * s) * k, cy - (4 * s - 2.6 * c) * k, a, k, XBFULL); }
 /* бляха на кнопке: самострел, по краю — болты; новый вспыхивает, а на пустом спуске гнёзда краснеют */

@@ -1,0 +1,34 @@
+G.taken.jump=G.taken.parry=G.taken['guide-storm']=1;G.fires.fill(true);
+await testPlace("storm",STORM.rods[0]);
+G.foes=[];G.god=false;
+const s=northR(),T=G.taken;
+const ore=northOre(),gifts=northRelics();
+for(const i of [0,1,2,3]){
+  const x=STORM.rods[i];hereAt(x);use('Заземлить');testStep(33);
+  stillShot('storm-wire-'+i);
+  check('подсоединена',s.rods[i].pending&&!wireOn(i));
+  I.kl=true;testStep(18);I.kl=false;testStep(34);
+  stillShot('storm-charging-'+i);
+  check('вспышка',waitFor(()=>wireOn(i),88));testStep(4);
+  stillShot('storm-flash-'+i);
+  testStep(68);
+  check('цепь приняла разряд',!s.rods[i].pending&&wireOn(i)&&P.hp===maxHp());
+  hereAt(x);use('Осмотреть');s.storm=.02;testStep(89);
+  check('отводит разряд',P.hp===maxHp());stillShot('storm-grounded-'+i);
+}
+check('четыре мачты и руда',northOre()===ore+1&&T['tale-storm']&&wireCount()===4);
+hereAt(1270);use('Открыть сундук');testStep(160);
+stillShot("storm-box");
+stride(1158);use("Подняться");check('галерея',waitFor(()=>P.state==='move'&&P.y===-STORM.loft));
+stride(1213);use('Открыть сундук');testStep(160);
+check("оба сундука",G.chests.every(c=>c.open));stillShot("storm-crate");
+stride(1274);testStep(59);stillShot("storm-keeper");use('Торхильд');clickText('наладить');clickText("проститься");
+stride(STORM.bell);use('колесо');testStep(46);stillShot('storm-wheel');
+check('песня',T.stormVoice&&northRelics()===gifts+1);
+testStep(274);use('колесо');testStep(26);check('вторая песня без дубля',northRelics()===gifts+1);
+stride(1158);use('Спуститься');check('земля',waitFor(()=>P.state==='move'&&!P.air&&Math.abs(P.y-ground(P.x))<.5));
+spawnFoes();check('линия пережила отдых',wireCount()===4);
+await testPlace("isles",1681,"move",-AERIE.loft);
+G.foes=[];hereAt(1673,AERIE.loft);use("Вигдис");
+clickText("Передать весточку");clickText("Проститься");
+check('ответ почты',T.skyReply&&northOre()===ore+3);

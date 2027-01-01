@@ -112,12 +112,19 @@ VORTEX.anchor = { t0: .24, t1: .92, end: 1.5, turns: 1, from: { ...AN_LOW, wa: 1
 /* ---------- лёд под ударом ---------- */
 /* кольцо льда: от места удара в обе стороны встают глыбы, чем дальше, тем ниже. Кого задело, того бьёт и морозит */
 function iceRing(x, y, R, k, o = {}) {
-  const n = Math.max(1, Math.round((R - 8) / 19)), seen = o.seen || new Set(), T = P.L; FX.ring(x, y - 1, R, '#c9f4ff', .3, .22); lamp(x, y - 10, 66 + 50 * k, '#6fc8ec', .2); iceBurst(x, y, 5 + k * 12 | 0, 80 + k * 50); snd('iceUp', x, .5 + k * .6); if (k > .5) { crackAt(x, y, R * .62, 6, 'frost'); FX.ring(x, y - 1, R * .6, '#ffffff', .2, .2); }
+  const n = Math.max(1, Math.round((R - 8) / 19)), seen = o.seen || new Set(); FX.ring(x, y - 1, R, '#c9f4ff', .3, .22); lamp(x, y - 10, 66 + 50 * k, '#6fc8ec', .2); iceBurst(x, y, 5 + k * 12 | 0, 80 + k * 50); snd('iceUp', x, .5 + k * .6); if (k > .5) { crackAt(x, y, R * .62, 6, 'frost'); FX.ring(x, y - 1, R * .6, '#ffffff', .2, .2); }
   for (const s of [-1, 1]) { let stop = false, yy = y; for (let i = 0; i < n; i++) later(.025 + i * .045, () => {
     if (stop) return; const X = x + s * (13 + i * 19), Y = floorY(X, yy - 14); if (Math.abs(X - P.x) < 9 && Math.abs(Y - P.y) < 20) return; if (LAND.slog && freezeMire(X)) { stop = true; return; } if (inPit(X) || nearPit(X) || DEEP && walled(x, X, y - 10) || Math.abs(Y - yy) > 24) { stop = true; return; } yy = Y; const h = (.36 + .42 * k) * (1 - i / n * .4), v = (i * 2 + (s > 0 ? 1 : 0) + (x | 0)) % 4;
     putFx({ x: X, y: Y, F: s, k: h, v, d: .46 + .34 * k + i * .02, [Math.abs(X - P.x) < 30 ? 'back' : 'front']: drawIce, glow: glowIce, step(q) { if (q.t > q.d - .02 && !q.brk) { q.brk = 1; iceBurst(q.x, q.y, 5 + h * 9 | 0, 100); if (i % 2 === 0) snd('iceBrk', q.x, .3 + k * .4); lamp(q.x, q.y - 10, 34, '#8fdcf4', .1); } } });
     FX.stone(X, Y, 2, 70); if (i) snd('iceUp', X, .3 + k * .3, i); smite(X - 10, X + 10, Y - 28, Y + 3, s, 1.4, null, { from: X - s * 4 });
-    for (const f of G.foes) if (foeAlive(f) && !seen.has(f) && !(f.fly && f.y < Y - 34) && Math.abs(f.x - X) < 11 + f.r && Math.abs(f.y - Y) < (f.boss ? 70 : 26)) { seen.add(f); f.hurt({ dmg: Math.round((7 + 12 * k) * power()), poise: 12 + 26 * k, dir: Math.sign(f.x - x) || s, w: 1.1 + k * .8, heavy: k > .7, fell: k > .7, crash: k > .7 }); soakEl(f, 'ice', .16 + .34 * k); iceBurst(f.x, f.y - 8, 5, 90); if (P.L === T) G.jit = f; }
+    for (const f of G.foes) if (foeAlive(f) && !seen.has(f) && !(f.fly && f.y < Y - 34) && Math.abs(f.x - X) < 11 + f.r && Math.abs(f.y - Y) < (f.boss ? 70 : 26)) {
+      seen.add(f);
+      const dir = Math.sign(f.x - x) || s, w = 1.1 + k * .8, heavy = k > .7;
+      const r = f.hurt({ dmg: Math.round((7 + 12 * k) * power()), poise: 12 + 26 * k, dir, w, heavy, fell: heavy, crash: heavy });
+      if (r !== 'none') steelImpact(f, r, { id: 'anchor', x: f.x, y: f.y - 8, dir, w, heavy, cut: -78,
+        thrust: true, shot: true, element: 'ice', volume: .75, own: false });
+      soakEl(f, 'ice', .16 + .34 * k); iceBurst(f.x, f.y - 8, 5, 90);
+    }
   }); }
 }
 const ankMark = (d = 64) => { const x = P.x + P.face * d; return [x, floorY(x, P.y - 14)]; };
@@ -128,7 +135,14 @@ function ankClod() {
   const F = P.face, x0 = P.x + F * 56, y0 = P.y - 8, pw = power(), seen = new Set(P.hits && P.hits[0]); snd('anClang', x0, .45); snd('stone', x0, 1); FX.stone(x0, P.y, 12, 170); FX.dust(x0, 12, 14, 80, P.y); iceBurst(x0, P.y, 9, 140); shake(3); kick(F * 3, -4);
   for (let i = 0; i < 3; i++) { const main = !i; putFx({ x: x0 + F * i * -5, y: y0 - i * 3, vx: F * (240 - i * 62), vy: -(150 + i * 44), a: i * 3, z: main ? 1 : .6 - i * .1, d: 2.2, step(q, dt) {
     const w = q.x; q.vy += 640 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += F * dt * (9 + i * 3); if (Math.random() < dt * 26) part(q.x, q.y, rnd(-10, 10), rnd(-10, 20), rnd(.2, .4), pick(C.dust), { g: 160 });
-    for (const f of G.foes) if (foeAlive(f) && !seen.has(f) && Math.abs(f.x - q.x) < f.r + 8 && q.y > f.y - (f.boss ? 100 : (f.mid || 22) * 2 + 6) && q.y < f.y + 4) { seen.add(f); f.hurt({ dmg: Math.round((main ? 15 : 7) * pw), poise: main ? 26 : 10, dir: F, w: main ? 1.6 : 1, fell: main }); soakEl(f, 'ice', main ? .18 : .08); this.burst(q); snd('hitHard', q.x, main ? 1 : .6); return; }
+    for (const f of G.foes) if (foeAlive(f) && !seen.has(f) && Math.abs(f.x - q.x) < f.r + 8 && q.y > f.y - (f.boss ? 100 : (f.mid || 22) * 2 + 6) && q.y < f.y + 4) {
+      seen.add(f);
+      const weight = main ? 1.6 : 1;
+      const r = f.hurt({ dmg: Math.round((main ? 15 : 7) * pw), poise: main ? 26 : 10, dir: F, w: weight, fell: main });
+      if (r !== 'none') steelImpact(f, r, { id: 'anchor', x: f.x - F * f.r * .7, y: q.y, dir: F, w: weight,
+        cut: Math.atan2(q.vy, Math.abs(q.vx)) / RAD, blunt: true, shot: true, element: 'ice', volume: main ? .94 : .58, own: false });
+      soakEl(f, 'ice', main ? .18 : .08); this.burst(q); return;
+    }
     smite(Math.min(w, q.x) - 4, Math.max(w, q.x) + 4, q.y - 5, q.y + 5, F, 1.4, null, { from: q.x - F * 6 }); if (q.vy > 0 && q.y > floorY(q.x, q.y - 12) - 4 || DEEP && rockAt(q.x, -q.y)) this.burst(q);
   }, burst(q) { q.gone = true; FX.stone(q.x, q.y, main ? 7 : 3, 100); FX.dust(q.x, 5, 7, 40, q.y); iceBurst(q.x, q.y + 4, main ? 5 : 2, 90); snd('stone', q.x, main ? .6 : .3); }, front(q, u, SX, SY) { const c = ANKCLOD(((Math.round(q.a / TAU * 8) % 8) + 8) % 8), s = Math.round(19 * q.z); g.drawImage(c, SX(q.x) - (s >> 1), SY(q.y) - (s >> 1), s, s); } }); }
 }
@@ -200,7 +214,7 @@ ARTS.anchor = {
       smite(Math.min(px, q.x) - 6, Math.max(px, q.x) + 6, q.y - 12, q.y + 6, F, 2.2, q.swept || (q.swept = new Set()));
       if (u >= 1) {
         q.fly = 2; q.t2 = t; q.y = q.gy + 7; q.an = 1.12; q.tug = 1; const x = q.x, y = q.gy; shake(6); kick(F * 2, 8); buzz('big'); snd('slam', x, 1); snd('anClang', x, 1.1); snd('rumble', x, .6); FX.stone(x, y, 14, 160); FX.dust(x, 18, 18, 90, y); duskIt(.6, .34, '#33465a'); lamp(x, y - 12, 130, '#6fc8ec', .3);
-        const seen = new Set(); for (const f of G.foes) if (foeAlive(f) && Math.abs(f.x - x) < 26 + f.r && Math.abs(f.y - y) < (f.boss ? 70 : 30) && !(f.fly && f.y < y - 40)) { seen.add(f); q.hits2.add(f); land(f, this, { own: 1, fell: true, side: 1 }); if ((f.x - x) * F < 4 && typeof f.fell === 'function' && !f.boss && !f.dead) f.vx *= .25; FX.gash(f.x, f.y - 12, F, 70, f.gore, 2); } freeze(seen.size ? .09 : .05); iceRing(x, y, 88, 1, { seen });
+        const seen = new Set(); for (const f of G.foes) if (foeAlive(f) && Math.abs(f.x - x) < 26 + f.r && Math.abs(f.y - y) < (f.boss ? 70 : 30) && !(f.fly && f.y < y - 40)) { seen.add(f); q.hits2.add(f); const r = land(f, this, { own: 1, fell: true, side: 1 }); if ((f.x - x) * F < 4 && typeof f.fell === 'function' && !f.boss && !f.dead) f.vx *= .25; if ((r === 'hit' || r === 'kill') && steelSurface(f, r) === 'flesh') FX.gash(f.x, f.y - 12, F, 70, f.gore, 2); } freeze(seen.size ? .09 : .05); iceRing(x, y, 88, 1, { seen });
       }
     }
     if (q.fly >= 1 && q.fly < 3 && t >= C0.pull) {

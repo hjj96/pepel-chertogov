@@ -1,0 +1,32 @@
+const T=G.taken;
+T['house-tumi']=1;
+await testPlace("refuge",1376);
+hereAt(TUMI_SEAT);
+use('Туми');clickText('не хватает');
+check('указатель к паромщику',northPin()?.id==='delta'&&northPin().x!==0);
+T['house-ferrier']=T['house-alvis']=T['house-leiv']=T['house-yorunn']=1;T.jump=1;
+hereAt(250);stillShot('pier-net');use('рассмотреть сеть');check('подсказка про шнур',northR().legend.includes('шнур'));
+hereAt(231);P.face=1;press('jump');testStep(4);press('light');
+check('удар в воздухе',waitFor(()=>T.pierCut,26));
+stillShot('pier-strike');testStep(13);stillShot('pier-fall');testStep(52);
+hereAt(251);stillShot('pier-ashore');use('поднять язычок');
+check('отметка на карте',T.pierTongue&&northPin()?.x===TUMI_SEAT);
+hereAt(TUMI_SEAT);use('Туми');clickText('показать медный');clickText('Волна');clickText('Весло');clickText('Волна');
+check('можно повторить после ошибки',!T.courtSong&&G.mode==='saga'&&curUi().textContent.includes('отзвук'));
+const prize=northRelics();
+clickText('Весло');clickText('Чайка');clickText('Волна');
+check('мелодия и дар',G.mode==='play'&&T.courtSong&&northRelics()===prize+1&&!northPin());
+hereAt(1429);testStep(8);stillShot('pier-first');
+for(let i=0;i<7;i++){
+ check('перезвон '+i,waitFor(()=>northR().bells?.[i]>0,40));if(i===4)stillShot('pier-chime');
+}
+hereAt(TUMI_SEAT);use('Туми');clickText('сыграть на');for(const q of ['Весло','Чайка','Волна'])clickText(q);
+check('играть снова без второго дара',G.mode==='saga'&&northRelics()===prize+1);clickText('Отойти');
+hereAt(251);use('пустить огни');testStep(197);stillShot('pier-boats');
+testStep(580);stillShot('pier-lake');check('на воде',!northR().fleet);
+hereAt(LEIV_BOX);use('пломбу');check('закрыт',curUi().textContent.includes('три пустых'));sagaClose();
+hereAt(1761);G.embers=100;stillShot('pier-seal');use('Лейв');
+for(const q of ['всех дверей','кошель','последнее','простить'])clickText(q);sagaClose();
+hereAt(1761);stillShot('pier-open');hereAt(LEIV_BOX);use('сундук Лейва');check('новые товары',T.forgive&&G.embers===100);
+sagaClose();const ss=JSON.parse(JSON.stringify(snap()));apply(ss);
+check('спасённая мелодия',G.taken.courtSong&&G.taken.pierCut&&G.taken.pierTongue&&G.taken.forgive&&northRelics()===prize+1&&!G.taken.lastOar);

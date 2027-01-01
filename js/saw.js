@@ -41,8 +41,15 @@ WEAPON.saw = sawArt(1); WEAPON.sawShut = sawArt(0); TRAIL.saw = TRAIL.sawShut = 
 QUIVER.push('saw'); PRIZES.push('saw'); HOWTO.saw = 'Её не выпускает из рук рудокоп, который пилит всё подряд.';
 /* полотно пошло: щелчок упора, искры с шарнира, а набор ударов сменится со следующим движением */
 function sawTurn(to, q = SAW) {
-  if (q.to === to) return; q.to = to; snd(to ? 'sawOut' : 'sawIn'); if (q !== SAW) return; q.due = to; buzz('hit'); const h = P.hand, x = P.wx(h ? h[0] : 10), y = P.wy(h ? h[1] : -24); FX.sparks(x + P.face * 12, y, P.face, 6); lamp(x + P.face * 14, y, 40, '#ffd08a', .1);
-  P.leave = sawSet;
+  if (q.to === to) return; q.to = to; snd(to ? 'sawOut' : 'sawIn');
+  if (q !== SAW) return;
+  q.due = to; P.leave = sawSet; buzz('hit');
+  // Ось латунного шарнира в последней видимой позе перед щелчком.
+  const h = P.hand, t = P.tip;
+  if (!h || !t) return;
+  const u = (SAWP.H + .5 - SAWP.px) / sawArt(q.k).len;
+  const x = P.wx(lerp(h[0], t[0], u)), y = P.wy(lerp(h[1], t[1], u));
+  FX.sparks(x, y, P.face, 6); lamp(x, y, 40, '#ffd08a', .1);
 }
 function sawSet() { const q = SAW; if (q.due === null) return; q.form = q.due; q.due = null; if (BAG.arm === 'saw' && !G.fall) { for (const n in ATK) delete ATK[n]; Object.assign(ATK, arm().mv); } }
 /* шарнир с упором: полотно долетает, чуть отскакивает и встаёт */
@@ -119,7 +126,7 @@ ARMS.saw = {
   get mv() { return SAWMV[SAW.form]; }, ripAt: .24, get hold() { return SAWHOLD[SAW.form]; }, get sch() { return SAW.form ? 'axe' : 'sword'; }, get dive() { return SAW.form ? 'gs' : undefined; }, get stake() { return SAW.form ? 'saw' : 'sawShut'; }, get rip() { return 'swRip'; },
   tick(dt) {
     const q = SAW, a = ATK[P.state]; if (a && a.turn && P.t >= a.turn && q.due === null && q.to === q.form) sawTurn(1 - q.form); if (P.state !== 'art' && q.spin) q.spin = 0; sawSwing(q, dt); q.wet = Math.max(0, q.wet - dt * .06);
-    /* добивание пилит: на каждый рывок — своя кровь */ if (P.state === 'riposte') { if (P.t < .1) { if (!q.form && q.due === null) sawTurn(1); P.saws = 0; } const f = P.target, n = P.saws | 0; if (n < 2 && P.t > [.3, .41][n] && f && !P.air) { P.saws = n + 1; const x = P.x + P.face * 38, y = P.y - (f.mid || 22) - 6; FX.gore(x, y, -P.face, f.gore, 9); FX.gash(x, y, -P.face, 4, f.gore, 1.3); snd('sawBite', x, 1); shake(2); buzz('hard'); q.wet = 1; } }
+    /* Добивание пилой. На металле зубья высекают искры. */ if (P.state === 'riposte') { if (P.t < .1) { if (!q.form && q.due === null) sawTurn(1); P.saws = 0; } const f = P.target, n = P.saws | 0; if (n < 2 && P.t > [.3, .41][n] && f && !P.air) { P.saws = n + 1; const x = P.x + P.face * 38, y = P.y - (f.mid || 22) - 6; if (steelSurface(f, 'hit') === 'flesh') { FX.gore(x, y, -P.face, f.gore, 9); FX.gash(x, y, -P.face, 4, f.gore, 1.3); q.ink = f.gore; q.wet = 1; } else FX.sparks(x, y, -P.face, 6); snd('sawBite', x, 1); shake(2); buzz('hard'); } }
   },
 };
 const SAWHOLD = [{ idle: { ln: 2, hy: .6, tw: .1, ax: 9, ay: 9, ab: 5, wa: -30, bx: 9, by: 8, sf: .58 }, run: { ax: -7, ay: 10, ab: 5, wa: 158 }, block: { ax: -8, ay: 8, ab: 5, wa: 154 } }, { idle: { ...SO_IDLE }, run: { ax: 0, ay: 9, ab: 6, wa: -146, two: 1 }, block: { ...SO_BLOCK } }];
@@ -154,15 +161,15 @@ ARTS.saw = {
         if (Math.random() < dt * 34 && !P.air) FX.sparks(cx + rnd(-6, 6), P.y - 2, -F, 1); if (Math.random() < dt * 12) FX.dust(cx - F * 8, 1, 6, 40); addLight(cx, cy + 14, 40, '#ff9a50', .3 + .3 * q.kick, .16);
         if (t >= q.next) {
           q.next += M.tick; snd('sawTeeth', undefined, .5); smite(cx - 22, cx + 22, cy - 22, cy + 22, F, 1.1, q.n % 2 ? null : new Set()); let hit = 0;
-          for (const f of G.foes) if (foeAlive(f) && Math.abs(f.x - cx) < 20 + f.r && (f.x - P.x) * F > -8 && level(f.y, f.boss ? 90 : 34)) { const gn = q.gnaw ||= new Map(), r = land(f, (gn.get(f) || 0) > 3 ? this.thru2 : this, { own: 1, vol: .25, k: 1 + Math.min(.9, q.n * .07), push: 34 }); if (r === 'hit' || r === 'kill') { hit++; S.ink = f.gore; const x = f.x - F * f.r * .6, y = f.y - (f.boss ? 30 : f.mid || 22) + rnd(-7, 7); if (f.mail || f.boss && !f.flesh) FX.sparks(x, y, -F, 6); FX.gore(x, y, -F * .7, f.gore, 5); if (Math.random() < .5) FX.gash(x, y, -F, rnd(-24, 24), f.gore, .9); f.flash *= .4; } else if (r === 'guard') { /* щит держится четыре оборота, на пятом распилен */ gn.set(f, (gn.get(f) || 0) + 1); q.bite = .16; FX.sparks(f.x - F * f.r, cy, -F, 8); for (let i = 0; i < 3; i++) part(f.x - F * f.r, cy + rnd(-8, 6), -F * rnd(20, 90), rnd(-90, -20), rnd(.4, .8), PAL.wood[rn(rnd(2, 5))], { g: 420, s: 1 }); snd('sawBite', cx, .7); } }
-          if (hit) { q.bite = .16; q.got = 1; SAW.wet = Math.min(1, SAW.wet + .1); snd('sawBite', cx, .8); shake(1.5); kick(F * 1.4); buzz('hit'); freeze(.012); }
+          for (const f of G.foes) if (foeAlive(f) && Math.abs(f.x - cx) < 20 + f.r && (f.x - P.x) * F > -8 && level(f.y, f.boss ? 90 : 34)) { const gn = q.gnaw ||= new Map(), r = land(f, (gn.get(f) || 0) > 3 ? this.thru2 : this, { own: 1, vol: .25, k: 1 + Math.min(.9, q.n * .07), push: 34 }); if (r === 'hit' || r === 'kill') { hit++; const x = f.x - F * f.r * .6, y = f.y - (f.boss ? 30 : f.mid || 22) + rnd(-7, 7); if (steelSurface(f, r) === 'flesh') { S.ink = f.gore; S.wet = Math.min(1, S.wet + .1); FX.gore(x, y, -F * .7, f.gore, 5); if (Math.random() < .5) FX.gash(x, y, -F, rnd(-24, 24), f.gore, .9); } f.flash *= .4; } else if (r === 'guard') { /* щит держится четыре оборота, на пятом распилен */ gn.set(f, (gn.get(f) || 0) + 1); q.bite = .16; FX.sparks(f.x - F * f.r, cy, -F, 8); for (let i = 0; i < 3; i++) part(f.x - F * f.r, cy + rnd(-8, 6), -F * rnd(20, 90), rnd(-90, -20), rnd(.4, .8), PAL.wood[rn(rnd(2, 5))], { g: 420, s: 1 }); snd('sawBite', cx, .7); } }
+          if (hit) { q.bite = .16; q.got = 1; snd('sawBite', cx, .8); shake(1.5); kick(F * 1.4); buzz('hit'); freeze(.012); }
         }
       }
       if (t < q.end && P.st > -10) return; q.t1 = t; snd('sawIn', undefined, .7); return;
     }
     const e = t - q.t1; S.spin = Math.max(0, 1 - e / .1); S.a += dt * 6; if (S.spin <= 0 && S.k < 1) S.k = 1; P.vx = e > .1 && e < .2 ? F * 190 : P.vx * Math.exp(-14 * dt); if (e > .08 && !q.sw) { q.sw = 1; snd('swing2', undefined, 1.2); }
     if (e >= .16 && !q.fin) {
-      q.fin = 1; let n = 0; for (const f of G.foes) if (foeAlive(f) && slotHit(P, { reach: 66 }, {}, f)) { const r = land(f, this.last, { fell: !f.boss, own: 1 }); if (r === 'hit' || r === 'kill') { n++; const x = f.x - F * 4, y = f.y - (f.mid || 22); slashAt(x, y, -62 * RAD * F, 34, 3, 'blood', { d: .22 }); FX.gore(x, y, F, f.gore, 16); FX.spray(x, y, F, -60, 2); } }
+      q.fin = 1; let n = 0; for (const f of G.foes) if (foeAlive(f) && slotHit(P, { reach: 66 }, {}, f)) { const r = land(f, this.last, { fell: !f.boss, own: 1 }); if (r === 'hit' || r === 'kill') { n++; const x = f.x - F * 4, y = f.y - (f.mid || 22); const soft = steelSurface(f, r) === 'flesh'; slashAt(x, y, -62 * RAD * F, 34, 3, soft ? 'blood' : 'steel', { d: .22 }); if (soft) FX.gore(x, y, F, f.gore, 16); FX.spray(x, y, F, -60, 2); } }
       slashAt(P.x + F * 44, P.y - 30, -58 * RAD * F, 40, 2.4, 'steel', { d: .18 }); smite(P.x + F * 10, P.x + F * 66, P.y - 56, P.y + 4, F, 2, new Set()); shake(3.6); if (n) { freeze(.09); duskIt(.24, .3); snd('sawBite', undefined, 1.3); }
     }
     if (e > .3) { q.out = 0; q.dur = q.t1 + .6; }

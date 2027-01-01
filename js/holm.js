@@ -109,8 +109,21 @@ const GOAT = { x: 2952, h: 146 }, goatArt = () => made('yulegoat', () => {
 function hayrick(b, x, y, w, h, seed, o = {}) { const r = o.r || HAYC; for (const s of [0]) b.rect(x - 1 + s, y - h - 13, 3, 20, HOLM.char[4]); for (let j = 0; j < h; j++) { const u = j / h, hw = w / 2 * (u < .28 ? lerp(.84, 1, u / .28) : Math.pow(1 - (u - .28) / .72, .62)) + (vnoise(j / 5, 1, seed) - .5) * 3; for (let i = -hw; i <= hw; i++) { const v = i / (w / 2), row = Math.floor((j + Math.abs(i) * .3 + vnoise((x + i) / 6, 3, seed) * 6) / 9), f = (j + Math.abs(i) * .3 + vnoise((x + i) / 6, 3, seed) * 6) / 9 - row, n = vnoise((x + i) / 1.7, j / 8, seed + 2); let k = 2.5 + v * 1.3 + u * 1.2 + (n > .68 ? 1 : n < .28 ? -1 : 0) - (f < .16 ? 1.4 : 0); b.set(Math.round(x + i), y - 1 - j, r[clamp(Math.round(k), 0, 6)]); } } ashOn(b, x - w * .3, x + w * .3, q => y - Math.round(h * Math.pow(1 - Math.abs(q - x) / (w * .5), .5) * .96), seed + 3, .9); for (let i = 0; i < w / 3; i++) { const q = x - w / 2 + i * 3 + hash2(i, 1, seed) * 3; b.line(q, y - 2, q + (hash2(i, 2, seed) - .5) * 6, y + 2, r[3]); } }
 /* сенной сарай: каркас, внутри сено до крыши */
 function hayBarn(B, x0, x1, F, seed) { const top = x => F - 92 + Math.abs(x - (x0 + x1) / 2) * .1, W2 = x1 - x0, r = HOLM.char; for (let x = x0 + 4; x < x1 - 4; x++) { const h = 52 + vnoise(x / 17, 1, seed) * 14; for (let j = 0; j < h; j++) { const n = vnoise(x / 1.8, j / 7, seed + 1), q = (j + vnoise(x / 9, 2, seed) * 9) % 13; B.set(x, F - 1 - j, HAYC[clamp(Math.round(1.7 + (n > .66 ? 1 : n < .3 ? -1 : 0) - (q < 2 ? 1 : 0) + j / 60), 0, 5)]); } } underRoof(B, x0, x1, x => top(x) + 6, F - 62, seed + 2, { miss: (x, d) => d > 14 }); for (const x of [x0 + 4, x0 + W2 / 2, x1 - 4]) { stanchion(B, x, F, F - 68, 8, seed + x, { burnt: (px, y) => clamp((px - x0 - W2 * .6) / 40, 0, .9) }); for (const s of [-1, 1]) if (x + s * 22 > x0 && x + s * 22 < x1) brace(B, x + s * 3, F - 46, x + s * 21, F - 67, 5, seed + s, {}); } joist(B, x0 - 8, x1 + 8, F - 70, 6, seed + 5, {});
-  shingles(B, x => x, { x0, x1, top, low: x => F - 66 + (vnoise(x / 20, 2, seed) - .5) * 3, L0: u => lerp(x0 - 12, x0 - 16, u), L1: u => lerp(x1 + 12, x1 + 16, u), seed: seed + 6, row: 7, burn: (x, d) => clamp((x - x0 - W2 * .74) / 40 + (vnoise(x / 8, d / 6, seed + 7) - .5) * .9, 0, 1.3) }); }
-function holmBarn(B, Y) { const F = Y(2850); hayBarn(B, 2806, 2894, F, 1801); hayrick(B, 3074, Y(3074), 62, 58, 1802); hayrick(B, 3118, Y(3118), 40, 38, 1803); fenceArt(B, 3010, Y(3010) - 21, 46, 22, 1804); drift(B, 2914, Y(2914), 44, 9, 1805); { const x = 2800, y = Y(2800); for (const q of [-4, 3]) B.path([x + q, y, x + q * 3, y - 40], HUE.wood[4], 2); B.path([x - 14, y - 40, x - 10, y - 32, x - 2, y - 30, x + 2, y - 40], HUE.wood[5], 2); } }
+  shingles(B, x => x, { x0, x1, top, low: x => F - 66 + (vnoise(x / 20, 2, seed) - .5) * 3, L0: u => lerp(x0 - 12, x0 - 16, u), L1: u => lerp(x1 + 12, x1 + 16, u), seed: seed + 6, row: 7, burn: (x, d) => clamp((x - x0 - W2 * .74) / 40 + (vnoise(x / 8, d / 6, seed + 7) - .5) * .9, 0, 1.3) });
+  joist(B,x0-13,x1+11,F-68,7,seed+7,{r});
+  for(const a of [x0+4,x0+W2/2,x1-4]){
+    joist(B,a-7,a+8,F-62,5,seed+a,{r});
+    for(let i=0;i<3;i++)B.rect(a-5,F-45+i*2,11,1,RAFT_NET[i%2+1]);
+    B.ellipse(a,F-65,5,5,r[1]);B.ellipse(a,F-66,4,4,r[4]);raftPin(B,a,F-66);
+  }
+  // Низкие поперечины удерживают сено за передними стойками.
+  for(const s of [-1,1]){
+    const x=x0+W2/2+s*20;
+    joist(B,x-16,x+17,F-22,5,x,{r,k:-1});
+    joist(B,x-16,x+17,F-12,5,x+1,{r,k:-1});
+  }
+}
+function holmBarn(B, Y) { const F = Y(2850); hayBarn(B, 2806, 2894, F, 1801); hayrick(B, 3074, Y(3074), 62, 58, 1802); hayrick(B, 3118, Y(3118), 40, 38, 1803); fenceArt(B, 3010, Y(3030) + 1, 46, 22, 1804); drift(B, 2914, Y(2914), 44, 9, 1805); { const x = 2800, y = Y(2800); for (const q of [-4, 3]) B.path([x + q, y, x + q * 3, y - 40], HUE.wood[4], 2); B.path([x - 14, y - 40, x - 10, y - 32, x - 2, y - 30, x + 2, y - 40], HUE.wood[5], 2); } }
 
 /* ---------- звонница и колодец ---------- */
 const BELL = { x: 1852, h: 128, w: 25 };
@@ -129,7 +142,7 @@ const belfryTop = () => made('belfrytop', () => { const w = BELL.w, b = new Buf(
 const bellArt = () => made('holmbell', () => { const b = new Buf(34, 34), m = ramp('#1a1710 #3a2f17 #6a5424 #9c7c34 #c9a650 #ecd58a'), o = ramp('#24443a #3f7060 #6ba48c'); for (let j = 0; j < 26; j++) { const u = j / 26, hw = 5 + 9 * Math.pow(u, 2.6) + 2.4 * Math.sin(Math.min(1, u * 2.2) * Math.PI / 2); for (let i = -hw; i <= hw; i++) { const v = i / hw; let c = m[clamp(Math.round(2.4 + v * 1.7 - (u < .1 ? 1 : 0)), 0, 5)]; if (vnoise((i + 20) / 5, j / 4, 1851) > .7) c = o[v > .2 ? 2 : v > -.4 ? 1 : 0]; if (j === 15 || j === 20) c = m[1]; if (j === 16 || j === 21) c = m[4]; if (j > 16 && j < 20 && (i + 40 | 0) % 4 < 2) c = m[1]; b.set(17 + i, 5 + j, c); } } b.rect(2, 30, 31, 2, m[2]); b.rect(2, 30, 31, 1, m[4]); b.rect(14, 0, 7, 6, m[2]); b.rect(16, 2, 3, 3, 0); b.outline(rgb(12, 10, 6, 200)); return b.canvas(); });
 /* колодец: сруб из плах, двускатная крышка, ворот с цепью */
 const WELL = { x: 1684 };
-function wellBack(B, F) { const x = WELL.x, r = HOLM.char; for (const s of [-1, 1]) stanchion(B, x + s * 25, F, F - 58, 6, 1861 + s, {}); joist(B, x - 29, x + 29, F - 46, 6, 1863, { k: 1 }); for (const s of [-1, 1]) { B.path([x + s * 30, F - 43, x + s * 36, F - 43, x + s * 36, F - 50], HUE.iron[4], 2); } for (let i = 0; i < 5; i++) B.rect(x - 10 + i * 5, F - 47, 3, 8, hex(i & 1 ? '#8a7448' : '#b59c66'));
+function wellBack(B, F, x = WELL.x) { const r = HOLM.char; for (const s of [-1, 1]) stanchion(B, x + s * 25, F, F - 58, 6, 1861 + s, {}); joist(B, x - 29, x + 29, F - 46, 6, 1863, { k: 1 }); for (const s of [-1, 1]) { B.path([x + s * 30, F - 43, x + s * 36, F - 43, x + s * 36, F - 50], HUE.iron[4], 2); } for (let i = 0; i < 5; i++) B.rect(x - 10 + i * 5, F - 47, 3, 8, hex(i & 1 ? '#8a7448' : '#b59c66'));
   for (const s of [-1, 1]) for (let i = 0; i < 44; i++) { const u = i / 44, X = x + s * i, t = F - 80 + i * .62; for (let j = 0; j < 8; j++) B.set(X, t + j, j < 1 ? (s > 0 ? HOLM.rim : r[5]) : r[clamp((j < 4 ? 4 : 2) + (hash2(i / 7 | 0, s, 1864) > .6 ? 1 : 0) + (s > 0 ? 1 : 0) - (i % 7 < 1 ? 2 : 0), 0, 7)]); if (u > .3 && u < .7 && s < 0) B.set(X, t - 1, HOLM.ash[5]); } B.rect(x - 3, F - 83, 7, 5, r[5]); }
 const wellFront = () => made('wellfront', () => { const b = new Buf(72, 34), r = HOLM.char, x = 36, F = 32, R = HUE.rock; for (let j = 0; j < 4; j++) { const y = F - 6 - j * 6; b.rect(6, y, 60, 6, (px, py) => r[clamp([6, 5, 4, 3, 2, 1][py - y] + (vnoise(px / 13, j * 3, 1865) > .64 ? 1 : 0) + (px > 48 ? 1 : 0), 0, 7)]); for (const s of [-1, 1]) { b.ellipse(x + s * 31, y + 3, 4, 3, r[1]); b.ellipse(x + s * 31, y + 2.8, 3, 2.3, RING[3]); b.ellipse(x + s * 31 + .4, y + 2.6, 1.3, 1, RING[2]); } } ashOn(b, 10, 62, () => F - 24, 1866, .7); for (const q of [4, 18, 40, 60]) boulderOf(b, q + 4, F + 2, 15, 6, 1867 + q, { moss: 0 }); /* глубокие борозды: кто-то пробовал достать до дна */ for (const [q, l] of [[22, 13], [26, 16], [30, 14], [34, 11]]) { b.path([q, F - 22, q + 3, F - 22 + l], r[0], 2); b.path([q + 1, F - 22, q + 4, F - 22 + l], RING[4]); } b.outline(rgb(12, 8, 7, 170)); return b.canvas(); });
 
@@ -141,6 +154,14 @@ function boatRoof(b, F) {
   /* нутро */ for (let x = x0 + 5; x < x1 - 5; x++) { const u = (x - x0) / W2; for (let y = Math.round(at(u, .25)); y < F - h + 8; y++) b.set(x, y, r[0]); }
   for (let x = x0; x <= x1; x++) { const u = (x - x0) / W2, t = at(u, 1), l = at(u, 0); for (let y = Math.round(t); y <= l; y++) { const v = clamp((l - y) / Math.max(1, l - t), 0, 1), row = Math.min(N - 1, Math.floor(v * N)), f = v * N - row, n = vnoise(x / 15, row * 3, 1903), pl = Math.floor((x + row * 23) / 34), jt = (x + row * 23) % 34 < 1; let q = 3 + (f > .8 ? 1.6 : f < .16 ? -2 : 0) + (n > .64 ? 1 : n < .3 ? -1 : 0) + v * 1.2 + (hash2(pl, row, 1904) > .7 ? .7 : 0) - (jt ? 2 : 0) + (u > .62 ? .5 : u < .2 ? -.6 : 0); let c = r[clamp(Math.round(q), 0, 7)]; if (Math.floor(v * N * 1) === 2 && f > .3 && f < .7) c = mix(c, hex('#8b2a21'), .5); if (y - t < 1.5) c = HOLM.rim; b.set(x, y, c); } if ((x - x0) % 17 === 8) for (let q = 1; q < N; q++) b.set(x, Math.round(lerp(l, t, q / N)) + 1, HUE.iron[4]); }
   /* штевни */ for (const s of [-1, 1]) { const X = s < 0 ? x0 : x1; spar(b, wayOf([[X - s * 4, F - h - 5], [X + s * 5, F - h + 1], [X + s * 9, F - h + 9], [X + s * 6, F - h + 15]]), t => lerp(4, 2.4, t), (q, S, l) => r[clamp(Math.round(4 + l * 2), 1, 7)]); } for (const q of [.3, .55, .74]) ashOn(b, x0 + W2 * q - 9, x0 + W2 * q + 8, x => Math.round(at((x - x0) / W2, 1)), 1906 + q * 9, .7);
+  // Ладья лежит на поперечных козлах. Вставки в выемках
+  // под бортами передают вес на две стойки над очагом.
+  const y=F-h+3;
+  joist(b,x0-1,x1+2,y,7,1907,{r});
+  for(const [u,s] of [[x0+12,1],[x1-12,-1]]){
+    shoreKnee(b,u,y+3,s,16,r,u);
+    b.ellipse(u,y+2,5,5,r[1]);b.ellipse(u,y+2,4,4,r[4]);raftPin(b,u,y+2);
+  }
   /* под крышей: лавка со шкурой, бочонок, сети */ joist(b, x0 + 18, x0 + 40, F - 11, 4, 1907, { k: 1 }); for (const q of [20, 36]) b.rect(x0 + q, F - 8, 3, 8, r[3]); for (let i = 0; i < 19; i++) { const l = 5 + vnoise(i / 3, 1, 1908) * 5; for (let j = 0; j < l; j++) b.set(x0 + 20 + i, F - 13 + j, ramp('#3b2e24 #5c4a3a #82694f #a88c69')[clamp((j < 2 ? 3 : 2) - (vnoise(i / 2, j / 3, 1909) < .4 ? 1 : 0), 0, 3)]); }
 }
 /* паром: лёг на борт, вода по лавки. Доски черны с одного конца */
@@ -184,7 +205,36 @@ function holmGate0(B, Y) {
 const gateLeaf = () => made('gateleaf', () => { const { x, x1, h } = GATEH, ox = x - 40, up = 134, b = new Buf(130, up + 16), r = HOLM.char, X = q => q - ox; joist(b, X(x) - 20, X(x1) + 26, up - h - 8, 10, 1961, {}); joist(b, X(x) - 24, X(x1) + 30, up - h - 13, 5, 1962, { k: 1 }); stanchion(b, X(x1), up + 8, up - h, 17, 1963, { k: 1 }); for (let j = 0; j < 58; j++) for (const q of [0, Math.PI]) { const e = Math.sin(j / 5 + q) * 5.6; if (Math.cos(j / 5 + q) > -.3) { b.set(Math.round(X(x1) + e), up - 82 + j, r[7]); b.set(Math.round(X(x1) + e) + 1, up - 82 + j, r[2]); } } b.rect(X(x1) - 12, up - 3, 24, 13, HUE.rock[3]); b.rect(X(x1) - 12, up - 3, 24, 2, HUE.rock[6]); for (const s of [-1, 1]) brace(b, X(x1) + s * 8, up - h + 22, X(x1) + s * 26, up - h, 5, 1964 + s, {}); bearHead(b, X((x + x1) / 2) - 4, up - h - 14, -1, 1.08, r, { k: 1, eye: hex('#ffcf7a') }); ashOn(b, X(x) - 18, X(x) + 8, () => up - h - 13, 1966, .8); ashOn(b, X(x1) - 6, X(x1) + 24, () => up - h - 13, 1967, .8); /* замок сорван, цепь болтается */ for (let j = 0; j < 17; j++) b.set(X(x1) - 9 + (j & 1), up - 52 + j, HUE.iron[j & 1 ? 5 : 3]); b.outline(rgb(12, 8, 7, 170)); return { cv: b.canvas(), x: ox, y: -up }; });
 const LOOK0 = { x: 1180, h: 104, w: 27 };
 function lookout(B, F) { const { x, h, w } = LOOK0, r = HOLM.char, y = F - h + (WORLD_UP - F), Y0 = WORLD_UP - h; for (const s of [-1, 1]) brace(B, x + s * (w - 6), F - 3, x + s * (w - 12), Y0 + 4, 6, 1971 + s, { k: -2 }); for (let i = 0; i < 2; i++) { const H = F - Y0 - 8, a = F - 4 - i * H / 2, z = a - H / 2; brace(B, x - w, a, x + w, z + 4, 4, 1973 + i, { k: -1 }); brace(B, x + w, a, x - w, z + 4, 4, 1975 + i, {}); if (i) joist(B, x - w - 2, x + w + 2, a - 1, 5, 1977, {}); } for (const s of [-1, 1]) { stanchion(B, x + s * w, F + 2, Y0 + 3, 8, 1979 + s, {}); brace(B, x + s * w, Y0 + 24, x + s * (w + 8), Y0 + 7, 4, 1981 + s, {}); boulderOf(B, x + s * w, F + 4, 18, 8, 1983 + s, { moss: 0 }); } joist(B, x - w - 10, x + w + 10, Y0 + 4, 6, 1985, { k: -1 }); for (let q = -w - 11; q < w + 11; q++) { const v = (q + 60) % 9; B.set(x + q, Y0, r[v < 1 ? 2 : 7]); for (let j = 1; j < 4; j++) B.set(x + q, Y0 + j, r[v < 1 ? 1 : j < 3 ? 5 : 2]); }
-  for (const s of [-1, 1]) stanchion(B, x + s * (w - 1), Y0, Y0 - 58, 5, 1987 + s, {}); joist(B, x - w, x + w, Y0 - 19, 3, 1989, { k: 1 }); for (let q = -w + 6; q < w - 3; q += 8) B.rect(x + q, Y0 - 17, 2, 17, r[3]); shingles(B, q => q, { x0: x - w, x1: x + w, top: q => Y0 - 78 + (q - x) * .16, low: q => Y0 - 55 + (q - x) * .16, L0: () => x - w - 11, L1: () => x + w + 11, seed: 1990, row: 7 }); joist(B, x - w - 10, x + w + 10, Y0 - 55, 3, 1991, {}); }
+  // Дальний край односкатной вышки выше ближнего. Двойной
+  // оклад и нависающая тыльная стенка дают укрытие дозорному.
+  const eave=u=>Y0-55+rn((u-x)*.16);
+  boards(B,x-w+1,x+w,Y0-28,Y0-64,1986,{r,k:-2,w:8,
+    miss:(u,v)=>v>eave(u)+10+rn(Math.abs(u-x)*.38)});
+  for(const s of [-1,1]){
+    const a=x+s*(w-1),t=eave(a);
+    stanchion(B,a,Y0,t-6,8,1987+s,{r});
+    brace(B,a,t+21,a-s*18,eave(a-s*18)+1,6,1989+s,{r});
+    for(const d of [5,20])joist(B,a-5,a+6,t+d,4,1989+s,{r});
+    joist(B,a-6,a+7,Y0-7,7,a,{r});
+    for(const j of [0,2,4])B.rect(a-5,Y0-15+j,11,1,RING[3]);
+  }
+  joist(B,x-w,x+w,Y0-19,4,1989,{k:1});
+  for(let q=-w+6;q<w-3;q+=8)B.rect(x+q,Y0-16,3,16,r[3]);
+  shingles(B,q=>q,{x0:x-w,x1:x+w,top:q=>eave(q)-23,low:eave,
+    L0:()=>x-w-10,L1:()=>x+w+10,seed:1990,row:7});
+  for(let u=x-w-12;u<=x+w+12;u++){
+    B.rect(u,eave(u)-2,1,7,(_,v)=>r[[6,5,4,3,3,2,1][v-eave(u)+2]]);
+    B.rect(u,eave(u)-26,1,5,(_,v)=>r[[7,5,4,3,1][v-eave(u)+26]]);
+  }
+  for(const s of [-1,1]){
+    const u=x+s*(w+9),y=eave(u);
+    bargeboard(B,v=>rn(v),v=>u+s*(v*5-3),y-27,y+4,1991+s);
+    for(const a of [u-s*10,u-s*24]){
+      const v=eave(a);
+      B.ellipse(a,v+1,5,5,r[1]);B.ellipse(a,v,4,4,r[4]);raftPin(B,a,v);
+    }
+  }
+}
 
 /* ---------- двор длинного дома и дальний берег ---------- */
 /* горелое знамя на высоком шесте: медведь на красном */

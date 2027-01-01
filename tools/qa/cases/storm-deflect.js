@@ -1,0 +1,33 @@
+G.taken.jump=G.taken.parry=G.taken['guide-storm']=1;G.fires.fill(true);
+G.lv={hp:7,st:5,str:4};
+await testPlace("storm",494);G.god=false;G.roam=true;P.inv=0;P.hp=P.chip=maxHp();
+const s=northR(),crew=G.foes;
+const reset=x=>{G.foes=[];hereAt(x);P.st=maxSt();P.inv=0;s.marks=[];s.storm=99;};
+reset(585);
+const hp=P.hp;
+northOmen('storm',585,1.08,18,{dmg:23});
+testStep(33);stillShot("storm-foretell");testStep(29);stillShot("storm-foretell2");
+check("рана от молнии",waitFor(()=>P.hp<hp,40));stillShot("storm-burn");testStep(90);
+const hit=P.hp;
+reset(510);northOmen('storm',510,1.08,18,{dmg:23});
+testStep(17);stride(565);testStep(60);check("шаг в сторону",P.hp===hit);
+reset(550);P.might=0;
+function blade(){
+  const m=northOmen("storm",P.x,1.08,18,{dmg:23});
+  testStep(46);press("jump");testStep(9);press("light");
+  check("поймал",waitFor(()=>m.done,16)&&P.hp===hit);
+}
+blade();stillShot("storm-return");testStep(79);check("заряжен меч",P.might>.92&&s.charged>0);
+reset(650);
+const guard=crew.find(f=>f.x===520);
+guard.sight=0;G.foes=[guard];
+const enemy=guard.hp;blade();testStep(12);stillShot('storm-reflect');
+check("вернул копейщику",waitFor(()=>guard.hp<enemy));testStep(67);
+reset(360);const v=G.props.find(q=>q.k==='barrel'&&q.x===361);check('целая бочка',v.s==='ok');
+northOmen('storm',361,.42,18,{dmg:18});stride(310);testStep(38);
+check('молния разбила дерево',v.s!=='ok');
+reset(680);const T=crew.find(f=>f.x===635);T.x=683;T.sight=0;G.foes=[T];hereAt(735);
+const start=T.hp;northOmen('storm',680,.55,18,{dmg:18});testStep(45);check('по врагу на земле',T.hp<start);
+reset(STORM.fire);s.storm=.01;testStep(390);check('тихо у костра',!s.marks.length&&P.hp===hit);
+reset(1980);s.time=4;s.storm=20;testStep(57);stillShot('storm-wind');
+check('порыв сдвинул',P.x<1978&&P.x>1895);

@@ -4,7 +4,7 @@
 
 /* ---------- гать вниз по ручью: Чёрный бор — Топь ---------- */
 const GATX = 1590, GATD = 48, WAY = { s: '', t: 0, d: 0, n: 0 };
-const gatMid = d => GATX - 2 + d * .56 + Math.sin(d / 15) * 2.4, gatHalf = d => 11.5 + d * .15, gatTilt = d => lerp(-.2, .03, clamp(d / 46, 0, 1));
+const gatMid = d => GATX - 2 + d * .48 + Math.sin(d / 22) * 3.1, gatHalf = d => 14 + d * .24, gatTilt = d => lerp(-.135, .025, clamp(d / 54, 0, 1));
 const GATC = ramp('#17140f #282219 #40372a #5c5040 #7a6c54 #9a8a6c #b9a985 #d3c5a0');
 /* брёвна лежат поперёк тропы вплотную, к зрителю толще. Между ними земля, на них мох */
 function brookGat(f, FY) {
@@ -18,6 +18,63 @@ function brookGat(f, FY) {
   }
   /* дёрн по краям наползает на брёвна */
   for (let d = 0; top(d) < f.h; d += 2) for (const s of [-1, 1]) { const m = gatMid(d) + s * (gatHalf(d) + 3), n = vnoise(d / 7, s, 1230); if (n < .42) continue; for (let q = 0; q < 5; q++) { const x = Math.round(m + (hash2(d, q, 1231 + s) - .5) * 7), l = 2 + hash2(d, q, 1232) * 4; for (let j = 0; j < l; j++) f.set(x, at(x, d) - j + 2, sink(WOODS.moss[clamp(2 + j, 0, 5)], d, 34, 80)); } }
+  brookRail(f,y0,-1);brookRail(f,y0,1);
+}
+/* Оба края гати в одной сетке с торцами брёвен. Высокие стойки
+   оказываются за путником и стрелкой, башмаки и канат перед ними. */
+function brookPier(d, side) {
+  const x = rn(gatMid(d) + side * (gatHalf(d) + 1));
+  return {x, y:rn(d + (x-gatMid(d))*gatTilt(d)), hook:x+side*14, top:-70+side*2};
+}
+function brookHead(b, Y) {
+  const base=Y(GATX), w=HUE.wood, m=HUE.iron;
+  for (const side of [-1,1]) {
+    const {x,y,hook,top}=brookPier(1,side), v=base+top;
+    b.rect(x-3,v-4,6,y-top+5,w[0]);
+    b.rect(x-2,v-3,4,y-top+4,w[3]);b.rect(x-2,v-3,1,y-top+3,w[5]);
+    b.line(x,v+12,x+side*9,v-2,w[0],4);b.line(x,v+11,x+side*9,v-2,w[4],2);
+    b.line(x-side*3,v-2,hook+side*2,v-2,w[1],5);
+    b.line(x-side*3,v-3,hook+side*2,v-3,w[4],2);
+    b.line(x-side*3,v-4,hook+side*2,v-4,w[6]);
+    for (const u of [x,hook]) {
+      b.rect(u-2,v-5,5,6,m[1]);b.rect(u-1,v-5,3,5,m[3]);
+      b.rect(u-1,v-4,2,2,m[1]);b.rect(u-1,v-4,2,1,m[5]);
+    }
+    b.rect(x-3,v+8,6,3,m[1]);b.rect(x-3,v+8,6,1,m[4]);
+  }
+}
+function brookLamps(X,Y,w) {
+  if(!onScreen(X(GATX),w,100))return;
+  const base=-rn(heightAt(GATX));
+  for (const side of [-1,1]) {
+    const {hook,top}=brookPier(1,side), y=base+top;
+    const a=G.calm?0:.065*Math.sin(G.t*1.6+side)+.018*Math.sin(G.t*2.7-side);
+    g.save();g.translate(X(hook)+.5,Y(y)+.5);g.rotate(a);
+    g.drawImage(lanternArt(),-7.5,-.5);g.restore();
+    addLight(hook-12*Math.sin(a),y+12*Math.cos(a),58,'#ffb155',.8+.08*Math.sin(G.t*6+side),.35);
+  }
+}
+function brookRail(b,base,side) {
+  let prev;
+  for (const d of [1,26,57,94,124]) {
+    const p=brookPier(d,side),x=p.x,y=base+p.y,z=y-18-rn(d*.16);
+    const shade=(d+z-base)*.5, c=k=>sink(GATC[k],shade,34,80), m=k=>sink(HUE.iron[k],d,34,80);
+    if(prev){
+      const n=2*Math.max(z-prev.z,Math.abs(x-prev.x));
+      for(let j=0;j<=n;j++){
+        const t=j/n,u=rn(lerp(prev.x,x,t)),v=rn(lerp(prev.z,z,t)+Math.sin(t*Math.PI)*(5+d*.024));
+        const depth=lerp(prev.shade,shade,t);
+        b.rect(u-1,v,3,3,sink(GATC[0],depth,34,80));
+        b.rect(u-1,v,2,1,sink(GATC[5],depth,34,80));
+      }
+    }
+    b.rect(x-3,z-3,6,y-z+5,c(0));b.rect(x-2,z-2,4,y-z+3,c(3));
+    b.rect(x-2,z-2,1,y-z+2,c(6));b.rect(x+1,z-1,2,y-z+2,c(2));
+    for (const j of [-2,1,3]) b.line(x-3,z+j,x+3,z+j-1,c(j<0?7:5));
+    b.rect(x-4,y-5,8,7,m(0));b.rect(x-3,y-4,6,5,m(2));
+    b.rect(x-3,y-4,6,1,m(4));b.rect(x-2,y-2,4,2,m(1));b.rect(x-1,y-2,2,1,m(5));
+    prev={x,z,shade};
+  }
 }
 /* морда лягушки: два глаза на макушке и рот до ушей */
 const FROG = Buf.art(['..###.....###..', '.#ooo#...#ooo#.', '.#o#o#####o#o#.', '.#ooo#ooo#ooo#.', '#o###ooooo###o#', '#ooo#ooooo#ooo#', '#ooooooooooooo#', '#o#ooooooooo#o#', '.#o#########o#.', '..##ooooooo##..', '....#######....'], { '#': hex('#23170c'), o: hex('#5a3f22') });
@@ -33,6 +90,7 @@ function frogPost(b, x, base) {
 function gatGo(dir) { WAY.s = dir > 0 ? 'down' : 'up'; WAY.t = 0; P.vx = 0; P.inv = 2; P.face = dir; P.x = gatMid(dir > 0 ? 0 : GATD); pSet('ride'); }
 function gatRide(dt) {
   WAY.t += dt; const u = clamp(WAY.t / 1.15, 0, 1), dn = WAY.s === 'down', d = (dn ? u : 1 - u) * GATD, x = gatMid(d), sp = Math.abs(x - P.x); P.vx = u < 1 ? (dn ? 42 : -42) : 0; if (u < 1) P.ph += (sp * 1.5 + dt * 12) * TAU / cycOf(42); P.x = x; P.y = ground(x); P.lag = d + ground(GATX) - ground(x); if ((WAY.n -= dt) < 0) { WAY.n = .3; snd('tapWood', P.x, .3); }
+  if (dn && u>=1 && WAY.arrive) { const go=WAY.arrive; WAY.arrive=null; go(); }
   if (u >= 1 && !dn) { P.lag = 0; P.vx = 0; WAY.s = ''; P.safe = P.x; pSet('move'); }
 }
 function gatPose() { const p = pose({ ln: 1, ax: 8, ay: 10, ab: 5, wa: -40, bx: 8, by: 9, sf: .55 }), H = arm().hold; if (H) Object.assign(p, H.run); return gait(p, P.ph, 42, 1, H ? { sa: 1.6, sb: 3, wa: 2 } : { sa: 2, sb: 3, wa: 5 }) || p; }
@@ -67,8 +125,9 @@ function ropeRide(dt) {
 /* ---------- всё это — к землям ---------- */
 {
   const F = LANDS.forest, R = LANDS.road, B = LANDS.bog, after = (L, k, fn) => { const was = L[k]; L[k] = (...a) => { was?.(...a); fn(...a); }; };
-  after(F, 'front', (X, Y, w, dt, SX, SY, show) => overWay(X, Y, show)); F.ride = gatRide; F.ridePose = gatPose; { const was = F.sow; F.sow = (r, put, free) => was(r, put, x => free(x) && !(x > GATX - 18 && x < GATX + 34)); }
-  F.exits.push({ x: GATX, r: 14, s: 'Вниз по гати, в Топь', to: 'bog', at: -14, walk: 72, back: 1, face: 1, step: () => gatGo(1) });
+  after(F, 'back', brookLamps);
+  after(F, 'front', (X, Y, w, dt, SX, SY, show) => overWay(X,Y,show)); F.ride = gatRide; F.ridePose = gatPose; { const was = F.sow; F.sow = (r, put, free) => was(r, put, x => free(x) && !(x > GATX - 18 && x < GATX + 34)); }
+  F.exits.push({ x: GATX, r: 21, s: 'Спуститься к Топи', to: 'bog', at: -14, walk: 72, back: 1, face: 1, depart: go => { gatGo(1); WAY.arrive=go; } });
   F.tables.SIGNS.push({ x: GATX - 20, h: 66, s: 'Ниже по ручью — Топь. Увидишь фонарь — не ходи за ним.' });
   after(R, 'front', (X, Y, w, dt, SX, SY, show) => { if (ropeOn()) { drawBridgeRope(X, Y, w); overWay(X, Y, show); } }); R.ride = ropeRide; R.ridePose = ladderPose; R.abyss = x => WAY.s === 'rope' && P.state === 'ride' && Math.abs(x - ROPEX) < 60; /* под мостом плащу и гребню не во что упереться */
   const down = () => !!G.won.holm; R.exits.push({ x: ROPEX, r: 11, get s() { return down() ? 'Спуститься на Хольм' : 'Спуститься к реке'; }, get to() { return down() ? 'holm' : 'bog'; }, get at() { return down() ? ROPES.holm.x : 3702; }, get walk() { return down() ? .5 : 30; }, face: -1, when: ropeOn, step: () => ropeGo(-1), then: () => { if (LAND.id === 'holm') later(.02, () => ropeGo(-1)); } });

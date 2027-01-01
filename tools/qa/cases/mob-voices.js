@@ -1,0 +1,68 @@
+// По одному действию рыцаря и ответу каждой школы. Ждём и кадр жеста,
+// и его игровой результат. При повторном прохождении не засоряем экран.
+G.taken.jump=G.taken.parry=G.taken['guide-harvest']=1;
+await testPlace('harvest',2290);
+const s=northR();
+function setup(kind,dist=100){
+  G.god=false;G.foes=[];G.banner=G.tip=G.prompt=null;G.cards=[];G.floats=[];G.rings=[];G.parts=[];s.bolts=[];s.marks=[];s.bones=[];
+  s.legendT=0;s.murmur=null;s.mutterAt=-30;P.burn=0;P.inv=0;P.hp=P.chip=maxHp();P.st=maxSt();pSet('move');hereAt(2290);P.face=1;
+  const f=sagaCall(kind,P.x+dist,{aware:true,face:-1});f.cool=4;return f;
+}
+let f=setup('rune',122);
+const hp=P.hp;f.cool=0;
+check('Веер',waitFor(()=>s.bolts.length===3,85));
+const row=s.bolts.slice();
+check('У кромки щита',waitFor(()=>row[0].x-P.x<31,60));
+press('block');
+check('Встречный удар',waitFor(()=>row.some(b=>b.friend),18));
+check('Один огонь вернулся',row.filter(b=>b.dead).length===2&&P.hp===hp);
+testStep(9);stillShot('fan-split');
+check('Рунник получил свой залп',waitFor(()=>f.hp<f.hpMax,80)&&P.hp===hp);
+
+f=setup('seer',108);
+const soldier=sagaCall('soldier',P.x+37,{aware:false,face:-1});
+soldier.cool=8;f.cool=0;
+check('Союзник выбран',waitFor(()=>f.ward===soldier,10));
+northWound(soldier,500);testStep(18);
+check('Потеряла бойца, не швырнула яд',f.state==='chase'&&f.wardLost&&!f.aura&&!s.bolts.length);
+stillShot('empty-ward');
+const msg=s.murmur;
+check('Тишина между событиями',!northMutter(f,'other','Тише.')&&s.murmur===msg);
+check('Провидица заговорила',msg?.key==='lost-warrior');
+msg.at-=3;northMurmur(s,V.w,V.h);
+check('Пауза сохраняется после исчезновения строки',!s.murmur&&!northMutter(f,'other','Тише.'));
+s.mutterAt-=11;
+check('Лишнего повтора нет',!northMutter(f,'lost-warrior','Встань же…'));
+G.prompt={};check('Подсказка важнее реплики',!northMutter(f,'other','Тише.'));G.prompt=null;
+check('Другая реплика допустима',northMutter(f,'other','Тише.'));
+f=setup('seer',95);
+const ward=sagaCall('soldier',P.x+47,{aware:true});ward.cool=8;
+f.cool=0;check('Оберег',waitFor(()=>ward.northGuard,83));
+const blow=()=>northWound(ward,13,{heavy:true,blade:true});
+check('Держит первый удар',blow()==='immune'&&ward.northGuard&&f.bracedAt!=null);
+blow();testStep(18);stillShot('ward-strain');
+check('Двойной контакт не ломает оберег',ward.northGuard===f);
+check('Два взмаха рвут оберег',blow()==='immune'&&!ward.northGuard&&!f.aura&&ward.hp===ward.hpMax);
+testStep(12);stillShot('ward-fail');
+check('Теперь уязвим',northWound(ward,10)==='hit');
+f=setup('dark',84);f.cool=0;
+check('Темнота',waitFor(()=>f.aura>0&&s.dark>.9,160));
+P.burn=3;P.face=-1;press('light');testStep(12);
+check('За спиной не ослепляет',f.aura>0);
+check('Свободное движение',waitFor(()=>P.state==='move',65));P.face=1;
+press('light');testStep(22);stillShot('shield-eyes');
+check('Отшатнулся от огня без касания',!f.aura&&s.dark<.4&&f.hp===f.hpMax);
+f=setup('mirror',81);f.cool=0;
+check('Два отражения',waitFor(()=>G.foes.length===3,100));
+const copies=G.foes.filter(q=>q.fake);
+northWound(copies[0],5);testStep(7);stillShot('mirror-startle');
+check('Вздрогнул подлинный',f.recoilAt>0&&!copies[1].recoilAt&&!f.dead&&f.hp===f.hpMax);
+press('jump');testStep(33);northWound(copies[1],5);testStep(15);stillShot('mirror-alone');
+check('Остался один',G.foes.filter(q=>!q.dead).length===1&&s.murmur?.key==='last-glass');
+f=setup('clerk',114);
+const h={x:P.x+33,y:ground(P.x+33),t:1,back:9};s.bones=[h];f.cool=0;
+check('Могила выбрана',waitFor(()=>f.relic===h&&f.tolled,62));press('light');
+check('Ударом разбит череп',waitFor(()=>h.smashed,19));
+check('Пустой звон',waitFor(()=>f.recoilAt,68)&&G.foes.length===1);
+testStep(17);stillShot('empty-censer');
+check('Дьяк умолк, могила пуста',!f.relic&&!s.bones.length&&f.cool>2.91);

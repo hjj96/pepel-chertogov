@@ -363,6 +363,13 @@ function drawCape(b, c, A, D, k, L, fl) {
   r.push(A[0], A[1]); b.poly(l.concat(r), L.fx?.cape ? L.fx.cape(c, k, q) : q[1]);
   const x0 = (A[0] + D[0]) / 2, y0 = (A[1] + D[1]) / 2, fold = (s, t) => { const o = [lerp(x0, s > 0 ? D[0] : A[0], Math.abs(s)), lerp(y0, s > 0 ? D[1] : A[1], Math.abs(s))]; for (let i = 1; i < n; i++) { const e = s > 0 ? [l[i * 2], l[i * 2 + 1]] : [r[(n - 1 - i) * 2], r[(n - 1 - i) * 2 + 1]]; o.push(lerp(c[i].x, e[0], Math.abs(s)), lerp(c[i].y, e[1], Math.abs(s))); } b.path(o, q[t]); };
   fold(.4, 0); fold(-.3, 0); fold(-.8, 2);
+  if(L.sewnScarlet){
+    /* Стежки идут по узлам ткани и повторяют движение свободного края. */
+    const edge=l.slice(-4).concat(r.slice(0,4));
+    const tint=L.hemColors||COURT_THREADS.red.colors;
+    b.path(edge,tint[0],2); b.path(edge,tint[1]);
+    for(let i=1;i<4;i++){const j=i*2;b.set(Math.round(edge[j]),Math.round(edge[j+1]),tint[2]);}
+  }
 }
 /* большой плащ великана: то же полотно по узлам, но подол рваный, складки — клинья, по краю остатки каймы */
 function drawMantle(b, c, A, D, k, L, fl) {

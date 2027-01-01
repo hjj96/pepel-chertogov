@@ -1,0 +1,10 @@
+G.roam=true;await testPlace("ford",437);hereAt(552);
+use('поднять щит');check('щит ждёт подмоги',!northTaleDone('ford'));
+G.taken.fordHeld=1;const ore=northOre();hereAt(513);stillShot('ford-memory');
+stride(552);use('поднять щит');testStep(90);
+check('знак на щите',northTaleDone('ford')&&northOre()===ore+1);
+stride(635);P.face=1;press("light");testStep(75);
+check('разбитый обожжённый щит',northR().shards&&northR().legend.includes("скобам"));
+stillShot('ford-clue');
+stride(146);testStep(30);stillShot('ford-emblem');
+check('один раз',northOre()===ore+1);

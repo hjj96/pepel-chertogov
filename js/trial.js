@@ -3,9 +3,49 @@
    Рогов сначала три глотка, остальные пять надо найти. Поблажка после смертей есть, но включает её сам игрок. */
 
 /* ---------- вес удара ---------- */
-/* рядовые, владыки, ловушки и огонь, живучесть рядовых */
-const HARSH = { road: [1.2, 1.36, 1.1, 1], forest: [1.7, 1.7, 1.25, 1.1], tomb: [1.9, 2.5, 1.35, 1.25], mine: [1.95, 2.05, 1.4, 1.15], bog: [2.1, 2.5, 1.5, 1.25], holm: [2.05, 1.22, 1.4, 1.35], fall: [1, 1, 1, 1] };
-const harsh = () => HARSH[LAND.id] || [2.4, 2, 1.6, 1.5];
+/* Рядовые, владыки, ловушки и огонь, живучесть рядовых.
+   Сравниваем сами удары: у Бьярки 51 за секиру, у Торгрима 28.
+   У короля меч первой ночи (50), у Сурта тяжёлый молот (25). */
+const HARSH = {
+  fall: [1, 1, 1, 1], road: [1.2, 1.36, 1.1, 1], forest: [1.7, 1.7, 1.25, 1.1],
+  tomb: [1.9, 2.5, 1.35, 1.25], mine: [1.98, 2.12, 1.4, 1.15],
+  bog: [2.1, 2.54, 1.5, 1.25], holm: [2.17, 1.49, 1.4, 1.35],
+};
+/* Дальние земли одного яруса идут одна за другой. Удар усиливается
+   и в свободном путешествии. Уровень героя, открытые огни и порядок
+   обхода земель не меняют силы уже встреченного противника. */
+const NORTH_BLOWS = {
+  barrows: [1.58, 1.66], wild: [1.73, 1.7], delta: [1.76, 1.74], web: [1.83, 1.95],
+  bone: [1.94, 1.98], mine2: [2.04, 2.06], prison: [2.12, 2.26], holm2: [2.2, 2.1],
+  burrow: [2.21, 2.27], ford: [2.25, 2.31], pass: [2.34, 2.52], twins: [2.42, 2.59],
+  isles: [1.92, 1.99], storm: [2.53, 2.65], forge: [2.65, 2.77], throne: [2.78, 1.69]
+};
+function northTrial(id,tier){
+  const [guard,lord]=NORTH_BLOWS[id]||[1.1+tier*.245,1.18+tier*.22];
+  return [guard,lord,1.06+tier*.13,1+tier*.143];
+}
+/* В следующем круге крепнут и защитники тракта, к которым возвращаешься
+   с уже закалённым клинком. Обвалы, ловушки и первая ночь остаются прежними. */
+function circleWeight(){
+  return G.fall||LAND.id==='fall'?0:Math.min(7,G.taken?.cycle||0);
+}
+function harsh(){
+  const q=HARSH[LAND.id]||[2.4,2,1.6,1.5],n=circleWeight();
+  if(!n)return q;
+  const early=LAND.id==='road'?.54:LAND.id==='forest'||LAND.id==='inn'?.26:0;
+  return [q[0]*(1+.14*n+early*.5),q[1]*(1+.12*n+early*.36),q[2],q[3]*(1+.23*n+early)];
+}
+function circleGuard(foes){
+  const n=circleWeight();
+  if(!n)return;
+  for(const f of foes){
+    if(f.souls>0)f.souls=rn(f.souls*(1+.25*n));
+    if((f.boss||f.mate)&&!f.saga){
+      const k=1+.23*n+(LAND.id==='road'?.54:LAND.id==='forest'?.26:0);
+      f.hp=f.barHp=f.hpMax=rn(f.hpMax*k);
+    }
+  }
+}
 /* чей это удар: у первого встречного рука легче, он учит */
 function weigh(o) { const k = harsh(), s = o.src || o.it && o.it.src; return s ? s.boss || s.mate ? k[1] : s.green ? Math.min(k[0], 1.1) : k[0] : G.inBoss ? k[1] : k[2]; }
 { const strike1 = strikePlayer; strikePlayer = function (o) { const k = weigh(o); return strike1(k === 1 ? o : { ...o, dmg: o.dmg * k, k, ks: 1 + (k - 1) * .35 }); }; }

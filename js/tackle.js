@@ -100,8 +100,8 @@ function hookHome(q = 0) { HOOK.s = 'home'; HOOK.t = -q; HOOK.x0 = HOOK.x; HOOK.
 function hookOff() { HOOK.s = ''; HOOK.f = HOOK.l = HOOK.loot = HOOK.T = null; }
 /* удар брошенным гарпуном */
 function hookStruck(f) {
-  const H = HOOK, a = { dmg: 22, poise: H.k > .5 ? 30 : 20, thrust: true, cut: H.a / RAD, w: 1.6 + H.k * .4, heavy: H.k > .45, airy: true, from: 0, to: 0 }, hp = f.hp, c = P.charge, F = P.face; P.charge = H.k; P.face = H.F; P.hits = [new Set([f])]; land(f, a); P.face = F; P.charge = c; P.vx = 0; P.drag = 0;
-  if (f.dead || f.hp === hp) { if (!f.dead) snd('thunk', f.x); hookHome(.05); return; } snd('twang', f.x); H.s = 'bite'; H.t = 0; H.f = f; H.dx = H.x - f.x; H.dy = H.y - f.y; H.tug = 1; f.aware = true;
+  const H = HOOK, a = { shot: true, x: H.x - H.F * 5, y: H.y, dmg: 22, poise: H.k > .5 ? 30 : 20, thrust: true, cut: H.a / RAD, w: 1.6 + H.k * .4, heavy: H.k > .45, airy: true, from: 0, to: 0 }, hp = f.hp, c = P.charge, F = P.face; P.charge = H.k; P.face = H.F; P.hits = [new Set([f])]; land(f, a); P.face = F; P.charge = c; P.vx = 0; P.drag = 0;
+  if (f.dead || f.hp === hp) { hookHome(.05); return; } snd('twang', f.x); H.s = 'bite'; H.t = 0; H.f = f; H.dx = H.x - f.x; H.dy = H.y - f.y; H.tug = 1; f.aware = true;
 }
 /* полёт и верёвка: идёт каждый шаг, в каком бы состоянии ни был герой */
 function stepHook(dt) {
@@ -118,8 +118,14 @@ function stepHook(dt) {
     if (f) { if (f.dead) { hookHome(.05); return; } H.x = f.x + H.dx; H.y = f.y + H.dy; if (!f.boss) f.vx = 0; }
     if (H.t < (f && f.boss ? .13 : .085)) return;
     if (H.l) { const F = H.F, e = H.e, y1 = -hOf(H.l, e + F * 2) + 15, x1 = e - F * 7, d = Math.hypot(x1 - P.x, y1 - P.y); H.z = { x0: P.x, y0: P.y, x1, y1, T: clamp(d / 470, .15, .46), d }; hookFly(); }
-    else if (f.boss) { const c = H.a / RAD, F = H.F; f.hurt({ dmg: Math.round(9 * power()), poise: 12, dir: -F, w: 1.2, cut: -c }); FX.gore(H.x, H.y, -F, f.gore, 10); FX.gash(H.x, H.y, -F, -c, f.gore, 1.6); snd('rip', f.x, .8); freeze(.04); P.jolt(-F, .7); hookHome(); }
-    else if (f.fly || typeof f.fell !== 'function' || f.type === 'drown') { FX.gore(H.x, H.y, -H.F, f.gore, 6); hookHome(); }
+    else if (f.boss) {
+      const dir = -H.F, cut = -H.a / RAD;
+      const r = f.hurt({ dmg: Math.round(9 * power()), poise: 12, dir, w: 1.2, cut });
+      if (r !== 'none') steelImpact(f, r, { id: 'harpoon', x: H.x, y: H.y, dir, cut, w: 1.2,
+        thrust: true, shot: true, volume: .85, own: false });
+      P.jolt(dir, .7); hookHome();
+    }
+    else if (f.fly || typeof f.fell !== 'function' || f.type === 'drown') hookHome();
     else if (f.heavyBody || f.huge) { const F = H.F, x1 = f.x - F * (f.r + 17), y1 = f.y - (f.huge ? 26 : 8), d = Math.hypot(x1 - P.x, y1 - P.y); H.z = { x0: P.x, y0: P.y, x1, y1, T: clamp(d / 480, .12, .4), d }; hookFly(); }
     else { /* рывок: враг летит спиной к герою */ const F = H.F, tx = P.x + F * (f.r + 37), d = Math.abs(f.x - tx), up = clamp(120 + d * .55, 130, 205), T = up * 2 / 900; if (f.sink) f.sink = 0; f.fell(-F, clamp(d / T, 40, 420), up); f.lieFor = .75; H.s = 'pull'; H.t = 0; H.tx = tx; snd('ropeRun', P.x); snd('swing2', P.x, .8); shake(1.6); kick(-F * 4); buzz('hard'); FX.dust(P.x + F * 10, 6, 8, 44); P.jolt(-F, .6); if (!G.seen.tow) { G.seen.tow = 1; shout(f, 'Ко мне!', C.gold[2]); } }
   } else if (H.s === 'pull') {
@@ -138,7 +144,16 @@ function updHaul(dt) {
   if (u < 1) return true;
   if (H.l) { const l = H.l, e = H.e; hookOff(); P.face = H.F; P.y = z.y1; grab(l, e + H.F * 2); shake(1); return true; }
   /* долетел до тяжёлого: пинок обеими ногами, гарпун выходит, героя отбрасывает назад */
-  const f = H.f, F = H.F; if (f && !f.dead) { const y0 = P.y - 16; f.hurt({ dmg: Math.round(17 * power()), poise: 40, dir: F, heavy: true, w: 2 }); impact(P.x + F * 14, y0, F, 0, 2); FX.gore(H.x, H.y, -F, f.gore, 9); FX.ring(P.x + F * 14, y0, 30, '#ffe9b0', .2); snd('kick', P.x); snd('hitBig', P.x, .8); snd('rip', P.x, .5); shake(3); freeze(.08); kick(F * 5); buzz('big'); G.jit = f; }
+  const f = H.f, F = H.F;
+  if (f && !f.dead) {
+    const r = f.hurt({ dmg: Math.round(17 * power()), poise: 40, dir: F, heavy: true, w: 2 });
+    if (r !== 'none') {
+      const x = P.x + F * 14, y = P.y - 16;
+      steelImpact(f, r, { id: 'harpoon', x, y, dir: F, cut: 0, w: 2, blunt: true,
+        heavy: true, shot: false, volume: 1, own: true });
+      FX.ring(x, y, 30, '#ffe9b0', .2); snd('kick', P.x, .7);
+    }
+  }
   hookHome(); pSet('jump'); P.air = true; P.t = .16; P.vy = -215; P.vx = -F * 118; P.leapV = JUMP.walk; P.slashed = false; return true;
 }
 

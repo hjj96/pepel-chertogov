@@ -1,0 +1,17 @@
+await testPlace('holm2',224);
+const s=northR(),T=G.taken;
+T.jump=T.parry=1;
+for(const f of northFires('holm2'))G.fires[f.i]=true;
+T['house-snorri']=1;hereAt(149);testStep(15);stillShot('salt-snorry');
+hereAt(341);const piles=G.foes.filter(f=>f.x<430);
+use('водой');testStep(185);
+check('герой окатился водой',P.soak>0);
+hereAt(314);press('light');testStep(45);
+check('залили угольки',piles.every(f=>f.dead)&&s.drops.length>0);
+s.legendT=0;stillShot('salt-cold');
+hereAt(550);testStep(31);s.legendT=0;stillShot('salt-players');
+use('Гуннары');clickText('Позвать ко двору');check('игроки пришли в убежище',refugeHere('dice'));sagaClose();
+hereAt(791,104);P.face=-1;
+hereAt(708,104);use('сундук');testStep(220);
+check('не падает в пустоту',!P.air&&Math.abs(P.y-ground(P.x))<.5&&G.chests[0].open);
+check('кровля погасила золу',G.foes.find(f=>f.home===695).dead);

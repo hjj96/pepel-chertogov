@@ -40,10 +40,10 @@ const zoom = (x, y, k) => { if (!G.calm && k > G.zoom) { G.zoom = k; G.zx = x; G
 const lamp = (x, y, r, c, d) => G.lamps.push({ x, y, r: Math.round(r / 16) * 16, c, t: 0, d });
 /* момент касания: dir — куда бьём, cut — наклон клинка в градусах, w — вес от 1 (лёгкий) до 2.6 (добивание) */
 const HOT = ['#fffbe6', '#ffd98a', '#e08a3a'], RED = ['#ffe9d8', '#ff8a62', '#a82a1e'];
-function impact(x, y, dir, cut, w, c = HOT, light = '#ffe2a8') {
+function impact(x, y, dir, cut, w, c = HOT, light = '#ffe2a8', pause = .03 + w * .035) {
   if (w > 1.6) FX.ring(x, y, 9 + w * 9, c[1], .16 + w * .02);
   G.bursts.push({ x, y, dir, a: cut * RAD, k: .7 + w * .32, n: 0, seed: Math.random() * 99 | 0, c });
-  if (!G.lamps.some(l => l.t === 0 && Math.abs(l.x - x) < 70)) lamp(x, y, 44 + w * 26, light, .09 + w * .035); /* один взмах — одна вспышка света, сколько бы врагов он ни задел */ freeze(.03 + w * .035); kick(dir * (1.5 + w * 3), w > 1.7 ? 5 : 0); if (w > 1.3) zoom(x, y, .028 * w);
+  if (!G.lamps.some(l => l.t === 0 && Math.abs(l.x - x) < 70)) lamp(x, y, 44 + w * 26, light, .09 + w * .035); /* один взмах — одна вспышка света, сколько бы врагов он ни задел */ freeze(pause); kick(dir * (1.5 + w * 3), w > 1.7 ? 5 : 0); if (w > 1.3) zoom(x, y, .028 * w);
 }
 
 /* ---------- частицы ---------- */
@@ -141,7 +141,7 @@ class Actor {
     if (this.shownT !== G.ft) { this.was = this.shown; this.wasT = this.shownT; } this.shown = p; this.shownT = G.ft; return p;
   }
   /* отдача: тело отбрасывает сразу, пружина возвращает. Атаку это не прерывает */
-  jolt(dir, k, cut = 0) { this.jd = dir; this.jk = k; this.jt = 0; this.jc = cut; }
+  jolt(dir, k, cut = 0) { this.steelHit = null; this.jd = dir; this.jk = k; this.jt = 0; this.jc = cut; }
   joltNow() { return this.jk ? this.jk * this.jd * this.face * Math.exp(-this.jt * 10) * Math.cos(this.jt * 22) : 0; }
   /* голова держится на шее пружиной: рывок тела она догоняет, на остановке кивает. Угол меняется ступенью, без дрожи */
   spring(ax, ay, reset, m = 3) {
@@ -193,17 +193,28 @@ class Actor {
     /* разворот: на миг тело встаёт прямо, ноги сходятся */
     if (this.pf !== this.face) { if (this.pf) this.turnT = G.ft; this.pf = this.face; } const u = 1 - (G.ft - (this.turnT ?? -9)) / (.1 * (this.slow || 1)); if (u > 0 && u <= 1) p = turnPose(p, u);
     p = Object.assign({}, p); const back = p.flip ? -1 : 1, ox = this.ox, mir = a => a && [2 * ox - a[0], a[1]]; /* в вихре фигура бывает повёрнута спиной к ходу: рисуется отражённой */
+    if (this === P && this.steelGrip) p = steelGripPose(p);
+    if (this.steelHit) steelPose(this, p);
     const F = this.face * back; p.low = u => (this.floor ? this.floor(this.x + u * F) : ground(this.x + u * F)) - this.y; this.plantFeet(p, F); this.neckSpring(p); this.foothold(p, F); this.turn = p.rot || 0; this.flare = p.spinning ? .8 : 0; this.lastP = p;
     { const [dx, dy] = p.rot || back < 0 ? [0, 0] : headPhase(p, this.L); this.rx = ox + dx; this.ry = this.oy + dy; if (p.smear) p.smear.floor += dy; if (p.smear2) p.smear2.floor += dy; }
     if (!this.sewn && (this.cape || this.tails || this.plume)) { this.sewn = true; const m = (this.L.draw || drawHuman)(this.buf.clear(), this.rx, this.ry, p, this.L, null); this.neck = m.neck; this.crest = m.crest; this.roots = m.tails; for (const c of [this.cape, this.plume, ...(this.tails || [])]) if (c) c.on = false; this.simCloth(1 / 60); }
     const sim = { cape: this.loc(this.cape), plume: this.loc(this.plume), tails: this.tails && this.tails.map(c => this.loc(c)) }; if (back < 0) for (const n in sim) if (sim[n]) { const f = q => ({ x: 2 * ox - q.x, y: q.y }); sim[n] = n === 'tails' ? sim[n].map(c => c.map(f)) : sim[n].map(f); }
     this.trailIn(p); this.rigging?.(p); /* цепь и шар висят в мире, а рисуются вместе с телом */ const draw = this.L.draw || drawHuman, m = draw(this.buf.clear(), this.rx, this.ry, p, this.L, sim);
+    this.steelRig = m.bone; /* грудь и локоть с уже решённым сгибом, до отражения */
     if (back < 0) { this.buf.mirror(ox); for (const n of ['tip', 'hand', 'hand2', 'neck', 'crest', 'head']) m[n] = mir(m[n]); m.eyes = []; m.wa = Math.PI - m.wa; }
     if (back < 0) m.tails = m.tails.map(mir); this.neck = m.neck; this.crest = m.crest; this.roots = m.tails; this.tip = m.tip; this.tip2 = m.hand2 && this.L.off ? [m.hand2[0] + Math.cos(m.oa) * WEAPON[this.L.off].len * (this.L.wk || 1), m.hand2[1] + Math.sin(m.oa) * WEAPON[this.L.off].len * (this.L.wk || 1)] : null; this.hand = m.hand; this.hand2 = m.hand2; this.head = m.head; if (m.heart) this.heartAt = m.heart; this.eyes = p.rear ? [] : m.eyes; this.wa = m.wa; this.trailOut(m); this.finish();
     this.stand(p, this.L.k || 1, 5.4, ['f1x', 'f2x'], sim, (b, y, q, s) => draw(b, ox, y, q, this.L, s));
   }
   /* контур и вспышка */
-  tone(b) { b.outline(EDGE); if (this.flash > 0) b.map(c => mix(c, rgb(255, 246, 222), G.calm ? .3 : this.boss ? .34 : .64)); } /* великан во весь экран белым не вспыхивает */
+  tone(b) {
+    b.outline(EDGE);
+    if (this.flash <= 0) return;
+    // Сохраняем рисунок кольчуги и лица за следом оружия.
+    const m = this.steelHit?.material;
+    const c = m === 'armor' ? rgb(203, 234, 255) : rgb(255, 246, 222);
+    const k = G.calm ? .27 : this.boss ? .34 : m ? (m === 'armor' ? .34 : .42) : .64;
+    b.map(p => mix(p, c, k));
+  }
   finish() {
     const b = this.buf; this.tone(b);
     if (this.dis > 0) { const k = this.dis; b.map((c, x, y) => { const h = hash2(x >> 1, y >> 1, 5) * .7 + (1 - y / b.h) * .3 * .9; return h < k ? 0 : h < k + .07 ? C.ember[2] : h < k + .13 ? C.ember[0] : mix(c, C.ash[0], Math.min(1, k * 2)); }); }

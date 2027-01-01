@@ -1,0 +1,21 @@
+G.taken.jump=G.taken.parry=G.taken['guide-throne']=G.taken['house-snorri']=1;
+G.fires.fill(true);G.lv={hp:7,st:5,str:4};
+await testPlace("throne",116);G.god=false;P.hp=P.chip=maxHp();P.st=maxSt();P.flasks=flaskMax();
+const A=LASTHALL,T=G.taken,s=northR(),v=s.watch,N=NIGHTWATCH;
+
+hereAt(116);stillShot('throne-dusk');
+stride(N.ka-24);use("Слушать");testStep(61);stillShot('throne-kari');testStep(304);
+check("охрана спит",G.foes[0].state==='sleep'&&G.foes[1].state==='sleep');
+use("Слушать");testStep(50);stillShot('throne-names');
+check("рассказ",NPCS[0].bark.includes('Лейв')&&NPCS[0]!==KARI);
+use("Слушать");testStep(45);stillShot('throne-late');
+check("все слова",v.kari===3&&T.heardKari&&P.hp===maxHp());
+stride(411);stillShot('throne-hall');
+I.kr=true;testStep(11);I.kr=false;testStep(28);stillShot("throne-rise");
+check("два пробуждения не синхронны",G.foes[0].state==='rise'&&G.foes[1].state==='sleep');
+G.foes=[];hereAt(445);
+const board=G.props.find(q=>q.k==='feast'),urn=G.props.find(q=>q.over===board.tag);
+check("кувшин",urn.y===board.y-25);
+press('light');testStep(52);stillShot('throne-chips');check("зарубка",board.hp===1);
+press('light');testStep(16);stillShot('throne-split');
+testStep(84);check("распалась скамья",board.s!=='ok'&&urn.s!=='ok');

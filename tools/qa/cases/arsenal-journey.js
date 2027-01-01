@@ -1,0 +1,17 @@
+const f=northFires('harvest')[1];
+check('из адреса',G.roam&&G.trans?.fromMap&&G.lastFire===f.i&&BAG.arm==='icestaff');
+await travelTo('harvest');
+check('у второго огня',Math.abs(P.x-f.x-SEAT)<4&&G.fires.every(Boolean));
+check('ледяная школа',arm().ranged&&arm().school==='ice'&&artNow()===ARTS.icestaff);
+for(const id of ELEMENT_STAVES)check(id+' доступен',owns(id));
+stillShot('staff-journey');
+pauseGame(true);
+check('управление в паузе',$('help').textContent.includes('замыкания кольца')&&!$('help').textContent.includes('удар вниз'));
+pauseGame(false);
+wield('windstaff');saveGame();
+const d=readSave(null,ROAM_KEY);
+check('свободная запись',d.roam&&d.bag.arm==='windstaff'&&!readSave());
+apply(null);
+check('новое прохождение',!G.roam&&BAG.arm==='sword'&&!ELEMENT_STAVES.some(owns));
+apply(d);
+check('смена сохранилась',G.roam&&BAG.arm==='windstaff'&&arm().school==='wind');

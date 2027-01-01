@@ -43,11 +43,17 @@ const PLANKW = 11, WALKS = [];
 const walkSag = (q, x) => { let s = 0; for (const p of q.on) { const d = (x - p.x) / 25; s += p.k * Math.exp(-d * d); } return Math.min(5, s); };
 /* собственный прогиб между сваями и след от шагов */
 /* h1 — если задан, настил идёт сходнями от h к h1 */ const walkBase = (q, x) => q.h1 === undefined ? q.h : lerp(q.h, q.h1, clamp((x - q.x0) / (q.x1 - q.x0), 0, 1));
-const walkH = q => x => walkBase(q, x) + (q.h1 === undefined ? Math.sin((x - q.x0) / 37 + q.x0) * .8 : 0) - walkSag(q, x);
+const walkH = q => x => {
+  const flex = (q.h1 === undefined ? Math.sin((x - q.x0) / 37 + q.x0) * .8 : 0) - walkSag(q, x);
+  // Соседние пролёты опираются на общую сваю. Одинаковая высота
+  // нужна и для рисунка досок, и для точки опоры под ногами.
+  const k = q.joint == null ? 1 : smooth(Math.abs(x - q.joint) / (2 * PLANKW));
+  return walkBase(q, x) + flex * k;
+};
 const walkLedge = q => ({ id: q.id, x0: q.x0, x1: q.x1, h: q.h, solid: true, wood: true, at: walkH(q) });
 function setWalks(L) { WALKS.length = 0; for (const q of L) WALKS.push({ on: [{ x: 0, k: 0, v: 0, who: 'P' }], ...q }); return WALKS.map(walkLedge); }
-function updWalks(dt) {
-  for (const q of WALKS) { const l = LEDGES.find(l => l.id === q.id), want = [];
+function updWalks(dt, walks = WALKS) {
+  for (const q of walks) { const l = LEDGES.find(l => l.id === q.id), want = [];
     if (l && !P.air && P.x > q.x0 && P.x < q.x1 && Math.abs(P.y + hOf(l, P.x)) < 7) want.push(['P', P.x, 2.6]); for (const f of G.foes) if (!f.dead && f.ledge && f.ledge.id === q.id && Math.abs(f.x - P.x) < 420) want.push([f, f.x, f.huge || f.boss ? 4 : 2.2]);
     for (const [who, x, m] of want) { let p = q.on.find(p => p.who === who); if (!p) { p = { x, k: 0, v: 0, who }; q.on.push(p); } p.x = x; p.want = m; if (!p.stood) { p.v += who === 'P' ? clamp((P.fallV || 120) * .16, 14, 46) : 12; p.stood = true; snd('tapWood', x, .5); for (let i = 0; i < 4; i++) part(x + rnd(-9, 9), -1, rnd(-20, 20), rnd(-46, -12), rnd(.3, .6), pick(WETC), { g: 210 }); } }
     for (const p of q.on) { const w = want.find(w => w[0] === p.who); if (!w) { p.want = 0; p.stood = false; } p.v += ((p.want - p.k) * 150 - p.v * 11) * dt; p.k += p.v * dt; if (w && Math.abs(P.vx) > 50 && who9(p) && Math.random() < dt * 3.4) { snd('creak', p.x, rnd(.12, .3)); } } if (q.on.length > 9) q.on = q.on.filter(p => p.want || Math.abs(p.k) > .05); }
@@ -61,7 +67,7 @@ const walkPlank = (k, pal = PLANKC) => made('gat' + k + (pal === PLANKC ? '' : p
   for (let y = t; y < bot + 3; y++) b.set(w, y, r[y < t + 1 ? 2 : 0]); b.set(3, bot - 2, r[0]); b.set(w - 2, bot - 2, r[0]); b.set(3, bot - 3, r[6]); b.set(w - 2, bot - 3, r[6]);
   if (k % 4 === 2) b.path([5, t, 6, t + 3, 5, bot], r[1]); if (k % 3 === 0) for (let i = 0; i < w - 1; i++) { const h = vnoise(i / 3, k, 41) * 5 - 1.8; for (let j = 0; j < h; j++) b.set(1 + i, t + j, HUE.moss[j < 1 ? 4 : 3]); } if (k === 5) { for (let i = 0; i < 5; i++) for (let y = 0; y < bot + 3; y++) if (i > 1 + ((y * 7) % 3)) b.set(w - 5 + i, y, 0); } return b.canvas();
 });
-function drawWalks(X, Y, w) { for (const q of WALKS) { if (X(q.x1) < -20 || X(q.x0) > w + 20) continue; const at = walkH(q), n = Math.floor((q.x1 - q.x0) / PLANKW), a = Math.max(0, Math.floor((V.ex - q.x0) / PLANKW) - 1), z = Math.min(n, a + Math.ceil(w / PLANKW) + 3); for (let i = a; i < z; i++) { const x = q.x0 + i * PLANKW, k = hash2(i, q.x0 | 0, 5) * 8 | 0; if (q.gone && q.gone(i, n)) continue; g.drawImage(walkPlank(k, q.pal), X(x) - 1, Y(-at(x + PLANKW / 2)) - 8); } } }
+function drawWalks(X, Y, w, walks = WALKS) { for (const q of walks) { if (X(q.x1) < -20 || X(q.x0) > w + 20) continue; const at = walkH(q), n = Math.floor((q.x1 - q.x0) / PLANKW), a = Math.max(0, Math.floor((V.ex - q.x0) / PLANKW) - 1), z = Math.min(n, a + Math.ceil(w / PLANKW) + 3); for (let i = a; i < z; i++) { const x = q.x0 + i * PLANKW, k = hash2(i, q.x0 | 0, 5) * 8 | 0; if (q.gone && q.gone(i, n)) continue; g.drawImage(walkPlank(k, q.pal), X(x) - 1, Y(-at(x + PLANKW / 2)) - 8); } } }
 /* сваи и перекладины: дальний ряд — в задник, ближний — в переднюю кромку. Верх сваи — под самой доской */
 function walkPiles(b, q, y0, near, seed) { const r = PLANKC; for (let x = q.x0 + 8, i = 0; x < q.x1; x += 37, i++) { const t = y0 - Math.round(walkBase(q, x)) + (near ? 3 : -3), l = near ? 26 : 12, k = hash2(i, seed, 3) > .6 ? 7 : 0; for (let j = t - k; j < y0 + l; j++) for (let e = 0; e < 5; e++) b.set(x - 2 + e, j, r[clamp((e < 1 ? 1 : e > 3 ? 5 : 3) - (near ? 0 : 1) + (vnoise(e, j / 5, seed + i) > .66 ? 1 : 0), 0, 7)]); if (k) { b.rect(x - 2, t - k, 5, 1, r[6]); b.rect(x - 3, t - 1, 7, 2, hex('#8a7448')); b.rect(x - 3, t + 1, 7, 1, hex('#4a3c22')); } } }
 

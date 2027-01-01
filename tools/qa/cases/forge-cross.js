@@ -1,0 +1,37 @@
+G.taken.jump=G.taken.parry=G.taken['guide-forge']=1;G.fires.fill(true);G.lv={hp:7,st:5,str:4};
+await testPlace("forge",605);G.foes=[];G.god=false;G.roam=true;P.inv=0;P.hp=P.chip=maxHp();
+const s=northR(),T=G.taken;
+BAG.arms.push('winter');BAG.arm='winter';refit();
+function cold(p,dir=1){
+  P.face=dir;P.st=maxSt();P.might=0;
+  I.press('heavy');testStep(66);I.release('heavy');
+  check('заморозка '+p.index,waitFor(()=>p.ice&&p.cold>8,46));
+}
+const p=PITS[0];
+hereAt(p.x0-65);testStep(124);stillShot('forge-lava-top');testStep(218);stillShot('forge-lava-deep');
+cold(p);testStep(9);stillShot('forge-ice-cast');testStep(17);stillShot('forge-ice-wave');testStep(52);
+const mid=(p.x0+p.x1)*.5;
+stride(mid-19);stillShot('forge-ice');
+check('трещины',waitFor(()=>p.cold<1.6,491));stillShot('forge-shard');
+const was=P.hp;cold(p);
+check('новая волна на трещинах',FLOES.length===1&&FLOES[0].mended&&P.hp===was&&!P.air);testStep(51);stillShot('forge-repair');
+stride(p.x1+40);check('растаял',waitFor(()=>!p.ice,611)&&voidAt(mid)&&P.hp===was);
+hereAt(p.x1+68);cold(p,-1);testStep(66);stride(mid);testStep(210);
+check('лопнул под ногами',waitFor(()=>P.hp<was,651));
+check('вернулся на берег',P.x>p.x1&&!P.air&&P.hp>0&&P.hp===was-rn(maxHp()*.41));stillShot('forge-fell');
+const q=PITS[1];hereAt(q.x0-59);testStep(41);stillShot('forge-rail');
+check('держит железо',!voidAt(q.x0+13)&&q.grate&&!q.tempered);
+check('греется',waitFor(()=>q.hot>.71));stillShot('forge-glow');
+check('плавится',waitFor(()=>q.hot>.97));stillShot('forge-droop');
+check('раскололся',waitFor(()=>!q.grate)&&voidAt(q.x0+13));testStep(15);stillShot('forge-break');
+testStep(70);stillShot('forge-melted');
+cold(q);testStep(58);stride(q.x1+32);check('перешёл по льду вместо железа',q.ice&&!q.grate&&!q.tempered);
+const rail=PITS[3];hereAt(rail.x0-63);testStep(88);
+cold(rail);testStep(97);stillShot('forge-temper');
+check('посинел',rail.tempered&&T.slagRail3);
+stride(rail.x1+39);
+check('не растаял',waitFor(()=>!rail.ice,539)&&rail.grate&&!voidAt(2420));
+stillShot('forge-steel');
+spawnFoes();G.foes=[];hereAt(2423);testStep(418);
+check('после отдыха',PITS[3].grate&&PITS[3].tempered&&!P.air&&P.hp>0);
+check('обычный мост восстановлен',PITS[1].grate&&!PITS[1].tempered);

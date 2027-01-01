@@ -26,7 +26,7 @@ function suit() {
   const A = arm(), held = !A.off && !A.sling && !A.back; let def = 0, wt = 0;
   for (const s in BARE) { const id = s + ':' + BAG.on[s], it = wearOf(id); def += it.def || 0; if (s !== 'shield' || !A.off) wt += it.wt; if (s !== 'shield' || held) for (const k in PERK[id]) MOD[k] += PERK[id][k]; }
   if (A.off) MOD.guard += .5; const d = wt - WT0; MOD.def = def; MOD.wt = wt; MOD.hurt = clamp(1 - (def - DEF0) * .012, .4, 1.3); MOD.roll += d * .03; MOD.rollInv -= d * .004; MOD.regen -= d * .015; MOD.glide = 1 - d * .012;
-  P.L = dressed({ ...BAG.on, arm: BAG.arm }); if (A.off) P.L.shield = null;
+  P.L = dressed({ ...BAG.on, arm: BAG.arm }); courtHem(P.L); if (A.off) P.L.shield = null;
 }
 function putOn(id) { const [s, k] = id.split(':'); BAG.on[s] = k; refit(); P.hp = Math.min(P.hp, maxHp()); G.offer = null; }
 /* переодеться на ходу: миг — и вещь на плечах */

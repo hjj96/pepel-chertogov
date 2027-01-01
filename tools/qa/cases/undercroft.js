@@ -1,0 +1,20 @@
+await testPlace('refuge',240);
+check('тайна раньше времени не появляется',!atlasShown('undercroft'));
+P.face=1;testStep(90);press('light');testStep(35);press('light');testStep(44);
+check('ящик раскололся',G.taken.courtHatch);stride(283);stillShot('uc-hatch');
+use('подклеть');await travelTo('undercroft');G.foes=[];
+stride(1396);use('Спуститься');testStep(202);check('второй этаж',P.y===-220);stride(354);P.face=-1;
+for(let i=0;i<5;i++){press('light');testStep(46);}
+check('соляная перегородка',wallBy('cellar-salt').off&&G.taken.saltBreach);
+stride(178);use('Спуститься');testStep(200);check('третий этаж',P.y===-10);
+stride(254);use('резьбу');testStep(60);stride(425);use('щит');testStep(30);check('щит сбрасывается',northR().melody===0);
+stride(557);use('щит');testStep(30);check('один голос',northR().melody===1);
+stride(425);use('щит');testStep(30);stride(689);use('щит');testStep(90);
+check('открылся засов',G.taken.shieldSong&&wallBy('gate-of-echo').off);stillShot('uc-won');
+stride(1482);testStep(69);stillShot('uc-folk');use('Свечница');check('сначала страж',G.mode==='saga');sagaClose();G.taken.oldKeeper=1;testStep();use('Свечница');clickText('проводить');
+check('приглашена',refugeHere('ranveig'));stride(939);use('Подняться');testStep(239);check('короткий ход I',G.taken['court-low-bolt']&&P.y===-220);
+stride(987);use('Подняться');testStep(236);check('короткий ход II',G.taken['court-top-bolt']&&P.y===-430);stride(82);
+use('наверх');await travelTo('refuge');check('сохранён вход',!G.props.some(p=>p.once==='courtHatch'));
+stride(1039);testStep(90);stillShot('court-wax');G.stain={land:'road',x:651,n:445};const was=G.embers;
+use('Ранвейг');clickText('поминальную');check('возврат',!G.stain&&G.embers===was+445);clickText('спросить');check('наводка на истории',!!northPin());sagaClose();
+openAtlas();atlasSelect('undercroft');check('нанесено на карту',SAGA_SHEET.selected==='undercroft');sagaClose();check('сохранение',readSave().taken.shieldSong&&readSave().taken['house-ranveig']);

@@ -1,0 +1,23 @@
+G.taken.jump=G.taken.parry=G.taken['guide-throne']=G.taken['house-snorri']=1;
+G.fires.fill(true);G.lv={hp:7,st:5,str:4};
+await testPlace("throne",116);G.god=false;P.hp=P.chip=maxHp();P.st=maxSt();P.flasks=flaskMax();
+const A=LASTHALL,T=G.taken,s=northR(),v=s.watch,N=NIGHTWATCH;
+
+G.foes=G.foes.filter(f=>f instanceof LastThane);
+const captain=G.foes[0],q=v.lamp;
+hereAt(N.rope-42);testStep(96);stillShot('throne-cord');
+check('воевода ждёт',!captain.aware&&q.s==='hang');
+const jar=G.props.find(p=>p.k==='jar'&&p.x===1542);
+check("кувшин под ободом",jar?.s==='ok');
+press('light');check("механизм",waitFor(()=>q.s==='fall',55));
+check("подсказка ушла до удара",s.legendT<=0);testStep(15);stillShot('throne-drop');
+check('упала',waitFor(()=>q.s==='down',85));stillShot('throne-crash');
+check("сбит с ног",captain.hp<captain.hpMax&&P.hp===maxHp()&&captain.state==='down');
+testStep(34);stillShot("throne-wheel");
+check("кувшин вдребезги",jar.s!=='ok');
+check("после остановки времени обод замирает на досках",q.y===11&&waitFor(()=>q.a===0,17));
+const hp=captain.hp,first=q.cut;
+hereAt(N.rope-42);
+press('light');testStep(63);
+check("только один раз",q.s==='down'&&q.cut===first&&captain.hp===hp);
+spawnFoes();check("новая ночь",northR().watch.lamp.s==='hang');

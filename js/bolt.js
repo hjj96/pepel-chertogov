@@ -47,12 +47,20 @@ const boltAngle = T => { if (T) return clamp(Math.atan2(T.y - (P.y - 37), Math.m
 function throwBolt() {
   const q = BOLT, F = P.face, T = boltAim(P.charge), a = boltAngle(T), c = Math.cos(a), s = Math.sin(a), x = P.x + F * 16, y = P.y - 37;
   Object.assign(q, { s: 'fly', t: 0, F, a, x: x + c * 30 * F, y: y + s * 30, px: x, py: y, vx: c * BOLTV * F, vy: s * BOLTV, fall: T ? 0 : 820, R: T ? Math.hypot(T.x - x, T.y - y) + 26 : 0, k0: P.charge, k: 1, f: null, n: 0, seen: new Set(), land: LAND }); boltFx(); boltTurn();
-  snd('boltThrow', undefined, .8 + P.charge * .4); buzz('hard'); kick(F * 3); shake(1 + P.charge); FX.dust(P.x - F * 8, 5, 6, 36); lamp(x + F * 20, y, 70, '#f4e29a', .12); if (P.charge > .6) FX.ring(x + F * 14, y, 20, '#f7e27a', .16);
+  // В этот миг разжимается ладонь. Полёт и попадания по-прежнему
+  // считаются от ближней точки, чтобы копьё не миновало врага в упор.
+  const { H1, wa } = rigOf(P.ox, P.oy, sample('btCast', .085), P.L);
+  const hx = P.x + F * (H1[0] - P.ox), hy = P.y + H1[1] - P.oy;
+  const end = T ? T.x - F * T.f.r * .5 : null, room = T ? Math.max(0, (end - hx) * F) : Infinity;
+  const aim = room > 15 && T ? clamp(Math.atan2(T.y - hy, (T.x - hx) * F), -.85, .8) : wa;
+  const reach = Math.min(BOLTLEN, room / Math.cos(aim));
+  q.release = { dx: hx + F * Math.cos(aim) * reach - q.x, y: hy + Math.sin(aim) * reach, aim, end };
+  snd('boltThrow', undefined, .8 + P.charge * .4); buzz('hard'); kick(F * 3); shake(1 + P.charge); FX.dust(P.x - F * 8, 5, 6, 36); lamp(hx, hy, 70, '#f4e29a', .12); if (P.charge > .6) FX.ring(hx, hy, 20, '#f7e27a', .16);
   if (!G.seen.bolt) { G.seen.bolt = 1; saveGame(); hint('Копьё осталось там', V.touch ? 'Жми «Удар», и оно вернётся молнией' : 'Ударь ещё раз, и оно вернётся молнией', 6); }
 }
 /* брошенное копьё вошло в тело */
 function boltStruck(f) {
-  const q = BOLT, k = q.k0, a = { dmg: 24, poise: k > .5 ? 34 : 20, thrust: true, cut: q.a / RAD, w: 1.6 + k * .6, heavy: k > .5, airy: true, from: 0, to: 0, el: ['storm', .26] }, keep = [P.charge, P.face, P.vx, P.st, P.t, P.hits, P.stLock]; P.charge = k; P.face = q.F; P.hits = [new Set([f])];
+  const q = BOLT, k = q.k0, a = { shot: true, x: q.x - q.F * 5, y: q.y, element: 'storm', dmg: 24, poise: k > .5 ? 34 : 20, thrust: true, cut: q.a / RAD, w: 1.6 + k * .6, heavy: k > .5, airy: true, from: 0, to: 0, el: ['storm', .26] }, keep = [P.charge, P.face, P.vx, P.st, P.t, P.hits, P.stLock]; P.charge = k; P.face = q.F; P.hits = [new Set([f])];
   const r = land(f, a) || 'guard'; [P.charge, P.face, P.vx, P.st, P.t, P.hits, P.stLock] = keep; P.drag = 0; q.seen.add(f); q.k = 1; lamp(q.x, q.y, 76, '#f7e9a8', .12);
   if (r === 'kill') { q.vx *= .82; q.vy *= .7; q.fall = 700; return; } /* пробило насквозь и летит дальше */
   if (r !== 'hit' || f.fly) { q.s = 'drop'; q.t = 0; q.vx = -q.F * (r === 'hit' ? 10 : 76); q.vy = r === 'hit' ? -40 : -205; q.av = -q.F * 9; return; }
@@ -71,10 +79,10 @@ function boltZap() {
 function callBolt(T0) {
   const q = BOLT; if (!q.s || q.s === 'home') return; const d = Math.hypot(q.x - P.x, q.y - P.y + 34), f = q.f; q.s = 'home'; q.t = 0; q.x0 = q.x - (f ? 0 : q.F * Math.cos(q.a) * 27); q.y0 = q.y - (f ? 0 : Math.sin(q.a) * 27); q.T = T0 || clamp(d / 1500, .08, .17); q.f = null; q.hit = new Set(); q.u = 0; q.seed = Math.random() * 1e5 | 0; q.lift = clamp(d * .1, 0, 18);
   snd('boltHome', q.x); lamp(q.x, q.y - 10, 96, '#f7e9a8', .14); FX.sparks(q.x, q.y - 8, Math.sign(P.x - q.x) || 1, 9); if (!f) FX.stone(q.x, q.y, 4, 90); putFx({ d: G.calm ? .16 : .3, seed: q.seed, x0: q.x0, y0: q.y0, L: null, glow: drawHome });
-  if (f && !f.dead) { q.hit.add(f); boltPass(f, 1.35); FX.gore(q.x, q.y, Math.sign(P.x - q.x) || 1, f.gore, 10); }
+  if (f && !f.dead) { q.hit.add(f); boltPass(f, 1.35, q.y); }
 }
-function boltPass(f, k = 1) {
-  const dir = Math.sign(P.x - BOLT.x0) || P.face, a = { dmg: 17, poise: 18, thrust: true, cut: 0, w: 1.7, airy: true, breaks: true, from: 0, to: 0, el: ['storm', .34] }, keep = [P.vx, P.st, P.t, P.hits, P.stLock]; P.hits = [new Set([f])]; land(f, a, { k, side: dir * P.face, push: 60 }); [P.vx, P.st, P.t, P.hits, P.stLock] = keep; P.drag = 0;
+function boltPass(f, k = 1, y = f.y - elMid(f)) {
+  const dir = Math.sign(P.x - BOLT.x0) || P.face, a = { shot: true, x: f.x - dir * f.r * .5, y, element: 'storm', dmg: 17, poise: 18, thrust: true, cut: 0, w: 1.7, airy: true, breaks: true, from: 0, to: 0, el: ['storm', .34] }, keep = [P.vx, P.st, P.t, P.hits, P.stLock]; P.hits = [new Set([f])]; land(f, a, { k, side: dir * P.face, push: 60 }); [P.vx, P.st, P.t, P.hits, P.stLock] = keep; P.drag = 0;
   lamp(f.x, f.y - elMid(f), 80, '#f7e9a8', .1);
 }
 function boltHand() { return [P.hand ? P.wx(P.hand[0]) : P.x + P.face * 16, P.hand ? P.wy(P.hand[1]) : P.y - 34]; }
@@ -87,7 +95,10 @@ function stepBolt(dt) {
   if (q.s === 'fly') {
     const x0 = q.n ? q.x : q.px, y0 = q.n ? q.y : q.py; q.n++; q.vy += q.fall * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a = Math.atan2(q.vy, Math.abs(q.vx)); if (q.R && Math.hypot(q.x - q.px, q.y - q.py) > q.R) { q.R = 0; q.fall = 820; } const a = Math.min(x0, q.x), b = Math.max(x0, q.x), at = x => b > a ? lerp(y0, q.y, Math.abs(x - x0) / (Math.abs(q.x - x0) || 1)) : q.y;
     for (const f of G.foes) if (foeAlive(f) && !q.seen.has(f) && b > f.x - f.r - 3 && a < f.x + f.r + 3 && (f.sink || 0) < 18) { const X = clamp(f.x - q.F * f.r * .5, a, b), Y = at(X), top = f.y - (f.boss ? 104 : (f.mid || 22) * (f.state === 'down' ? .8 : 2)); if (Y > top && Y < f.y + 3) { q.x = X + q.F * 5; q.y = Y; boltStruck(f); if (q.s !== 'fly') return; } }
-    smite(a, b, Math.min(y0, q.y) - 3, Math.max(y0, q.y) + 3, q.F, 1.5, q.seen); if (Math.random() < .8) part(q.x - q.F * rnd(8, 50), q.y + rnd(-3, 3), q.vx * .1, rnd(-14, 14), rnd(.12, .3), pick(ELC.storm.slice(2)), { g: 0, glow: true, floor: false });
+    smite(a, b, Math.min(y0, q.y) - 3, Math.max(y0, q.y) + 3, q.F, 1.5, q.seen); if (Math.random() < .8) {
+      const p = boltInWorld(q), u = rnd(8, 50);
+      part(p.x - q.F * u * Math.cos(p.a), p.y - u * Math.sin(p.a) + rnd(-3, 3), q.vx * .1, rnd(-14, 14), rnd(.12, .3), pick(ELC.storm.slice(2)), { g: 0, glow: true, floor: false });
+    }
     boltStops(x0, y0); if (q.s === 'fly' && (q.t > 1.5 || Math.abs(q.x - P.x) > 420)) callBolt();
   } else if (q.s === 'drop') { const x0 = q.x, y0 = q.y; q.vy += 900 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.av * dt * q.F; if (q.vy > 0) boltStops(x0, y0, true); if (q.t > 2) callBolt(); }
   else if (q.s === 'stuck') {
@@ -95,7 +106,7 @@ function stepBolt(dt) {
     q.zap -= dt; if (q.zap <= 0) { q.zap = 1.3 + Math.random() * .35; boltZap(); if (!q.s) return; } if (q.t > 16 || Math.abs(q.x - P.x) > 330 || Math.abs(q.y - P.y) > 260) callBolt();
   } else if (q.s === 'home') {
     const u0 = q.u, u = q.u = clamp(q.t / q.T, 0, 1), [hx, hy] = boltHand(), xa = lerp(q.x0, hx, u0), xb = lerp(q.x0, hx, u), a = Math.min(xa, xb), b = Math.max(xa, xb);
-    for (const f of G.foes) if (foeAlive(f) && !q.hit.has(f) && b > f.x - f.r - 6 && a < f.x + f.r + 6) { const v = hx === q.x0 ? 1 : clamp((f.x - q.x0) / (hx - q.x0), 0, 1), y = lerp(q.y0, hy, v) - Math.sin(v * Math.PI) * q.lift; if (y > f.y - (f.boss ? 110 : (f.mid || 22) * 2 + 8) && y < f.y + 8) { q.hit.add(f); boltPass(f); } }
+    for (const f of G.foes) if (foeAlive(f) && !q.hit.has(f) && b > f.x - f.r - 6 && a < f.x + f.r + 6) { const v = hx === q.x0 ? 1 : clamp((f.x - q.x0) / (hx - q.x0), 0, 1), y = lerp(q.y0, hy, v) - Math.sin(v * Math.PI) * q.lift; if (y > f.y - (f.boss ? 110 : (f.mid || 22) * 2 + 8) && y < f.y + 8) { q.hit.add(f); boltPass(f, 1, y); } }
     smite(a, b, Math.min(q.y0, hy) - 8, Math.max(q.y0, hy) + 8, Math.sign(hx - q.x0) || 1, 1.4, q.hit); if (u >= 1) catchBolt();
   }
 }
@@ -181,11 +192,28 @@ ARMS.bolt = {
 /* ---------- рисунок ---------- */
 /* копьё в мире: остриё — точка опоры, наклон ступенями по три градуса. cut — конец клинка скрыт в теле */
 const BOLTN = 120, boltPic = (a, k, cut) => { const q = ((Math.round(a / TAU * BOLTN) % BOLTN) + BOLTN) % BOLTN; return made0('boltpic' + q + '_' + k + cut, () => { const b = new Buf(176, 176), an = q / BOLTN * TAU, s = new Buf(BOLTP.W, 15); s.d.set(boltArt(k).b.d); if (cut) for (let y = 0; y < 15; y++) for (let x = cut > 1 ? cut : 66; x < BOLTP.W; x++) s.d[y * BOLTP.W + x] = 0; b.blitRot(s, 88, 88, 80, 7, an, 1, Math.cos(an) < 0 ? -1 : 1); return b.outline(EDGE).canvas(); }); };
+// Первые кадры смещаем к ладони, пока расчётная точка ещё у локтя.
+// Для клинка и его световой жилы используем один поворот и одну опору.
+function boltInWorld(q) {
+  let { x, y, a } = q;
+  if (q.s === 'stuck') a += Math.sin(q.t * 62) * q.wob * .08;
+  if (q.s === 'fly' && q.release && q.t < .12) {
+    const z = q.release, k = 1 - q.t / .12;
+    const room = z.end === null ? Infinity : Math.max(0, (z.end - x) * q.F);
+    const tx = x + q.F * clamp(q.F * z.dx * k, 0, room), ty = lerp(y, z.y, k);
+    if (clearLine(x, y, tx, ty)) { x = tx; y = ty; a = lerp(a, z.aim, k); }
+  }
+  return { x, y, a: rn(a / TAU * BOLTN) / BOLTN * TAU };
+}
 function showBolt(SX, SY) {
   const q = BOLT; if (BAG.arm !== 'bolt' || G.fall || P.state === 'die') return;
   if (!q.s) { if (!q.bare && P.tip) addLight(P.wx(P.tip[0]) - P.face * 8, P.wy(P.tip[1]), 20 + q.g * 9, '#f4e29a', .14 + q.g * .1, .1); return; }
-  if (q.s === 'home') return; const w = q.s === 'stuck' ? Math.sin(q.t * 62) * q.wob * .08 : 0, a = q.a + w, c = Math.cos(a) * q.F, s = Math.sin(a);
-  g.drawImage(boltPic(Math.atan2(s, c), clamp(Math.floor(q.g), 0, 3), q.s === 'stuck' ? 1 : 0), SX(q.x) - 88, SY(q.y) - 88); addLight(q.x - c * 18, q.y - s * 18, 30 + q.g * 10, '#f4e29a', .24 + q.g * .12, .14);
+  if (q.s === 'home') return;
+  const { x, y, a } = boltInWorld(q);
+  g.save(); g.translate(SX(x), SY(y)); g.scale(q.F, 1);
+  g.drawImage(boltPic(a, clamp(Math.floor(q.g), 0, 3), q.s === 'stuck' ? 1 : 0), -88, -88);
+  g.restore();
+  addLight(x - Math.cos(a) * q.F * 18, y - Math.sin(a) * 18, 30 + q.g * 10, '#f4e29a', .24 + q.g * .12, .14);
 }
 HEROSHOW.push(showBolt);
 /* жила горит поверх темноты, от сильного накала с острия соскакивают искры */
@@ -193,7 +221,10 @@ function boltFx() { if (!BOLT.fx || !G.fx.includes(BOLT.fx)) BOLT.fx = putFx({ d
 function drawVein(o, u, SX, SY) {
   const q = BOLT; if (BAG.arm !== 'bolt' || G.fall) { o.gone = true; q.fx = null; return; } if (P.state === 'die' || q.s === 'home') return; let at, tip;
   if (!q.s) { if (q.bare || !P.tip || !P.hand || P.fade < .5) return; const [hx, hy] = P.hand, dx = P.tip[0] - hx, dy = P.tip[1] - hy, d = Math.hypot(dx, dy) || 1, c = dx / d, s = dy / d, k = d / BOLTLEN; at = (x, y) => { const a = (x - BOLTP.px) * k, v = y - BOLTP.py; return [P.wx(hx + .5 + c * a - s * v), P.wy(hy + .5 + s * a + c * v)]; }; }
-  else { const w = q.s === 'stuck' ? Math.sin(q.t * 62) * q.wob * .08 : 0, c = Math.cos(q.a + w), s = Math.sin(q.a + w); at = (x, y) => { const a = x - 80, v = y - 7; return [q.x + (c * a - s * v) * q.F, q.y + s * a + c * v]; }; }
+  else {
+    const p = boltInWorld(q), c = Math.cos(p.a), s = Math.sin(p.a);
+    at = (x, y) => { const a = x - BOLTP.W, v = y - BOLTP.py; return [p.x + (c * a - s * v) * q.F, p.y + s * a + c * v]; };
+  }
   const L = (q.s === 'stuck' ? BOLTP.vein.slice(0, 3) : BOLTP.vein).map(p => at(p[0], p[1])), k = clamp(q.g, 0, 3); if (L.length < 2) return; tip = L[L.length - 1];
   g.globalAlpha = .1 + k * .13; strokeBolt(L, SX, SY, 3, EL_HALO); g.globalAlpha = .16 + k * .22; strokeBolt(L, SX, SY, 1, k > 2 ? EL_CORE : EL_EDGE);
   if (k >= 2 && !G.calm || q.hot > 0) { const r = rng(G.ft * 22 | 0), n = q.hot > 0 ? 3 : 1; for (let i = 0; i < n; i++) if (r() < .62) { const p = L[r() * L.length | 0], z = r() * TAU, l = 7 + r() * (k * 5); g.globalAlpha = .5 + r() * .4; strokeBolt(jagged(p[0], p[1], p[0] + Math.cos(z) * l, p[1] + Math.sin(z) * l, 9, r), SX, SY, 1, r() < .4 ? EL_CORE : EL_EDGE); } }
@@ -217,15 +248,36 @@ function boltPillar(x, y) {
 }
 /* молния, брошенная вперёд: прямая жила, вокруг неё пляшут две ломаные */
 function boltLance(x, y, F, len, dy) {
-  const seed = Math.random() * 1e6 | 0; putFx({ d: G.calm ? .3 : .46, glow(q, u, SX, SY) {
-    const r = rng(seed + (u * 9 | 0)), h = Math.min(1, q.t * LANCE[1] / len), x1 = x + F * len * h, y1 = y + dy * h, v = h < 1 ? 1 : Math.pow(1 - (u - len / LANCE[1] / q.d) / (1 - len / LANCE[1] / q.d), 1.4), M = [[x, y]], n = Math.max(2, len * h / 26 | 0); for (let i = 1; i < n; i++) M.push([lerp(x, x1, i / n) + (r() - .5) * 9, lerp(y, y1, i / n) + (i % 2 ? 1 : -1) * (1 + r() * 3.4)]); M.push([x1, y1]);
-    g.globalAlpha = v * .34; strokeBolt(M, SX, SY, 9, EL_HALO); g.globalAlpha = v * .5; strokeBolt(M, SX, SY, 6, EL_HALO); g.globalAlpha = v * .9; strokeBolt(M, SX, SY, v > .5 ? 4 : 2, EL_EDGE); if (v > .25) strokeBolt(M, SX, SY, v > .6 ? 2 : 1, EL_CORE);
-    for (let i = 0; i < 2; i++) { g.globalAlpha = v * .85; strokeBolt(jagged(x, y, x1, y1 + (r() - .5) * 20, 30, r), SX, SY, 1, EL_EDGE); } if (h < 1) { g.globalAlpha = 1; for (const s of [-1, 1]) strokeBolt([[x1 + F * 14, y1 + dy * .04], [x1 - F * 16, y1 + s * 9]], SX, SY, 2, EL_CORE); } g.globalAlpha = 1;
-  } });
+  const seed = Math.random() * 1e6 | 0, art = P.art;
+  FX.ring(x, y, 30, '#fff6cc', .2);
+  const flash = G.rings[G.rings.length - 1];
+  putFx({
+    d: G.calm ? .3 : .46,
+    // В начале выпада жила бежит по древку. За остриём и у стены
+    // ведём её до прежнего места удара, с той же скоростью.
+    front(q) {
+      if (!P.tip || !P.hand || P.art !== art || P.state !== 'art') return;
+      const hx = P.wx(P.hand[0]), tx = P.wx(P.tip[0]);
+      const lead = (x - hx) * F + Math.min(len, q.t * LANCE[1]) - 5;
+      const k = clamp(lead / Math.max(1, (tx - hx) * F), 0, 1);
+      flash.x = lerp(hx, tx, k); flash.y = P.wy(lerp(P.hand[1], P.tip[1], k));
+    },
+    glow(q, u, SX, SY) {
+      const r = rng(seed + (u * 9 | 0)), h = Math.min(1, q.t * LANCE[1] / len);
+      const x0 = flash.x, y0 = flash.y, x1 = x + F * len * h, y1 = y + dy * h;
+      const v = h < 1 ? 1 : Math.pow(1 - (u - len / LANCE[1] / q.d) / (1 - len / LANCE[1] / q.d), 1.4);
+      const M = [[x0, y0]], n = Math.max(2, Math.hypot(x1 - x0, y1 - y0) / 26 | 0);
+      for (let i = 1; i < n; i++) M.push([lerp(x0, x1, i / n) + (r() - .5) * 9, lerp(y0, y1, i / n) + (i % 2 ? 1 : -1) * (1 + r() * 3.4)]);
+      M.push([x1, y1]);
+      g.globalAlpha = v * .34; strokeBolt(M, SX, SY, 9, EL_HALO); g.globalAlpha = v * .5; strokeBolt(M, SX, SY, 6, EL_HALO); g.globalAlpha = v * .9; strokeBolt(M, SX, SY, v > .5 ? 4 : 2, EL_EDGE); if (v > .25) strokeBolt(M, SX, SY, v > .6 ? 2 : 1, EL_CORE);
+      for (let i = 0; i < 2; i++) { g.globalAlpha = v * .85; strokeBolt(jagged(x0, y0, x1, y1 + (r() - .5) * 20, 30, r), SX, SY, 1, EL_EDGE); } if (h < 1) { g.globalAlpha = 1; for (const s of [-1, 1]) strokeBolt([[x1 + F * 14, y1 + dy * .04], [x1 - F * 16, y1 + s * 9]], SX, SY, 2, EL_CORE); } g.globalAlpha = 1;
+    }
+  });
 }
 ARTS.bolt = {
+  element: 'storm',
   name: 'Зов грома', what: 'Молния бьёт в поднятое остриё, и герой мечет её сквозь всех.', st: 26, dur: 1.42, out: 1.08, next: 'atk1', dmg: 42, poise: 46, w: 2.3, cut: 0, thrust: true, heavy: true, breaks: true, big: true, art: true, el: ['storm', .7], light: '#f7e27a', firm: [.1, .98],
-  near: { dmg: 11, poise: 26, w: 1.4, cut: -80, art: true, big: true, el: ['storm', .3] },
+  near: { shot: true, element: 'storm', dmg: 11, poise: 26, w: 1.4, cut: -80, art: true, big: true, el: ['storm', .3] },
   go(t, dt, dir, q) {
     const F = P.face, B = BOLT; P.vx *= Math.exp(-14 * dt); if (t < .14 && Math.abs(dir) > .5) P.face = Math.sign(dir);
     if (!q.n && t > .05) { q.n = 1; duskIt(1.15, .5, '#23252c'); snd('boltCloud'); }
@@ -236,8 +288,9 @@ ARTS.bolt = {
     }
     if (q.n < 3 && t >= .69) {
       q.n = 3; const T = boltAim(1.3), an = T && Math.abs(T.f.y - P.y) > 20 ? clamp(boltAngle(T), -.6, .3) : T && T.f.boss ? -.03 : .045, x = P.x + F * 40, y = P.y - 34; let len = LANCE[0]; if (!DEEP) for (let d = 40; d < len; d += 10) if (y + Math.tan(an) * d > ground(x + F * d) - 3) { len = d; break; } if (DEEP) for (let d = 0; d < len; d += 8) if (rockAt(x + F * d, -(y + Math.tan(an) * d)) || !clearLine(x, y, x + F * d, y + Math.tan(an) * d)) { len = Math.max(24, d); break; }
-      const dy = Math.tan(an) * len; boltLance(x, y, F, len, dy); B.k = 1; snd('boltLanceS'); lamp(x + F * 40, y, 150, '#f7e9a8', .18); lamp(x + F * len * .6, y + dy * .6, 150, '#f7e9a8', .22); shake(6); kick(-F * 6); buzz('big'); if (!G.calm) G.zoom = Math.max(G.zoom || 0, .04); FX.dust(P.x - F * 10, 9, 12, 60); FX.ring(x, y, 30, '#fff6cc', .2); P.vx = -F * 90; smite(Math.min(x - F * 30, x + F * len), Math.max(x - F * 30, x + F * len), y - 18, y + 20 + Math.max(0, dy), F, 2.4, new Set()); for (let i = 0; i < 26; i++) { const d = rnd(len); part(x + F * d, y + dy * d / len + rnd(-5, 5), F * rnd(20, 160), rnd(-70, 50), rnd(.2, .6), pick(ELC.storm.slice(2)), { g: 220, glow: true }); }
-      const A = this, W0 = G.foes.filter(f => foeAlive(f) && (f.x - x) * F > -34 - f.r && (f.x - x) * F < len + f.r).map(f => { const d = Math.max(0, (f.x - x) * F); return [f, d, y + dy * d / len]; }).filter(([f, d, Y]) => Y > f.y - (f.boss ? 120 : (f.mid || 22) * 2 + 16) && Y < f.y + 10); let n = 0; for (const [f, d] of W0) later(.012 + d / LANCE[1], () => { if (!foeAlive(f)) return; const r = land(f, A, { own: 1, side: F * P.face, fell: !f.boss }); if (r === 'hit' || r === 'kill') { if (!n++) freeze(.07); FX.sparks(f.x, f.y - elMid(f), F, 12); FX.ring(f.x, f.y - elMid(f), 26, '#f7e27a', .2); lamp(f.x, f.y - 24, 90, '#f7e9a8', .14); } });
+      const dy = Math.tan(an) * len; boltLance(x, y, F, len, dy); B.k = 1; snd('boltLanceS'); lamp(x + F * 40, y, 150, '#f7e9a8', .18); lamp(x + F * len * .6, y + dy * .6, 150, '#f7e9a8', .22); shake(6); kick(-F * 6); buzz('big'); if (!G.calm) G.zoom = Math.max(G.zoom || 0, .04); FX.dust(P.x - F * 10, 9, 12, 60); P.vx = -F * 90; smite(Math.min(x - F * 30, x + F * len), Math.max(x - F * 30, x + F * len), y - 18, y + 20 + Math.max(0, dy), F, 2.4, new Set()); for (let i = 0; i < 26; i++) { const d = rnd(len); part(x + F * d, y + dy * d / len + rnd(-5, 5), F * rnd(20, 160), rnd(-70, 50), rnd(.2, .6), pick(ELC.storm.slice(2)), { g: 220, glow: true }); }
+      const A = this, W0 = G.foes.filter(f => foeAlive(f) && (f.x - x) * F > -34 - f.r && (f.x - x) * F < len + f.r).map(f => { const d = Math.max(0, (f.x - x) * F); return [f, d, y + dy * d / len]; }).filter(([f, d, Y]) => Y > f.y - (f.boss ? 120 : (f.mid || 22) * 2 + 16) && Y < f.y + 10);
+      for (const [f, d, Y] of W0) later(.012 + d / LANCE[1], () => { if (!foeAlive(f)) return; const r = land(f, A, { shot: true, own: 1, side: F * P.face, fell: !f.boss, y: Y }); if (r === 'hit' || r === 'kill') { FX.sparks(f.x, f.y - elMid(f), F, 12); FX.ring(f.x, f.y - elMid(f), 26, '#f7e27a', .2); lamp(f.x, f.y - 24, 90, '#f7e9a8', .14); } });
     }
   },
   pose(t) { return sample('arBolt', t); },

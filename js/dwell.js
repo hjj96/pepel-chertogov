@@ -185,7 +185,33 @@ const nearArt = (id, W1, pw, H) => made('near' + id, () => {
 let NEARK = 1; function updNears(dt) { NEARK += clamp((G.inBoss ? 0 : 1) - NEARK, -dt * 1.2, dt * .6); }
 function drawNears(ex, eh, w, h, gy) {
   const mx = ex + V.w / 2, K = 1.34, hx = PX(V.w / 2 + (P.x - mx)); for (const r of ROOMS) { const n = NEARS[r.id], k = r.k ?? 1; if (!n || k < .02) continue; const X = x => farX(V.w / 2 + (x - mx)), x0 = X(r.x0), x1 = X(r.x1), y0 = PX(gy + eh - r.top), y1 = PX(gy + eh - r.bot); if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) continue;
-    const [W1, pw, H] = n, c = nearArt(r.id, W1, pw, H), o = (((mx - r.x0) * K + W1 * .22) % W1 + W1) % W1, y = farY(gy + (eh - r.bot) * 1.08 + 12) - (H + 90); g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip(); for (let x = V.w / 2 - o - W1; x < w; x += W1) if (x + W1 > x0 && x < x1) { const d = Math.abs(x + W1 / 2 - hx) - pw / 2; g.globalAlpha = Math.min(1, .3 + k) * lerp(.2, 1, smooth((d - 14) / 58)) * (r.id === 'ship' ? NEARK : 1); g.drawImage(c, farX(x), y); } g.globalAlpha = 1; g.restore(); }
+    const [W1, pw, H] = n, c = nearArt(r.id, W1, pw, H), o = (((mx - r.x0) * K + W1 * .22) % W1 + W1) % W1, y = farY(gy + (eh - r.bot) * 1.08 + 12) - (H + 90); g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip();
+    for (let x = V.w / 2 - o - W1; x < w; x += W1) if (x + W1 > x0 && x < x1) {
+      const centre = x + W1 / 2, d = Math.abs(centre - hx) - pw / 2;
+      let fade = lerp(.2, 1, smooth((d - 14) / 58));
+      if (LAND.north) {
+        /* У люка шлем может зайти за свод, хотя ствол колонны далеко.
+           Берём нижнюю кромку клиньев nearArt у ближнего плеча и границы
+           видимого пролёта. По другую сторону люка свод снова темнеет. */
+        const feet = PX(gy + eh + P.y), u = clamp((d - 11) * 2 / (W1 - pw), 0, 1);
+        const arch = y + 76 - 62 * Math.sqrt(1 - Math.pow(1 - u, 2.2));
+        const side = Math.max(x0 - hx, hx - x1, x - hx, hx - x - W1) - 11;
+        const gap = Math.max(side, y0 - arch, y0 - feet, feet - 51 - Math.min(y1, arch));
+        fade = Math.min(fade, lerp(.2, 1, smooth(gap / 25)));
+        /* Ближняя колонна проходит и перед кладью. Проверяем её видимую
+           ось с учётом параллакса и только на ярусе самого сундука. */
+        for (const q of G.chests) {
+          const up = -yOf(q);
+          if (q.x < r.x0 || q.x > r.x1 || up < r.bot || up > r.top) continue;
+          const gap = Math.abs(centre - X(q.x)) - pw / 2 - 20;
+          fade = Math.min(fade, lerp(.12, 1, smooth(gap / 32)));
+        }
+      }
+      g.globalAlpha = Math.min(1, .3 + k) * fade * (r.id === 'ship' ? NEARK : 1);
+      g.drawImage(c, farX(x), y);
+    }
+    g.globalAlpha = 1; g.restore();
+  }
 }
 
 /* ---------- всё вместе ---------- */
