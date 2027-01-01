@@ -89,18 +89,18 @@ function spend(id) { if (--BAG.goods[id] <= 0) { BAG.goods[id] = 0; const n = Ob
 const LOOTIDS = [], PRIZES = ['axe', 'brand', 'fang', 'needle', 'tusk', 'head:wolf', 'cape:fur', 'feet:iron', 'shield:spike', 'body:rune'], owns = id => ARMS[id] ? BAG.arms.includes(id) : CHARMS[id] ? BAG.charms.includes(id) : hasWear(id), lootAll = () => LOOTIDS.length + PRIZES.length, lootCount = () => LOOTIDS.filter(id => G.taken[id]).length + PRIZES.filter(owns).length;
 /* взять оружие из сумки, пока игра стоит */
 function wield(id) { BAG.arm = id; refit(); G.offer = null; if (P.hits || ['charge', 'riposte', 'swap'].includes(P.state)) pSet('move'); }
-/* находка: сразу полезна, без похода в сумку */
-function gain(id, n = 1) {
+/* находка: сразу полезна, без похода в сумку. wait — сколько секунд табличке ждать своей очереди: трофей уже в сумке, а на экране ещё падает владыка */
+function gain(id, n = 1, wait = 0) {
   if (id === 'embers') { spill(P.x + P.face * 14, P.y - 4, n); return; }
-  if (ARMS[id]) { if (!BAG.arms.includes(id)) BAG.arms.push(id); G.offer = { id, t: 9 }; }
+  if (ARMS[id]) { if (!BAG.arms.includes(id)) BAG.arms.push(id); G.offer = { id, t: 9 + wait, from: 9 }; }
   else if (CHARMS[id]) { if (!BAG.charms.includes(id)) BAG.charms.push(id); if (BAG.worn.length < WORN && !BAG.worn.includes(id)) { BAG.worn.push(id); refit(); } }
   else if (GOODS[id]) { BAG.goods[id] = Math.min(99, (BAG.goods[id] | 0) + n); if (!BAG.quick || !BAG.goods[BAG.quick]) BAG.quick = id; }
-  else if (wearOf(id)) { const [s, k] = id.split(':'); if (!BAG.gear[s].includes(k)) BAG.gear[s].push(k); G.offer = { id, t: 9 }; }
+  else if (wearOf(id)) { const [s, k] = id.split(':'); if (!BAG.gear[s].includes(k)) BAG.gear[s].push(k); G.offer = { id, t: 9 + wait, from: 9 }; }
   else if (id in BAG.stuff) BAG.stuff[id] += n;
   else if (REST[id] && REST[id].horn) growHorn();
   else if (id === 'heart') { P.hp += 24; P.chip = P.hp; }
   if (!GOODS[id] && thing(id) && !REST[id]) fresh.add(id);
-  G.cards.push({ id, n: id === 'hide' ? BAG.stuff.hide : n, t: 0 }); snd(GOODS[id] || id in BAG.stuff ? 'pick' : 'got'); saveGame();
+  G.cards.push({ id, n: id === 'hide' ? BAG.stuff.hide : n, t: -wait }); const ring = () => snd(GOODS[id] || id in BAG.stuff ? 'pick' : 'got'); if (wait) later(wait, ring); else ring(); saveGame();
 }
 
 /* ---------- что где лежит ---------- */
@@ -143,7 +143,7 @@ function updLoot(dt) {
 /* что можно сделать с тем, что рядом */
 function lootPrompt() {
   const c = G.chests.find(c => !c.open && Math.abs(P.x - c.x) < 26 && level(yOf(c))) || G.foes.find(f => f.state === 'chest' && Math.abs(P.x - f.x) < 28 && level(f.y)); if (c) return { s: 'Открыть сундук', x: c.x, run: () => openChest(c) };
-  const o = G.offer; if (!o || LAND.north && LADDERS.length && ladderPrompt()) return null; if (ARMS[o.id]) return o.id === BAG.arm ? null : { s: 'Взять в руку', x: P.x, run: () => drawArm(o.id) }; return wears(o.id) ? null : { s: 'Надеть', x: P.x, run: () => dress(o.id) };
+  const o = G.offer; if (!o || o.t > (o.from ?? 99) || LAND.north && LADDERS.length && ladderPrompt()) return null; if (ARMS[o.id]) return o.id === BAG.arm ? null : { s: 'Взять в руку', x: P.x, run: () => drawArm(o.id) }; return wears(o.id) ? null : { s: 'Надеть', x: P.x, run: () => dress(o.id) };
 }
 function openChest(c) { P.face = Math.sign(c.x - P.x) || P.face; P.chest = c; pSet('open'); if (!c.hurt) P.inv = 1.5; }
 function actOpen(dt) {

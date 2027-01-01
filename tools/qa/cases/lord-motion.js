@@ -6,6 +6,8 @@ const actors={
   skadi:'swing rush leap shot cast',sol:'swing rush leap cast',mani:'swing rush leap shot cast',
   thunder:'swing rush leap shot cast',surt:'swing rush leap shot cast'
 };
+/* у владык с новым боем список приёмов берём из самого боя */
+for(const id in DUEL)actors[id]=Object.keys(DUEL[id].moves).join(' ');
 const paint=Actor.prototype.paint;
 let body,frames=0;
 Actor.prototype.paint=function(...args){
@@ -24,10 +26,10 @@ Object.assign(V,{ex:x-211,gy:180-y,eh:0,fx:0,fy:0,q:1});G.calm=false;
 try{
   for(const [saga,actions] of Object.entries(actors)){
     if(__areas.length&&!__areas.includes(saga))continue;
-    for(const k of NORTH_ORDER[saga]||[])if(!actions.split(' ').includes(k))throw Error('Нет приёма '+saga+' '+k);
+    for(const k of DUEL[saga]?[]:NORTH_ORDER[saga]||[])if(!actions.split(' ').includes(k))throw Error('Нет приёма '+saga+' '+k);
     const start=frames;
     for(const action of actions.split(' '))for(const face of [-1,1])for(const phase of saga==='thunder'?[1,2]:[face===1?1:2]){
-      const f={x,y,face,saga,t:0,action,phase,eyes:[],ox:0,oy:0,fade:1,aim:face*.27,dual:['sol','mani'].includes(saga)};
+      const f={x,y,face,saga,t:0,action,phase,eyes:[],ox:0,oy:0,fade:1,lift:0,hung:0,aimD:100,sweepX:104,jetD:120,duelT:1,hull:0,aim:face*.27,dual:['sol','mani'].includes(saga)};
       for(const [state,u] of ticks){
         f.t=state==='wind'?u*.8:state==='attack'?u*.51:u*.35;
         f.state=state;f.anim=u;f.warning=state==='wind'?{t:.12}:null;

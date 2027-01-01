@@ -26,7 +26,7 @@ const grid=sheet.getContext('2d');grid.imageSmoothingEnabled=false;
 const view={...V};
 g.save();g.resetTransform();g.imageSmoothingEnabled=false;
 const rows=[
-  ['spinner',3,'leap'],['jailer',3,'leap'],['cook',2,'cast'],
+  ['jailer',3,'leap'],['cook',2,'cast'],
   ['skadi',2,'leap'],['thunder',2,'cast'],['surt',2,'leap']
 ];
 for(const [row,[id,n,counter]] of rows.entries()){

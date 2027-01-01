@@ -123,6 +123,7 @@ function sagaSmite(x0,x1,y1,w,o,y0,dir,seen){
   if(s.id==='ring'&&!o.soft)n+=cupHit(s,x0,x1,y0,y1);
   if(s.id==='throne'&&!o.soft)n+=watchSmite(s,x0,x1,y0,y1);
   northStorySword(x0,x1,y0,y1,w,o);
+  if(!o.soft)n+=duelCut(x0,x1,y0,y1,o);
   for(const h of s.bones){
     // Выпадающий череп можно снять вторым взмахом прямо с дуги.
     if(h.broken||h.drop&&h.t<.12)continue;

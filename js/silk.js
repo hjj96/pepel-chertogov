@@ -506,27 +506,37 @@ function silkHook(x){
   const [a,z,h,k]=SILK_FRAME[x<4107?0:1],u=clamp(x,a,z),t=(u-a)/(z-a);
   return [u,rn(-lerp(h,k,t)+132*t*(1-t))];
 }
-function silkKnot(m){
-  const u=smooth(m.t/.46),fall=clamp(1-(m.delay-m.t)/.26,0,1)**2;
-  const h=clamp(V.gy-27,92,122)-9*(1-u);
-  const x=m.x+(G.calm?0:rn(4*Math.sin(m.t*8)*(1-u)));
-  return [x,m.y-rn(lerp(h,m.eggs?35:42,fall))];
+/* Стальная спица, которой Пряха шьёт поляну. */
+function silkPinArt(){
+  return made('silk-needle',()=>{
+    const b=new Buf(13,50),n=SPD.n,r=SPD.r;
+    b.rect(5,6,3,35,n[2]);b.rect(5,8,1,31,n[3]);b.rect(6,7,1,35,n[4]);
+    b.rect(6,18,1,12,hex('#fff6de'));b.rect(6,42,1,6,n[4]);
+    b.ellipse(6,6,4,5,r[1]);b.ellipse(6,5,3,4,r[4]);
+    b.ellipse(6,5,2,2,INK);b.path([4,3,6,2,7,2],r[6]);
+    for(let j=0;j<=4;j+=2){
+      b.line(4,11+j,8,9+j,r[2]);b.line(4,10+j,7,9+j,r[5]);
+    }
+    b.outline(INK);return b.canvas();
+  });
 }
-/* Пока рыцарь перед ней, Пряха меняет угол броска. Если он успел
-   уйти за спину, сеть всё равно сходит с пальцев вперёд. */
-function silkThrow(f,v,dmg){
-  const b=northAtP(f,'web',v,dmg);
-  if(b.vx*f.face<0){b.vx=-b.vx;f.reactTo('miss');}
+/* Кокон с кладкой: висит на одной нити, сквозь пряжу видны двое глаз. */
+function silkEggArt(){
+  return made('silk-egg',()=>{
+    const b=new Buf(28,44);
+    silkHammock(b,14,9,23,34,6,SILVERWEB.map(c=>mix(c,hex('#b74143'),.26)));
+    b.path([14,11,8,7,14,2,20,7,14,11],hex('#c53546'),2);
+    b.path([3,28,21,21,24,24,5,32],hex('#963040'));
+    b.path([6,19,21,24,24,30,7,36],hex('#fa8a65'));
+    b.line(4,28,22,32,hex('#ed665f'));
+    b.rect(11,21,7,4,INK);
+    for(const i of [12,16])b.rect(i,22,2,1,hex('#ff6e53'));
+    b.outline(INK);return b.canvas();
+  });
 }
-/* До спуска спицы натянутую петлю можно срезать, как красную
-   нить в Логу. После рывка Пряха уже отпустила груз. */
-function silkHeld(m){
-  return m.src?.saga==='spinner'&&m.kind==='web'&&!m.done&&m.t<m.delay-.26;
-}
-function silkLoop(f,X,Y){
-  const m=northR().marks.find(q=>q.src===f&&silkHeld(q));
-  if(!m||m.t<.28)return;
-  const x=X(m.x),y=Y(m.y-25),w=3+rn(1.3*Math.sin((m.t-.28)*11));
+/* Натянутая петля: пока она перед рукой Пряхи, её можно срезать. */
+function silkLoop(x,y,t){
+  const w=3+rn(1.3*Math.sin(t*11));
   for(const d of [-1,1]){
     for(const k of [-1,1]){
       northLine(x-1,y+5*d-1,x+w*k-1,y-1,'#651a2f',3);
@@ -534,68 +544,6 @@ function silkLoop(f,X,Y){
     }
   }
   northPixel(x-1,y-1,3,3,'#ffecb6');
-  glowAt(g,x,y,12,'255,67,48',.6);
-}
-function silkLoose(f){
-  const s=northR(),m=s.marks.find(q=>q.src===f&&silkHeld(q));
-  if(!m)return;
-  s.marks.splice(s.marks.indexOf(m),1);
-  const [x,y]=silkKnot(m);
-  for(let i=0;i<17;i++)part(x,lerp(y,m.y-6,i/16),rnd(-39,39),rnd(-115,-39),rnd(.23,.51),
-    i%2?hex('#ff7159'):SILVERWEB[5],{g:240});
-  snd('rip',x);FX.ring(x,m.y-25,17,'#ffb896',.22);
-}
-function silkDrop(m,X,Y){
-  const [dx,dy]=silkKnot(m),x=X(dx),y=Y(dy),v=Y(m.y);
-  const u=clamp(m.t/m.delay,0,1),gone=clamp((m.t-m.delay)/.34,0,1);
-  const lift=1-smooth(gone);
-  g.save();
-  if(!m.done){
-    /* Нить натягивается и загорается раньше падения. */
-    const [at,high]=silkHook(m.x),cx=X(at),cy=Y(high);
-    g.globalAlpha=smooth(m.t/.16);
-    northLine(cx,cy,x,y,'#401627',2);northLine(cx,cy,x,y,'#c94d52');
-    const end=rn(lerp(y,v,smooth(m.t/.28)));
-    northLine(x,y,X(m.x),end,'#721c2d',2);
-    northLine(x,y,X(m.x),end,u>.59?'#ff9383':'#ff5160');
-    northPixel(X(m.x)-1,end-2,3,2,'#ffb48c');
-    glowAt(g,X(m.x),v-4,17,'255,54,41',.28+.3*u);
-    if(m.eggs)glowAt(g,x,y+18,26,'255,59,46',.19+.23*u);
-  }
-  g.globalAlpha=lift*smooth(m.t/.16);
-  if(m.eggs){
-    const c=made('silk-egg',()=>{
-      const b=new Buf(28,44);
-      silkHammock(b,14,9,23,34,6,SILVERWEB.map(c=>mix(c,hex('#b74143'),.26)));
-      b.path([14,11,8,7,14,2,20,7,14,11],hex('#c53546'),2);
-      b.path([3,28,21,21,24,24,5,32],hex('#963040'));
-      b.path([6,19,21,24,24,30,7,36],hex('#fa8a65'));
-      b.line(4,28,22,32,hex('#ed665f'));
-      b.rect(11,21,7,4,INK);
-      for(const i of [12,16])b.rect(i,22,2,1,hex('#ff6e53'));
-      b.outline(INK);return b.canvas();
-    });
-    if(!m.done)g.drawImage(c,x-14,y-8);
-    else for(const s of [-1,1]){
-      const q=rn(gone*18);
-      g.drawImage(c,s<0?0:14,q,14,44-q,x+(s<0?-14:0)+s*rn(16*Math.sqrt(gone)),v-44+q,14,44-q);
-    }
-  }else{
-    const c=made('silk-needle',()=>{
-      const b=new Buf(13,50),n=SPD.n,r=SPD.r;
-      b.rect(5,6,3,35,n[2]);b.rect(5,8,1,31,n[3]);b.rect(6,7,1,35,n[4]);
-      b.rect(6,18,1,12,hex('#fff6de'));b.rect(6,42,1,6,n[4]);
-      b.ellipse(6,6,4,5,r[1]);b.ellipse(6,5,3,4,r[4]);
-      b.ellipse(6,5,2,2,INK);b.path([4,3,6,2,7,2],r[6]);
-      for(let j=0;j<=4;j+=2){
-        b.line(4,11+j,8,9+j,r[2]);b.line(4,10+j,7,9+j,r[5]);
-      }
-      b.outline(INK);return b.canvas();
-    });
-    g.drawImage(c,x-6,y-6);
-    if(u>.46&&!m.done)glowAt(g,x,y,13,'255,63,46',.5);
-  }
-  g.restore();
 }
 function silkHall(b,Y,left,right){
   const u=4092,v=Y(u),r=rng(981);
@@ -686,7 +634,6 @@ function silkBack(X,Y,w,dt,SX,SY){
     if(X(x)>-130&&X(x)<w+130)addLight(x,ground(x)-30,89,x===1912?'#ffcd76':'#cbdcff',.44,.14);
   }
   sagaBehind(X,Y,w,dt,SX,SY);
-  if(G.inBoss)for(const m of northR().marks)if(m.src?.saga==='spinner'&&m.kind==='web')silkDrop(m,X,Y);
 }
 {
   const t=SILK_LAND.tables;
@@ -923,11 +870,6 @@ function silkEnd(s,q,hot){
 function silkSmite(s,x0,x1,y0,y1,o){
   const heat=P.burn>0||o.blast||o.burns||arm().hot||northBless()==='fire';
   let n=0;
-  const loop=G.inBoss&&s.marks.find(silkHeld);
-  if(loop&&loop.t>=.28&&loop.x>=x0-4&&loop.x<=x1+4&&loop.y-20>=y0&&loop.y-30<=y1){
-    const f=loop.src;
-    f.frayAt=f.duelT;f.reactTo('miss');lordSpeak(f,'cut');f.begin('hurt',.7);f.cd=.23;n++;
-  }
   for(const q of s.webs)if(!q.cut&&q.x>=x0-5&&q.x<=x1+5&&q.y>y0&&q.y-q.high<y1){
     silkEnd(s,q,heat);n++;
   }
@@ -951,10 +893,6 @@ function silkSmite(s,x0,x1,y0,y1,o){
 }
 
 function silkStep(s,dt,active){
-  for(const m of s.marks)if(m.done&&!m.noticed&&m.src?.saga==='spinner'){
-    m.noticed=true;
-    if(Math.abs(m.x-P.x)>=m.r+5)m.src.reactTo('miss');
-  }
   for(const l of LADDERS){
     l.tremble=P.state==='ladder'&&P.lad.l===l?.59:Math.max(0,l.tremble-dt);
     if(l.off&&(l.grow-=dt)<=0){l.off=false;l.tremble=.42;}

@@ -1,44 +1,26 @@
-/* У петли за спиной рыцаря. Для удара надо вернуться лицом к нити. */
+/* Петля в руке Пряхи. Пока нить натянута, её можно срезать — и вся
+   пряжа, что ждёт над поляной, падает, а Пряха теряет руку. */
 await testPlace('web',4100);
-const f=G.foes.find(v=>v.saga==='spinner'),s=northR();
-G.foes=[f];G.god=false;G.inBoss=true;G.bossDead=false;
-f.rouse();G.taken.jump=1;
-function hang(d,phase,beat=0){
-  G.foes=[f];s.marks=[];s.bolts=[];s.snare=0;
-  f.begin('recover',2);
-  Object.assign(f,{x:4100-120*d,y:ground(4100),face:d,beat,phase,poise:f.poiseMax});
-  I.clear();hereAt(4100);P.st=maxSt();P.hp=P.chip=maxHp();P.inv=0;
-  f.pick();
-  return s.marks[0];
+const f=G.foes.find(v=>v.saga==='spinner'),s=northR(),tags=k=>(s.things||[]).filter(q=>q.tag===k&&!q.gone);
+G.foes=[f];G.god=false;G.inBoss=true;G.bossDead=false;f.rouse();G.taken.jump=1;
+const mid=(ARENA.x0+ARENA.x1)/2;
+function hang(key,d,phase){
+  duelClear();s.snare=0;const x=mid-60*d;
+  Object.assign(f,{x,y:ground(x),lift:0,face:d,aware:true,cd:9,surge:9,puff:0,phase,poise:f.poiseMax});
+  hereAt(x+d*66);Object.assign(P,{face:-d,vx:0,hp:maxHp(),st:maxSt(),inv:0});I.clear();
+  f.begin('move',1);duelGo(f,key);f.surge=9;f.wait=0;
 }
-for(const d of [1,-1]){
-  const m=hang(d,d<0?2:1);
-  check('До натяжения срезать нельзя',m&&silkSmite(s,4095,4105,m.y-32,m.y-12,{})===0);
-  I.kr=d>0;I.kl=d<0;
-  check('Шаг в сторону',waitFor(()=>d*(P.x-m.x)>28,30));
-  I.clear();P.face=-d;testStep(5);
-  check('Петля в досягаемости',m.t>.28&&silkHeld(m)&&m.eggs===(d<0));
-  stillShot('loop-'+d);
-  press('light');
-  check('Клинок срезал нить',waitFor(()=>!s.marks.includes(m),22)&&f.state==='hurt'&&f.duelT-f.frayAt<.03);
-  testStep(10);stillShot('fray-'+d);
-  testStep(13);stillShot('fray-look-'+d);
-  testStep(22);
-  check('Нет ни паука, ни сети, ни урона',!s.bolts.length&&G.foes.length===1&&P.hp===maxHp());
+for(const key of ['needles','loom'])for(const d of [1,-1]){
+  hang(key,d,key==='loom'?2:1);testStep(3);
+  const loop=tags('knot')[0];check('Петля в руке · '+key+' '+d,!!loop);
+  check('До натяжения срезать нельзя · '+key+' '+d,duelCut(loop.box(loop)[0]-6,loop.box(loop)[0]+6,ground(f.x)-38,ground(f.x)-16,{})===0);
+  /* ждём, пока над поляной повиснут нити, и рубим */
+  check('Пряжа повисла · '+key+' '+d,waitFor(()=>tags(key==='loom'?'wire':'needle').length>2,200));
+  hereAt(f.x+d*66);P.face=-d;P.hp=maxHp();P.inv=0;stillShot('loop-'+key+d);press('light');
+  check('Клинок срезал нить · '+key+' '+d,waitFor(()=>!tags('knot').length,24)&&f.state==='hurt'&&f.duelT-f.frayAt<.1);
+  check('Вся пряжа упала · '+key+' '+d,!tags('wire').some(q=>q.t<q.T)&&!tags('needle').some(q=>q.t<q.T));
+  const hp=P.hp;testStep(13);stillShot('fray-'+key+d);testStep(30);check('После обрыва урона нет · '+key+' '+d,P.hp===hp&&f.state==='hurt');
 }
-const egg=hang(1,2);
-testStep(24);f.breakGuard();
-check('Оглушение прервало замах',!s.marks.includes(egg)&&f.state==='kneel');
-for(const d of [1,-1]){
-  hang(d,2,d===1?2:0);
-  check('Кисть поднята',waitFor(()=>f.state==='wind'&&f.anim>.8,100));
-  hereAt(f.x-d*65);
-  check('Сеть не летит за спину · '+f.action,waitFor(()=>s.bolts.some(b=>b.kind==='web'&&b.vx*d>0),35));
-  testStep(12);stillShot('net-miss-'+d);
-  check('Промах',f.feeling==='miss'&&P.hp===maxHp());
-}
-const pin=hang(-1,1);
-check('Спица сорвалась',waitFor(()=>pin.t>pin.delay-.23));
-f.breakGuard();
-check('Летящая спица уже не зависит от Пряхи',s.marks.includes(pin)&&!silkHeld(pin)&&
-  waitFor(()=>P.hp<maxHp(),23));
+/* сломанная стойка тоже роняет петлю */
+hang('needles',1,1);testStep(24);f.breakGuard();testStep(8);
+check('Оглушение прервало шитьё',!tags('knot').length&&f.state==='kneel');

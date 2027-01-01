@@ -374,7 +374,7 @@ function hintLines(max) {
 const hasCells = () => !disarmed() && (BAG.arms.length > 1 || Object.values(BAG.goods).some(n => n > 0) || Object.values(BAG.gear).some(a => a.length > 1));
 /* карточка находки: что это и зачем */
 function drawCard(dt) {
-  const c = G.cards[0]; if (!c) return; const it = thing(c.id), small = !!GOODS[c.id] && G.seen[c.id], dur = small ? 1.9 : 4.8; c.t += dt; if (c.t > dur || G.cards.length > 1 && c.t > dur * .55) { if (GOODS[c.id]) G.seen[c.id] = 1; G.cards.shift(); return; }
+  for (const q of G.cards) if (q.t < 0) q.t = Math.min(0, q.t + dt); const ready = G.cards.filter(q => q.t >= 0), c = ready[0]; if (!c) return; const it = thing(c.id), small = !!GOODS[c.id] && G.seen[c.id], dur = small ? 1.9 : 4.8; c.t += dt; if (c.t > dur || ready.length > 1 && c.t > dur * .55) { if (GOODS[c.id]) G.seen[c.id] = 1; G.cards.splice(G.cards.indexOf(c), 1); return; }
   const x0 = V.land ? 12 + (HS.S ? HS.S.w : 0) : 9, x1 = V.land ? V.w - V.padR - 54 : V.w - 9;
   if (LAND.north && V.land && (x1 - x0 < 178 || LAND.id === 'pass' && LAND.runtime?.chill >= .09)) return sagaSideCard(c,it,small,dur);
   const name = it.name + (c.n > 1 ? ' × ' + c.n : ''), most = Math.min(x1 - x0, 232), hd = wrapText(name, most - 42), ls = small ? [] : wrapText(it.what, most - 42), w = Math.min(most, Math.max(...hd.map(textWidth), ...ls.map(textWidth)) + 42), dy = (hd.length - 1) * 11, h = Math.max(32, 21 + ls.length * 11 + dy), a = clamp(Math.min(c.t * 7, (dur - c.t) * 5), 0, 1), x = Math.round(clamp((V.w - w) / 2, x0, Math.max(x0, x1 - w))), y = (V.land ? 6 : Math.max(58, HS.low + (G.shelf ? 28 : 14)) + (BS.b ? LORDH + 6 : 0)) - Math.round((1 - easeOut(clamp(c.t * 5, 0, 1))) * 8);

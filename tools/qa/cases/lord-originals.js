@@ -11,7 +11,7 @@ const atlas={
   },
   spinner:{
     area:[224,138,103,116],
-    rows:[['swing'],['rush',1,-1],['leap'],['shot'],['cast'],['cast',2,-1],['change',2],['kneel',2]]
+    rows:[['stab'],['stabs',2,-1],['shears'],['dart'],['net',1,-1],['needles'],['rush',1,-1],['whirl'],['skitter'],['climb'],['brood'],['swing',2],['loom',2,-1],['stuck'],['change',2],['kneel',2]]
   },
   thunder:{
     area:[374,191,254,179],
@@ -90,11 +90,12 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
     const f={x:665,y:ground(665),face,saga,t:0,action,phase,eyes:[],ox:0,oy:0,fade:1};
     Object.assign(V,{ex:f.x-(face>0?x:w-x),gy:y-f.y,eh:0,fx:0,fy:0,q:1});
     for(const [i,[state,u]] of ticks.entries()){
-      const still=['kneel','change','rebound','aground'].includes(action);
+      const still=['kneel','change','rebound','aground','stuck'].includes(action);
       f.state=still?action:state; f.anim=still?i/ticks.length:u; f.t=.74*f.anim;
       if(action==='double'){f.mirage=true;f.action='reap';}
       /* ладью ставим туда, куда приводит её сам бой */
       if(saga==='ferryman'){f.aimD=104;f.sweepX=lerp(104,180,smooth((u-.06)/.42));f.jetD=100+168*u;f.hull=phase>1?33:0;f.lift=0;f.duelT=1;for(let k=0;k<9;k++)DUEL.ferryman.tick(f,1/20);}
+      if(saga==='spinner')Object.assign(f,{aimD:84,lift:0,hung:0,wheel:0,duelT:1});
       if(action==='shimmer'){f.shimmer=Math.sin(i*Math.PI/6);f.state='move';}
       if(action==='rebound'){
         f.state='move';
@@ -141,12 +142,9 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
       }
       if(saga==='spinner'){
         if(!bones.feet.every(([x,y])=>Number.isFinite(x+y)&&Math.abs(x)<102&&y<=.51))throw Error('Опора паучьих ног '+action+' '+state+' '+bones.feet);
-        if(i===4){
-          if(action==='shot'||action==='cast'&&phase===2){
-            check('Сеть из ладони Пряхи',Math.hypot(bones.hand2[0],bones.hand2[1]+42.36)<.51);
-          }
-          if(melee)check('Спица у точки удара',Math.abs(bones.feet[7][0]-NORTH_DUELS.spinner[3]-(leap?16:0))<.51&&Math.abs(bones.feet[7][1])<.51);
-        }
+        /* в момент касания коготь там, куда бьёт приём */
+        if(action==='stab'&&(i===4||i===5))check('Коготь у точки укола '+(i-3),Math.abs(bones.feet[i===4?7:3][0]-84)<20&&bones.feet[i===4?7:3][1]>-34);
+        if(i===4&&action==='shears')check('Передние лапы сошлись ножницами',Math.abs(bones.feet[7][0]-bones.feet[3][0])<34&&bones.feet[7][0]>58);
       }
       if(saga==='thunder'){
         if(f.warning&&phase===1&&action!=='cast'&&Math.hypot(

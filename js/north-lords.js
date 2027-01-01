@@ -5,7 +5,7 @@ const NORTH_DUELS={
   /* жизнь, радиус, рост, досягаемость, скорость, стойка, угли, трофей */
   noon:[1980,11,44,74,76,128,1120,'scythe'],
   ferryman:[2000,52,65,112,43,122,1510,'bell'],
-  spinner:[1020,30,68,85,68,95,1620,'fangs'],
+  spinner:[2000,30,68,85,68,118,1620,'fangs'],
   jailer:[1090,15,64,78,52,102,1710,'shield:tower'],
   siege:[1500,37,122,108,32,175,2160,'head:great'],
   cook:[1210,23,106,98,58,136,1880,'ladle'],
@@ -72,7 +72,6 @@ class SagaLord extends Champion{
       if(this.action==='rush'&&this.duelT-this.agroundAt<1.1)d+=.51;
       if(this.action==='cast'&&this.duelT-this.emptyBellAt<.5)d+=.54;
     }
-    if(this.saga==='spinner'&&this.action==='cast'&&(s==='kneel'||s==='hurt'||s==='change'))silkLoose(this);
     if(this.state==='tide'){
       this.surf=false;
       if(this.callMark&&!this.callMark.done)northR().marks=northR().marks.filter(m=>m!==this.callMark);
@@ -136,6 +135,7 @@ class SagaLord extends Champion{
     }
   }
   immune(){
+    if(DUEL[this.saga]?.immune?.(this))return true;
     const changing=this.state==='change'&&!(this.saga==='thunder'&&this.landed);
     return this.dead||!G.inBoss||this.state==='sleep'||this.state==='wake'||this.state==='bank'||changing||this.state==='cross';
   }
@@ -260,7 +260,7 @@ class SagaLord extends Champion{
     for(const f of G.foes)if(!f.dead&&f!==this&&f.minion)f.gone=f.dead=true;
     clearField();G.shots=[];G.slow=.75;shake(6);freeze(.21);snd('hitBig');AU.music(null);
     this.victor=true;northCoin(rn(this.souls*MOD.embers));
-    if(this.loot&&!owns(this.loot))gain(this.loot);
+    if(this.loot&&!owns(this.loot))gain(this.loot,1,6);
     if(this.dual)twinsVictory(this);
     if(this.saga==='lordking')G.taken.lastKing=1;
     if(this.saga==='siege')this.unseatTower();
@@ -336,7 +336,6 @@ class SagaLord extends Champion{
     this.begin('wind',breath/speed*(hot?.87:1));
     this.unblock=(key==='leap'||id==='ferryman'&&key==='rush'||id==='cook'&&key==='cast'||
       id==='siege'&&(key==='swing'||key==='cast')||id==='surt'&&(key==='cast'||key==='shot'||this.beat%2===0));
-    if(id==='spinner'&&key==='cast')northOmen('web',this.targetX,this.dur+.16,21,{dmg:23,src:this,eggs:hot});
     if(id==='thunder'&&key==='cast')thunderAim(this);
     if(id==='skadi')huntNock(this);
   }
@@ -372,7 +371,6 @@ class SagaLord extends Champion{
         case 'skadi':huntArrow(this);return;
         case 'thunder':thunderShot(this);break;
         case 'lordking':shot('arrow',350,23);if(hot)shot('arrow',292,18,-41);break;
-        case 'spinner':silkThrow(this,165,15);break;
         default:shot('fire',205,19);
       }
       snd('thrust',x);return;
@@ -383,7 +381,6 @@ class SagaLord extends Champion{
         case 'ferryman':this.toll();break;
         case 'jailer':ironsCast(this,204,12);if(hot)this.floorWave('blood',15,188);break;
         case 'skadi':huntRain(this);return;
-        case 'spinner':if(hot)silkThrow(this,153,12);break;
         case 'thunder':if(hot)this.floorWave('storm',17,192);break;
         case 'siege':siegeStone(this);break;
         case 'cook':
@@ -541,7 +538,6 @@ function northLordFront(X,Y,w){
   duelDraw('front',X,Y,w);
   const live=G.foes.filter(f=>f.saga&&!f.dead);
   for(const f of live){
-    if(f.saga==='spinner')silkLoop(f,X,Y);
     if(f.saga==='noon')sagaLordArt.eclipse(f);
     if(f.saga==='siege')siegeEdge(f,X,Y);
   }

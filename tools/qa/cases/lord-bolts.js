@@ -12,7 +12,8 @@ let a;
 Actor.prototype.paint=function(...args){
   const z=paint.apply(this,args);if(this.boss)a=this;return z;
 };
-for(const [area,id] of [['harvest','noon'],['web','spinner']]){
+/* у Полудницы в воздухе верхний удар, у Пряхи качели на нити */
+for(const [area,id,act] of [['harvest','noon','high'],['web','spinner','swing']]){
   G.taken['guide-'+area]=1;
   await testPlace(area,76);
   const f=G.foes.find(v=>v.saga===id),mid=(ARENA.x0+ARENA.x1)/2;
@@ -21,10 +22,11 @@ for(const [area,id] of [['harvest','noon'],['web','spinner']]){
   for(const face of [-1,1]){
     const x=mid-face*102,key=id+'-'+face;
     f.begin('recover',10);
-    Object.assign(f,{x,y:ground(x),face,phase:face<0?1:2,beat:NORTH_ORDER[id].indexOf('leap')});
+    Object.assign(f,{x,y:ground(x),face,phase:id==='spinner'||face>0?2:1,hp:f.hpMax*.9});
     hereAt(mid+face*106);P.face=-face;testStep(32);P.inv=0;P.hp=P.chip=maxHp();
-    f.pick();
-    check('Прыжок '+key,waitFor(()=>f.state==='attack'&&f.action==='leap'&&f.anim>.126,120)&&f.lift<-55);
+    f.begin('move',1);duelGo(f,act);f.surge=9;
+    check('В воздухе '+key,waitFor(()=>f.action===act&&f.lift<-24&&f.lift>-66&&!f.immune()&&(f.state==='attack'||f.state==='sway'&&f.t>.5),260));
+    P.face=Math.sign(f.x-P.x)||1;
     a=null;drawFrame(1/60);
     const t=xbAim(),hp=f.hp;
     const solid=h=>[-2,-1,0,1,2].some(dx=>(a.buf.get(a.rx+dx,a.ry-h)>>>24)>132);

@@ -114,7 +114,7 @@ const sagaLordArt = (() => {
     if (d.pose) d.pose(e,r,s,p);
     DUEL[e.saga]?.pose?.(e,r,s,p);
     if (e.intent) weighing(e,p);
-    if (e.saga==='spinner') swingLegs(e,r,s);
+    if (e.saga==='spinner') DUEL.spinner.legs(e,r,s);
     if (dt) a.simCloth(dt);
     if (e.saga==='lordking') {
       const was={...KGPOS}, slots=KGSOCK.slice(), arm=going && move[4] || 'rksword';
@@ -272,7 +272,7 @@ const sagaLordArt = (() => {
      намотке и серебряное пряслице вращаются вместе с веретеном. */
   const silkPin={b:new Buf(1,1),px:0,py:0,len:31,hw:3};
   function silkSpindle(b,[x,y],a,scale,k,front){
-    if(!front)return;
+    if(!front||SPN.a.bare)return;
     const at=(u,v,z=0)=>[x+cos(a)*u-sin(a)*v,y+sin(a)*u+cos(a)*v,z];
     volBegin(b);
     volStrand(at(-5,0),at(24,0),1.25,1.03,D.brass,-.7);
@@ -343,7 +343,7 @@ const sagaLordArt = (() => {
     }
     for(const s of [-1,1])volStrand([x-21,y+5,1],[x-25,y+7+2*s,1],1.62,.21,SPJ.r,-.6);
     volLight({gap:3});volPut(b);
-    whorl(b,x-1,y-.5,19,16.3,-.24);
+    whorl(b,x-1,y-.5,19,16.3,-.24-(a.wheel||0));
     a.whorl=[x-1,y-.5];
   }
   function spinnerDress(b,q){
@@ -407,57 +407,8 @@ const sagaLordArt = (() => {
     }
     return m;
   }
-  function swingLegs(e,r,s) {
-    const {face,a,dt,time}=r, {u,act,going,ranged,w,hit,cool}=s;
-    const leap=act==='leap',rush=hit&&act==='rush',flying=e.dropping||hit&&leap;
-    const air=flying?unit(-(e.lift??-59*sin(pi*unit(u/.295)))/59):0,fold=spiderFold(e);
-    const stride=rush?step(0,.08,u)*(1-step(.35,.47,u)):0;
-    const travel=rush?(e.x-(e.fromX??e.x))*face:0;
-    const floor=e.x>=ARENA.x0&&e.x<=ARENA.x1;
-    const foot=x=>floor?northArenaX(x,4):x;
-    const reset=a.lastFace!==face||Math.abs(e.x-r.x)>70;
-    if(flying||rush||reset){
-      for(const l of a.legs){
-        l.x=a.x+face*l.d;l.y=l.go=0;
-        if(reset)l.pin=null;
-      }
-      a.lastFace=face;
-    }else a.walk(dt);
-    for(const [i,l] of a.legs.entries()){
-      const near=i===7,front=near||i===3;
-      l.x=foot(l.x);
-      if(!front||e.dropping){
-        l.up=0;l.pin=null;
-        if(flying)a.aim(i,foot(e.x+l.d*.7*face),fold-12-(i%3)*3,air);
-        if(stride){
-          /* Во время рывка задние пары переступают поочерёдно.
-             Фаза зависит от пути, поэтому у стены ноги замирают. */
-          const t=(Math.abs(travel)/42+((i%3)*2+Number(l.near))/6)%1;
-          const swing=unit((t-.45)/.55);
-          l.x=foot(l.x+face*42*(.225-t+ease(swing))*stride);
-          l.y=-sin(pi*swing)*stride*(7+i%3);
-        }
-        continue;
-      }
-      const z=near?0:.075;
-      const weight=going&&!ranged?(w?step(z,.7+z,u):hit?1:1-step(.08,.81,u-z)):0;
-      const stab=hit?step((leap?.14:.05)+z,.295+z,u):cool?1:0;
-      /* Первая спица показывает полный радиус удара. Вторая
-         замыкает просвет у груди, целясь в место замаха. */
-      const span=(e.reach??85)+(leap?16:0);
-      const goal=near?span:clamp((e.targetX-e.x)*face||span-16,29,span-16);
-      const x=lerp(near?61:42,goal,stab);
-      const y=lerp((near?-68:-79)+38*air+cos(time*7+i),0,stab);
-      /* После прокола не тащим спицу по полу за грудью. */
-      if(stab<1||!weight)l.pin=null;
-      else l.pin??=foot(e.x+x*face);
-      a.aim(i,l.pin??foot(e.x+x*face),y+fold-(cool?8*sin(pi*weight):0),weight);
-      if(weight>.95){l.x=foot(e.x+face*l.d);l.go=l.y=0;}
-    }
-  }
-
-  /* Алая нить идёт от согнутых пальцев к узлу на спице, белая сеть
-     навивается между веретеном и ладонью до самого броска. */
+  /* Брюшко тлеет во второй половине, оборванная нить ещё бьётся на
+     ветру. Нити самих приёмов рисует бой Пряхи. */
   function threads(e,r,s) {
     const {a,off,tip,face,time:t}=r;
     const {light,going,w,hit,u,act}=s;
@@ -476,55 +427,7 @@ const sagaLordArt = (() => {
       stroke(x+dx*.6,y+dy*.5+3,x+dx,y+dy,'#ff746d');
       dot(x+dx,y+dy,'#ffb075',2,2);
     }
-    if(!going)return;
-    const shot=act==='shot',cast=act==='cast';
-    if(cast){
-      const m=northR()?.marks.find(m=>m.src===e&&m.kind==='web'&&!m.done);
-      if(m){
-        const [X,Y]=silkKnot(m),dx=(X-e.x)*face,dy=Y-e.y;
-        let [x,y]=off;
-        g.save();
-        const taut=step(0,.69,u);
-        g.globalAlpha*=w?(.3+taut*.7):1-step(0,.24,u);
-        for(let i=1;i<=16;i++){
-          const v=i/16,bend=sin(pi*v)*(1-taut);
-          const j=lerp(off[0],dx,v),k=lerp(off[1],dy,v)+bend*(11+sin(t*16+v*8));
-          stroke(x,y,j,k,i%4?'#d82d44':'#ffa387');
-          x=j;y=k;
-        }
-        g.restore();
-      }
-    }
-    if(shot||cast){
-      if(w)glintAt(warningPoint(r,r.screenX,r.screenY,off,r.hand),e.unblock,windFlash(e,s));
-      const v=w?light:hit?1-step(.29,.51,u):0;
-      orb(...off,14,shot?'#fce4c5':r.d.glow,v*(shot?.39:.57));
-      /* После смены фазы вместе с коконом летит и сеть. Разводим
-         белые петли в сторону от лица, оставляя алую нить натянутой. */
-      if((shot||s.hot)&&v>.03){
-        g.save();g.globalAlpha*=v;
-        for(let i=0;i<3;i++){
-          const x=off[0]+sin(i*2+t*8)*5,y=off[1]+cos(i*2+t*8)*5;
-          if(cast){
-            const X=Math.max(x,tip[0])+4+3*i,Y=lerp(y,tip[1],.5);
-            stroke(...tip,X,Y,'#c3a9a4');stroke(X,Y,x,y,i?'#c3a9a4':'#fff4d2');
-          }else stroke(...tip,x,y,i?'#c3a9a4':'#fff4d2');
-          stroke(x,y,...off,'#fff6ce');
-        }
-        g.restore();
-      }
-      return;
-    }
-    for(const i of [3,7]){
-      const [x,y]=a.legs[i].f,claw=[PX(-a.rx)+x,PX(-a.ry)+y];
-      if(i===7&&w){
-        const [u,v]=a.legs[i].ankle;
-        glintAt(warningPoint(r,r.screenX,r.screenY,claw,[PX(-a.rx)+u,PX(-a.ry)+v]),
-          e.unblock,windFlash(e,s));
-      }
-      orb(...claw,12,r.d.glow,light*.58);
-      if(hit&&u>.29&&u<.48)sparkle(...claw,'#ffd3ab',2);
-    }
+    DUEL.spinner.threads(e,r,s);
   }
 
   /* Ладью рисуем двумя половинами. Пятки Мертвовода привязаны к доскам,
@@ -5419,6 +5322,6 @@ const sagaLordArt = (() => {
 
   draw.actor=e=>rigs.get(e)?.a;
   /* для своих приёмов каждого владыки: таблица, сборка движений, кисти и живой рисунок */
-  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,windFlash,sickle,harvestTool,volume,id3,detail,bulk,D}});
+  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,windFlash,sickle,harvestTool,spiderFold,volume,id3,detail,bulk,D}});
   return draw;
 })();

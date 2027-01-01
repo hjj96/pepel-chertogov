@@ -16,7 +16,7 @@ function feelEvents(dt, near, n) {
   const lost = F.hp - P.hp; F.hp = P.hp; if (lost > .9 && s !== 'die') { feels('pain', clamp(.24 + lost / top * 1.5, .3, .85), 8); if (u < .28 && !F.low) F.low = .01; } if (u > .44) F.low = 0; if (F.low && F.low < 1 && (F.low += dt) > .55) { F.low = 1; feels('fear', 1.1, 6); }
   if ((G.parries | 0) > F.par) feels('mad', .55, 5); F.par = G.parries | 0;
   /* находка: чем ценнее, тем дольше сияют глаза */
-  const c = G.cards[0]; if (c && c !== F.card) { const small = !!GOODS[c.id] && G.seen[c.id]; feels(small ? 'glad' : 'star', small ? .8 : 1.8, 4, small ? null : [0, 1]); } F.card = c;
+  const c = G.cards.find(q => q.t >= 0); if (c && c !== F.card) { const small = !!GOODS[c.id] && G.seen[c.id]; feels(small ? 'glad' : 'star', small ? .8 : 1.8, 4, small ? null : [0, 1]); } F.card = c;
   if (P.st < 6) F.out = true; else if (P.st > maxSt() * .42) F.out = false;
   /* хозяин места: сперва изумление, а когда он пал — не сразу верится */
   const B = G.inBoss && G.foes.find(f => f.boss && !f.dead); if (B && F.boss !== B) { F.boss = B; F.win = 0; feels('wow', 1.05, 5, sees(B.x, eyeOf(B))); } if (F.boss && F.boss.dead && !F.win) F.win = .01; if (F.win > 0 && F.win < 9) { const w = F.win; F.win += dt; if (w < .1) feels('wow', .9, 7, sees(F.boss.x, eyeOf(F.boss))); if (w < 1.1 && F.win >= 1.1) { feels(u < .25 ? 'tired' : 'glad', 2.8, 6); F.win = 9; } }
