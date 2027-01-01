@@ -9,7 +9,7 @@ const NORTH_DUELS={
   jailer:[2000,15,64,78,60,148,1710,'shield:tower'],
   siege:[2000,37,122,108,34,175,2160,'head:great'],
   cook:[2300,23,106,98,56,140,1880,'ladle'],
-  skadi:[1120,12,49,59,103,91,2240,'feet:ice'],
+  skadi:[1880,12,49,59,103,124,2240,'feet:ice'],
   sol:[810,11,44,76,80,74,2380,'sun'],
   mani:[810,11,44,76,74,74,2380,'moon'],
   thunder:[1700,32,78,85,62,136,3200,'bolt'],
@@ -210,6 +210,7 @@ class SagaLord extends Champion{
     }
     if(id==='thunder'&&this.phase===1&&o.heavy)dmg*=1.22;
     if(this.state==='kneel'&&!o.crit)dmg*=1.31;
+    dmg*=DUEL[id]?.soft?.(this)??1;
     if(this.state==='recover'&&id==='lordking')dmg*=1.14;
     if(id==='cook'&&(['taste','sneeze','scald'].includes(this.state)||kettleBlind(this)))dmg*=1.38;
     const n=Math.max(1,rn(dmg));this.hp=Math.max(0,this.hp-n);
@@ -302,7 +303,6 @@ class SagaLord extends Champion{
       if(key==='rush'&&d<93)key=this.beat%2?'swing':'cast';
       if(key==='shot'&&d<80)key='cast';
     }
-    if(id==='skadi')key=huntMove(this,key,d);
     if(id==='thunder')key=thunderAction(this,key,d);
     if(id==='noon'){
       this.shifted=key==='cast';
@@ -335,7 +335,6 @@ class SagaLord extends Champion{
     this.unblock=(key==='leap'||id==='ferryman'&&key==='rush'||id==='cook'&&key==='cast'||
       id==='siege'&&(key==='swing'||key==='cast')||id==='surt'&&(key==='cast'||key==='shot'||this.beat%2===0));
     if(id==='thunder'&&key==='cast')thunderAim(this);
-    if(id==='skadi')huntNock(this);
   }
 
 
@@ -364,7 +363,6 @@ class SagaLord extends Champion{
         case 'ferryman':this.floorWave('dark',18,198);break;
         case 'surt':surtFire(this,this.face,true);break;
         case 'cook':kettleRound(this);break;
-        case 'skadi':huntArrow(this);return;
         case 'thunder':thunderShot(this);break;
         case 'lordking':shot('arrow',350,23);if(hot)shot('arrow',292,18,-41);break;
         default:shot('fire',205,19);
@@ -375,7 +373,6 @@ class SagaLord extends Champion{
       switch(id){
         case 'noon':this.floorWave('fire',20,195);break;
         case 'ferryman':this.toll();break;
-        case 'skadi':huntRain(this);return;
         case 'thunder':if(hot)this.floorWave('storm',17,192);break;
         case 'cook':
           this.scoopX=P.x;
@@ -486,7 +483,6 @@ class SagaLord extends Champion{
     if(this.state==='move'){this.poise=Math.min(this.poiseMax,this.poise+dt*11);this.decide(dt);return;}
     if(this.state==='wind'){
       if(this.anim<.39&&(this.dual||this.action!=='cast')){this.face=this.toP();this.targetX=P.x;}
-      if(this.saga==='skadi')huntAim(this);
       if(!this.g1&&this.anim>=.48){this.g1=true;
         if(this.saga==='noon'||this.saga==='ferryman'||this.saga==='spinner'){
           /* В самом рисунке уже есть блик на косе, клыке или нити. */

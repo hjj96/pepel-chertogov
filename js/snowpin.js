@@ -34,6 +34,7 @@ function passStart(s){
   s.chunk=0;s.bell=0;s.bellAt=0;s.flight=0;s.takeoff=15;s.hop=0;
   s.skadiT=0;s.roar=0;s.watchT=0;s.prevX=null;
   s.slideBuried=false;
+  if(G.taken['slain-skadi']&&G.taken.skiMark)(s.things??=[]).push(sagaLordArt.tools.hunt.relic(G.taken.skiMark,true));
 }
 /* Следы постепенно укрывает позёмка. Перед разворотом вес остаётся
    на той же ноге — дополнительных следов на месте не появляется. */
@@ -203,6 +204,7 @@ function passAvalanche(s,dt,active){
   }
   if(s.snowdrift>0)s.snowdrift=Math.max(.48,s.snowdrift-dt*.42);
 }
+const SNOWPUFF=PUFFTONE.push(['#7f9fb0','#aecbd5','#e3efec'])-1;
 function passPowder(s,x,y,count){
   for(let i=0;i<count;i++){
     s.powder.push({x:x+rnd(-14,14),y:y+rnd(-3,6),vx:rnd(-61,54),vy:rnd(-47,-9),r:rnd(1.6,6),life:rnd(.36,.79),t:0});
@@ -578,6 +580,7 @@ function northColdArt(X,Y,w){
   }
   const a=s.skadi;
   if(a){
+    sagaLordArt.tools.hunt.skis(X,Y,a.x-a.face*13,a.y);
     sagaLordArt(a);
     if(a.t>.54&&!a.fired&&!a.hide){
       const x=X(a.x)+a.face*rn(Math.cos(a.aim)*27),y=Y(a.y)-35+rn(Math.sin(a.aim)*27);
@@ -669,9 +672,9 @@ function northSnow(X,Y,w,h){
   g.globalAlpha=1;
   passMass(s,X,Y,w,h,t);
   for(const p of s.powder){
-    const u=p.t/p.life,r=rn(p.r*(.62+u)),x=X(p.x),y=Y(p.y);
-    g.globalAlpha=1-u;
-    northPixel(x-r,y-r+1,r*2,r,'#bcdde5');northPixel(x-r+1,y-r,r,2,'#eff7f0');
+    // Рваный клуб пухнет и редеет, как дым: два соседних размера переходят друг в друга.
+    const u=p.t/p.life;
+    puffAt(puffs(SNOWPUFF),X(p.x),Y(p.y),p.r*(.62+u)*.62-1.1,.82*(1-u)**1.4,p.r*9&1?1:2);
   }
   g.restore();
 }

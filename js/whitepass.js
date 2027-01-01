@@ -78,6 +78,7 @@ KIND.snowMound={w:41,h:29,mat:'leaf',hp:1,n:5,box:14,soft:1,art:passMound};
 
 /* Над фьордом четыре глубины. На дальней гряде промежутки между
    вершинами приходятся на стоянки, луна видна на открытом льду. */
+const PASS_MOON=ramp('#6f8c94 #8ea8aa #adc2bd #c9d8cd #e6ecdd'),PASS_PITS=[[-6,-7,3.2],[5,-3,2.2],[-9,4,2],[2,8,2.7],[9,5,1.6],[-1,-12,1.5]];
 function passRidge(l,b,j,Y){
   const R=rng(2572+j),air=hex('#729099');
   const rate=LAND.lays[j][0],at=u=>rn(u*rate+202*(1-rate));
@@ -86,7 +87,13 @@ function passRidge(l,b,j,Y){
     (b.moons||=[]).push([x,y,d]);
     for(let i=-53;i<=53;i++)for(let v=-53;v<=53;v++){
       const m=Math.hypot(i,v),q=.32*(1-smooth((m-d)/36));
-      if(m<d)b.set(x+i,y+v,mix(hex('#b7d6d3'),FIRN[7],.5*vnoise(i/11,v/10,10)));
+      // Моря и кратеры, тень по нижнему краю и две пряди облаков поперёк диска.
+      if(m<d){
+        const sea=vnoise(i/7.5+4,v/6.5,10)*.7+vnoise(i/3.1,v/2.9,11)*.3,pit=PASS_PITS.some(([a,c,r])=>Math.hypot(i-a,v-c)<r),rim=!pit&&PASS_PITS.some(([a,c,r])=>Math.hypot(i-a-1,v-c-1)<r);
+        const lit=2.6-(i*.34+v*.62)/d-(m>d-2?.7:0)-(sea>.56?1:0)-(pit?1:0)+(rim?.8:0);
+        const veil=[[5,1.7,.5],[10,1.1,.62]].some(([h,w,n])=>Math.abs(v-h-2*Math.sin(i/9+h))<w&&vnoise(i/8,h,13)<n);
+        b.set(x+i,y+v,mix(PASS_MOON[clamp(rn(lit),0,4)],hex('#5f7f8a'),veil?.55:0));
+      }
       else if(q>.01)b.set(x+i,y+v,rgb(155,226,228,rn(255*q)));
     }
     highSpurs(b,Y-6,[

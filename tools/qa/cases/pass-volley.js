@@ -14,13 +14,14 @@ northLine = function (x, y, a, b, c) {
 for (const face of [-1, 1]) {
   const phase = face < 0 ? 1 : 2;
   hereAt(6550 + 102 * face); P.hp = P.chip = maxHp(); P.inv = 0;
-  Object.assign(f, { x: 6550, y: ground(6550), phase, beat: 3 }); f.pick();
+  duelClear(); s.marks = []; s.bolts = []; Object.assign(f, { x: 6550, y: ground(6550), phase, cd: 9, surge: 9, melt: 0, prowl: null });
+  f.begin('move', 1); duelGo(f, 'cast'); f.surge = 9; f.wait = f.wait0 = 0;
   check('град · ' + phase, waitFor(() => s.marks.some(m => m.hail), 145));
   const rain = s.marks.filter(m => m.hail);
-  check('число стрел', rain.length === 2 + phase);
+  check('число стрел', rain.length === 3 + phase);
   for (const m of rain) {
     let prev, longest = 0;
-    for (let i = 0; i <= 82; i++) {
+    for (let i = 0; i <= 90; i++) {
       shafts.length = 0;
       huntHail({ ...m, t: Math.min(i / 60, m.delay) }, id, id);
       if (shafts.length !== 1) throw Error('Стрела исчезла или раздвоилась на кадре ' + i);
@@ -36,6 +37,6 @@ for (const face of [-1, 1]) {
     waitFor(() => rain[0].t >= t, 30); testShot('pass-rain-' + phase + '-' + rn(t * 100));
   }
   check('все стрелы достигли земли', waitFor(() => rain.every(m => m.done), 70));
-  if (phase === 1) check('средняя стрела задела рыцаря', P.hp < maxHp());
+  if (phase === 2) check('средняя стрела задела рыцаря', P.hp < maxHp());
   testStep(47);
 }

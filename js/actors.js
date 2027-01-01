@@ -218,6 +218,7 @@ class Actor {
   finish() {
     const b = this.buf; this.tone(b);
     if (this.dis > 0) { const k = this.dis; b.map((c, x, y) => { const h = hash2(x >> 1, y >> 1, 5) * .7 + (1 - y / b.h) * .3 * .9; return h < k ? 0 : h < k + .07 ? C.ember[2] : h < k + .13 ? C.ember[0] : mix(c, C.ash[0], Math.min(1, k * 2)); }); }
+    this.sift?.(b); /* готовый рисунок ещё может унести ветром */
     b.canvas(this.cv);
   }
 }

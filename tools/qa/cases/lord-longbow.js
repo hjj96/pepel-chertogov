@@ -58,7 +58,7 @@ for(const [row,action] of ['shot','cast','swing','rush','leap'].entries()){
    до захвата направления. Замеряем промежуточные кадры натяжения. */
 for(const action of ['shot','cast']){
   const f={x:665,y:ground(665),face:1,saga:'skadi',action,phase:2,beat:3,targetX:803,
-    state:'wind',eyes:[],ox:0,oy:0,fade:1};
+    state:'wind',eyes:[],ox:0,oy:0,fade:1,pair:true};
   let gap=0;
   for(let i=0;i<24;i++){
     f.anim=.42+i*.021;
@@ -68,9 +68,9 @@ for(const action of ['shot','cast']){
     gap=Math.max(gap,Math.abs((palm[1]-hand[1])*Math.cos(shaft)-(palm[0]-hand[0])*Math.sin(shaft)));
   }
   check('Древко на рукояти во время натяжения · '+action,gap<.15);
-  check('Знаки залпа · '+action,volley===(action==='cast'?4:2));
-  f.phase=1;G.ft+=.018;sagaLordArt(f);
-  check('Стрелы первой фазы · '+action,volley===(action==='cast'?3:1));
+  check('Знаки залпа · '+action,volley===(action==='cast'?5:2));
+  f.phase=1;f.pair=false;G.ft+=.018;sagaLordArt(f);
+  check('Стрелы первой фазы · '+action,volley===(action==='cast'?4:1));
 }
 __save(sheet,'lord-longbow');
 g.restore();Object.assign(V,prev);m.over=over;

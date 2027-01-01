@@ -47,85 +47,11 @@ function huntCall(f,dt){
   snd('bark',x,.68);passPowder(northR(),x,ground(x)-16,8);
   f.hounds++;f.callIn=5.1;
 }
-function huntMove(f,key,d){
-  if(key==='cast')return key;
-  if(d<71){
-    if(f.action==='swing'&&f.beat%3!==0){
-      const room=f.toP()>0?f.x-ARENA.x0:ARENA.x1-f.x;
-      if(room>104)return 'shot';
-    }
-    return f.action==='swing'?'leap':'swing';
-  }
-  if(key==='rush'&&d>205||key==='swing'&&d>156)return 'shot';
-  if(key==='swing')return 'rush';
-  return key;
-}
-function huntNock(f){
-  f.offX=f.x;f.slideTo=f.x;
-  if(f.action!=='shot')return;
-  const retreat=f.dist()<97||f.phase===2&&f.beat%2===1&&f.dist()<171;
-  if(retreat){
-    f.slideTo=northArenaX(f.x-101*f.face,29);
-    if(Math.abs(f.slideTo-f.x)<36)f.slideTo=f.x;
-    else{passPowder(northR(),f.x,f.y-2,7);snd('stepSnow',f.x);}
-  }
-  snd('glint',f.x,.68);
-  f.aim=0;
-  huntAim(f);
-}
-function huntAim(f){
-  if(f.action!=='shot')return;
-  const v=smooth(f.anim/.64);
-  if(f.slideTo!==f.offX){
-    f.x=lerp(f.offX,f.slideTo,v);
-    f.lift=-Math.sin(Math.PI*v)*17;
-    f.y=ground(f.x)+f.lift;
-    if(v===1){passPowder(northR(),f.x,f.y-2,9);f.offX=f.x;}
-  }
-  // Остановиться и прицелиться. После третьей четверти натяжения
-  // можно сменить направление или прыгнуть, стрела за целью не повернёт.
-  if(f.anim>.74)return;
-  f.face=f.toP();
-  f.targetX=P.x+clamp(P.vx*(f.phase===2?.18:.08),-18,18);
-  const x=Math.abs(f.targetX-f.x),y=P.y-22-(ground(f.x)-35);
-  f.aim=clamp(Math.atan2(y,x),-1.32,1.32);
-}
 function huntTip(e,a=e.aim){
   return [e.x+e.face*28*Math.cos(a),e.y-35+28*Math.sin(a)];
 }
 /* Кристаллы на луке и боевые стрелы берутся из одного залпа. */
-function huntCount(f,rain){
-  if(rain)return f.phase===2?4:3;
-  return f.phase===2&&f.beat%2===1&&Math.abs(f.targetX-f.x)>112?2:1;
-}
-function huntArrow(f){
-  const [x,y]=huntTip(f);
-  const hot=f.phase===2;
-  const speed=hot?342:303;
-  const double=huntCount(f,false)===2;
-  for(const a of double?[0,-.209]:[0]){
-    const angle=f.aim+a;
-    northBolt(f,'ice',x,y,f.face*speed*Math.cos(angle),speed*Math.sin(angle),a?15:20,{hunt:true});
-  }
-  snd('passBow',x,.88);
-}
-function huntRain(f){
-  const a=-1.08,[x,y]=huntTip(f,a);
-  const hot=f.phase===2,n=huntCount(f,true);
-  const center=northArenaX(f.targetX,(n-1)*25+17);
-  snd('passBow',x,.96);
-  for(let i=0;i<n;i++){
-    const k=hot&&f.beat%2===1?n-i-1:i;
-    const u=center+f.face*(k-(n-1)*.5)*50;
-    const z=a+(i-(n-1)*.5)*.084;
-    const delay=.86+i*.163;
-    const m=northOmen('ice',u,delay,18,{dmg:19,low:true,src:f,hail:true});
-    // Утяжелённая стрела второй фазы разбивает синий лёд.
-    // Только прямое попадание древка, соседний знак не заденет льдину.
-    if(hot)m.floe=northR().ice.find(q=>!q.t&&Math.abs(q.x-u)<25);
-    m.rx=x;m.ry=y;m.vx=f.face*380*Math.cos(z);m.vy=380*Math.sin(z);
-  }
-}
+const huntCount=(f,rain)=>rain?f.phase===2?5:4:f.pair?2:1;
 function huntHail(m,X,Y){
   const t=m.t,h=m.delay-t;
   if(h<-.26)return;
