@@ -7,7 +7,7 @@ const NORTH_DUELS={
   ferryman:[2000,52,65,112,43,122,1510,'bell'],
   spinner:[2000,30,68,85,68,118,1620,'fangs'],
   jailer:[2000,15,64,78,60,148,1710,'shield:tower'],
-  siege:[1500,37,122,108,32,175,2160,'head:great'],
+  siege:[2000,37,122,108,34,175,2160,'head:great'],
   cook:[2300,23,106,98,56,140,1880,'ladle'],
   skadi:[1120,12,49,59,103,91,2240,'feet:ice'],
   sol:[810,11,44,76,80,74,2380,'sun'],
@@ -179,7 +179,7 @@ class SagaLord extends Champion{
     this.cd=Math.max(this.cd,.43);
   }
   parried(){
-    if(this.immune()||this.kneeling)return;
+    if(this.immune()||this.kneeling||DUEL[this.saga]?.foiled?.(this))return;
     if(this.saga==='noon'&&this.phase===2){
       this.sunAt=this.duelT-.22*(this.daylight||0);lordSpeak(this,'sun');
     }
@@ -205,7 +205,7 @@ class SagaLord extends Champion{
     let dmg=o.dmg||0;
     if(armor){
       const onTop=this.kneeling&&this.deck&&P.x>=this.deck.x0-9&&P.x<=this.deck.x1+9&&P.y<this.y-53;
-      dmg*=onTop?4.7:this.kneeling?.87:this.lashes>=2?.55:.21;
+      dmg*=DUEL.siege.plate(this,onTop);
       if(onTop){FX.ring(this.x,this.y-61,22,'#fff2bb',.3);siegeCut(this);}
     }
     if(id==='thunder'&&this.phase===1&&o.heavy)dmg*=1.22;
@@ -215,6 +215,7 @@ class SagaLord extends Champion{
     const n=Math.max(1,rn(dmg));this.hp=Math.max(0,this.hp-n);
     this.flash=FLASH;this.lastDmg=(this.dmgT>G.t-1?this.lastDmg||0:0)+n;this.dmgT=G.t;
     if(this.hp<=0)return this.fall(o);
+    if(armor&&!this.kneeling)siegeTug(this,o.heavy?.62:.3);
     if(o.crit||o.heavy||n>=this.hpMax*.025)this.reactTo('wound');
     if(this.hp<=this.hpMax*.5&&this.phase===1&&!this.dual&&!this.kneeling){this.nextPhase();return 'hit';}
     if(this.kneeling)return 'hit';
@@ -229,7 +230,7 @@ class SagaLord extends Champion{
   nextPhase(){
     const id=this.saga;this.phase=2;this.hot=1;this.cd=.28;
     this.begin('change',id==='thunder'?1.48:1.12);this.poise=this.poiseMax;this.y=ground(this.x)+this.lift;
-    FX.ring(this.x,this.y-this.mid,92,this.eyeC,.47);shake(3.2);snd('rumble');
+    if(id!=='siege')FX.ring(this.x,this.y-this.mid,92,this.eyeC,.47);shake(3.2);snd('rumble');
     if(id==='thunder'){
       this.r=11;this.mid=21;this.tall=43;this.shade=13;this.reach=92;this.speed=88;
       // Имя уже есть у шкалы здоровья. Повторный титр перекрывал соскок.
@@ -270,7 +271,7 @@ class SagaLord extends Champion{
     this.stair={x:x+this.face*q.ladder,h0:-this.y,h1:h,id:'north-rope',k:'wood',r:19};
     LEDGES.push(this.deck);LADDERS.push(this.stair);
     this.kneeling=true;this.warned=false;this.towerCut=false;
-    this.begin('kneel',6.4+(northR().force.has('silkRagna')?1.1:0));
+    this.begin('kneel',(this.phase>=2?5.7:6.4)+(northR().force.has('silkRagna')?1.1:0));
     FX.dust(this.x,19,26,82);
     northBanner('НА БАШНЮ',1.4);snd('slam');shake(5);
   }
@@ -360,7 +361,6 @@ class SagaLord extends Champion{
     const shot=(k,v,n,i=0)=>northAtP(this,k,v,n,i);
     if(a==='shot'){
       switch(id){
-        case 'siege':siegeShoot(this);break;
         case 'ferryman':this.floorWave('dark',18,198);break;
         case 'surt':surtFire(this,this.face,true);break;
         case 'cook':kettleRound(this);break;
@@ -377,7 +377,6 @@ class SagaLord extends Champion{
         case 'ferryman':this.toll();break;
         case 'skadi':huntRain(this);return;
         case 'thunder':if(hot)this.floorWave('storm',17,192);break;
-        case 'siege':siegeStone(this);break;
         case 'cook':
           this.scoopX=P.x;
           if(P.y<this.y-29)this.reactTo('miss');

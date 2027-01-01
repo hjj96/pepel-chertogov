@@ -88,6 +88,7 @@ function fordHaze(ex,eh,w,gy){
     glowAt(g,X(x),Y(-h+5),14,'255,140,68',.18+.04*Math.sin(G.t*5+x));
   }
   hostDraw(northR(),ex,eh,w,gy);
+  siegeBank(northR(),ex,eh,w,gy);
   hostCloud(northR(),ex,eh,w,gy,G.mode==='play'?1/60:0);
 }
 function fordTrunks(b,v){

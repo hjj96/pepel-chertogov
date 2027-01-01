@@ -170,7 +170,7 @@ function duelWave(f, o) {
   const put = o.put || fireSm.put.bind(fireSm), n = o.n ?? 5, big = o.big ?? 1, x0 = o.x;
   return duelPut({ tag: 'wave', x: x0, d: o.d, v: o.v ?? 216, hit: false, seed: Math.random() * 9, marks: [], step_: 0,
     step(q, dt) {
-      if (q.out === undefined) { q.x += q.d * q.v * dt; const dead = q.x < ARENA.x0 + 3 || q.x > ARENA.x1 - 5 || Math.abs(q.x - x0) > (o.far ?? 999); if (dead) q.out = 0; if (Math.abs(q.x - q.step_) > 11) { q.step_ = q.x; q.marks.push([q.x, 0, Math.random()]); o.trail?.(q, q.x); } if (Math.random() < dt * 34) part(q.x + rnd(-8, 8), ground(q.x) - rnd(2, 12), -q.d * rnd(6, 40), rnd(-60, -14), rnd(.25, .6), pick(o.sparks || C.ember), { g: -18, drag: 1.6 }); }
+      if (q.out === undefined) { q.x += q.d * q.v * dt; const dead = q.x < ARENA.x0 + 3 || q.x > ARENA.x1 - 5 || Math.abs(q.x - x0) > (o.far ?? 999); if (dead) q.out = 0; if (!o.bare && Math.abs(q.x - q.step_) > 11) { q.step_ = q.x; q.marks.push([q.x, 0, Math.random()]); o.trail?.(q, q.x); } if (Math.random() < dt * 34) part(q.x + rnd(-8, 8), ground(q.x) - rnd(2, 12), -q.d * rnd(6, 40), rnd(-60, -14), rnd(.25, .6), pick(o.sparks || C.ember), { g: -18, drag: 1.6 }); }
       else if ((q.out += dt) > .3 && !q.marks.length) return true;
       for (const m of q.marks) m[1] += dt; q.marks = q.marks.filter(m => m[1] < .62);
       if (!q.hit && q.out === undefined && duelIn(q.x, o.w ?? 9, -3, o.hi ?? 19)) { const r = duelBurn(f, o.kind || 'fire', { x: q.x - q.d * 14, dmg: o.dmg, stam: o.stam ?? 30, push: o.push ?? 86, low: true, unblock: o.unblock ?? true, parry: false }); if (r !== 'none') q.hit = true; }
@@ -181,7 +181,7 @@ function duelWave(f, o) {
       for (const [x, t, r] of q.marks) { const k = Math.sin(Math.min(1, t / .62 + .12) * Math.PI) * (.2 + .16 * r) * big; if (k > .05) put(X(x), Y(ground(x)) + 2, r * 9 + t, k); }
       if (q.out > .3) return; const a = q.out === undefined ? smooth(q.t / .12) : 1 - smooth(q.out / .3); for (let i = n - 1; i >= 0; i--) { const x = q.x - q.d * i * 6.5, k = [1, .86, .66, .46, .3, .2][i] * big * a * (.92 + .08 * Math.sin(G.ft * 21 + i * 2)); if (k > .05) put(X(x), Y(ground(x)) + 2, q.seed + i * .37, k); }
     },
-    glow(q, SX, SY) { const a = q.out === undefined ? 1 : Math.max(0, 1 - q.out / .3); glowAt(g, SX(q.x - q.d * 6), SY(ground(q.x) - 9), 34 * big, o.glow || '255,138,52', .42 * a); } });
+    glow(q, SX, SY) { if (o.bare) return; const a = q.out === undefined ? 1 : Math.max(0, 1 - q.out / .3); glowAt(g, SX(q.x - q.d * 6), SY(ground(q.x) - 9), 34 * big, o.glow || '255,138,52', .42 * a); } });
 }
 /* пятно огня на полу: лижет ноги, пока не догорит */
 function duelFlame(f, o) {

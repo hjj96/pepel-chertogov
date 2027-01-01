@@ -172,7 +172,7 @@
     if (q && r?.off) { q.from = q.x = f.x + f.face * (r.off[0] + 3 * (n - 1)); q.top = q.y = f.y + r.off[1] - 9 - 4 * (n - 1); q.dir = Math.sign(q.goal - q.from) || f.face; }
   };
   DUEL.cook = {
-    music: 'supper', kind: 'rock', sting: 1.16, power: 1.2, slow: .44, regen: 9, quick: .9, haste: 1.24, breath: ['#7d7060', '#a99b84', '#cdbfa6'], surge: [[2, 3], [3, 4]], puff: [1.3, .95], gap: [.3, .18], sip: [.7, .85], keep: [[56, 96], [50, 86]],
+    music: 'supper', kind: 'rock', sting: 1.16, power: 1.2, slow: .44, girth: .72, regen: 9, quick: .9, haste: 1.24, breath: ['#7d7060', '#a99b84', '#cdbfa6'], surge: [[2, 3], [3, 4]], puff: [1.3, .95], gap: [.3, .18], sip: [.7, .85], keep: [[56, 96], [50, 86]],
     spark: f => bowlAt(f), hush: () => !!northR().dunk,
     moves: {
       /* черпаком с плеча. Рука может замереть над головой */
@@ -224,6 +224,8 @@
     half(f) { const s = northR(); s.heat = .01; s.sway = 1; snd('flame', KETTLE_X, 1); snd('bong' in SFX ? 'bong' : 'bellIn', KETTLE_X, .8); FX.embers(KETTLE_X, gy(KETTLE_X) - 40, 40, 90); shake(3); },
     end(f) { const s = northR(); s.heat = 0; s.tip = null; },
     pose(e, r, s, p) {
+      /* разворот: черпак встаёт торчком, она переступает и показывает другой бок. На середине всё стоит по оси */
+      if (e.state === 'turn') { const q = e.anim, k = Math.sin(q * PI) ** .7, half = q < .5, step2 = Math.max(0, Math.sin(q * PI * 4)), mid = { hy: 3.4, hx: 0, ln: 1, hdx: 0, hdy: .6, nod: 3, tw: 0, ax: 1.2, ay: 5.5, wa: -90, bx: 2, by: 9, two: 1, f1x: -6, f2x: 6, f1y: 0, f2y: 0 }; for (const n in mid) p[n] = lerp(p[n] ?? 0, mid[n], k); p[half ? 'f2y' : 'f1y'] = -5 * step2 * (half ? q < .25 : q < .75); p.face = 'mad,0,0'; p.stepping = true; p.smear = null; }
       const u = s.u, t = e.t || 0, act = s.going ? e.action : '', h = r.head || [20, -80];
       if (act === 'pepper' || act === 'proba' || act === 'sit' || act === 'hip') p.smear = null;
       if (act === 'shot') { /* полка опустела: рука берёт следующую тарелку */ if (s.hit) { p.gk = 0; const n = e.struck || 0, at = [.1, .38, .66][Math.min(2, n)], v = unit((u - (at - .14)) / .14), back = n < 3 ? Math.sin(PI * v) * (n ? 1 : .2) : 0; p.bx -= 6 * back; p.by -= 9 * back; p.tw += .8 * back; p.ln -= 5 * back; p.op2 = 1 - back; } }

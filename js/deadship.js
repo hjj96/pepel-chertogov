@@ -111,7 +111,7 @@ const DEADFIRE = ['#10301f', '#1f5a33', '#4f9a3c', '#a4d84f', '#e6f98e', '#fbffd
   const room = f => (f.face > 0 ? ARENA.x1 - f.x : f.x - ARENA.x0) - 118, crewOf = () => G.foes.filter(q => q.minion && !q.dead).length + northR().bones.filter(q => q.minion && !q.broken).length, inHot = f => duelHot(f) > 0;
   const LEG = [0, 3, 1, 4, 2, 5, 0, 3, 1];
   DUEL.ferryman = {
-    music: 'deadship', kind: 'steel', slow: .52, mute: true, ownGlint: true, sting: 1.15, power: 1.17, regen: 7, quick: .92, haste: 1.55,
+    music: 'deadship', kind: 'steel', slow: .52, girth: .36, mute: true, ownGlint: true, sting: 1.15, power: 1.17, regen: 7, quick: .92, haste: 1.55,
     surge: [[2, 3], [3, 4]], puff: [1.3, 1.02], gap: [.2, .08], sip: [.6, .72], keep: [[72, 102], [70, 100]], helm, mark,
     moves: {
       bite: { near: [0, 142], w: 2.5, wind: .7, quick: .44, act: .52, cool: .44, dmg: 23, stam: 34, top: 74, warn: .27, lo: f => f.aimD - 34, hi: f => f.aimD + 20, start: f => { f.aimD = clamp(f.dist(), 62, 134); }, winding: (f, u) => { if (u < .76) f.aimD = lerp(f.aimD, clamp(f.dist(), 62, 134), .3); }, on: f => { const x = f.x + f.face * f.aimD; snd('chomp', x, .9); snd('knock', x, .8); FX.dust(x, 6, 8, 46); shake(1.8); }, hang: [.7, .24, .16, .34], cut: .66, next: [['bite', .4, null, .42], ['sweep', .36], ['tail', .9, f => f.toP() !== f.face]] },

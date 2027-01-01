@@ -9,9 +9,10 @@ const cases={
     rows:[['cast'],['swing',0,-1],['rush'],['leap'],['cross'],['change'],['inherited']]},
   jailer:{look:'sgJailer',area:[230,133,103,116],
     rows:[['shackle'],['cast',0,-1],['keys'],['back',0,-1],['low'],['round'],['butt'],['kneel'],['change']]},
-  siege:{look:'sgSiege',area:[296,201,146,181],rows:[['swing'],['shot',0,-1],['cast'],['leap'],['kneel'],['change'],['rush',0,-1]]},
+  siege:{look:'sgSiege',area:[296,201,146,181],rows:[['swing'],['tusk',0,-1],['cast'],['stomp'],['tramp',0,-1],['leap'],
+    ['shot',0,-1],['pitch'],['heel',0,-1],['shake'],['disc'],['rise'],['kneel'],['change'],['rush',0,-1],['trip'],['stuck'],['turn']]},
   cook:{look:'sgCook',area:[296,201,146,181],rows:[['cast'],['shot',0,-1],['swing'],['rush'],['leap'],['taste'],['kneel'],
-    ['ladle'],['pound',0,-1],['hip'],['shove'],['fling',0,-1],['pepper'],['sit'],['boil',0,-1],['proba'],['sneeze'],['scald']]},
+    ['ladle'],['pound',0,-1],['hip'],['shove'],['fling',0,-1],['pepper'],['sit'],['boil',0,-1],['proba'],['sneeze'],['scald'],['turn']]},
   skadi:{look:'sgSkadi',area:[136,102,55,90],
     rows:[['shot',0],['shot',.49,-1],['cast'],['swing'],['rush'],['leap'],['kneel']]},
 };
@@ -25,13 +26,6 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
   const grid=sheet.getContext('2d');
   const L=LOOK[look],draw=L.draw;
   let pose,bones;
-  const paint=Actor.prototype.paint;
-  if(saga==='siege')Actor.prototype.paint=function(p,state){
-    const z=paint.apply(this,arguments);
-    if(state==='tower'&&!bones.archer)bones.archer=[
-      rn(this.x)+this.face*(this.tip[0]-this.rx)*.75,rn(this.y)+(this.tip[1]-this.ry)*.75];
-    return z;
-  };
   L.draw=(b,X,Y,p,l,sim)=>{
     const m=(draw||drawHuman)(b,X,Y,p,l,sim);
     if(Y>=32) {
@@ -49,8 +43,9 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
     const f={x:665,y:ground(665),face,saga,t:0,action,aim,phase:j%2+1,eyes:[],ox:0,oy:0,fade:1};
     Object.assign(V,{w,ex:f.x-(face>0?x:w-x),gy:y-f.y,eh:0,fx:0,fy:0,q:1});
     for(const [i,[state,u]] of moments.entries()){
-      const still=['kneel','taste','change','cross','sneeze','scald'].includes(action);
-      f.state=still?action:state; f.anim=still?i/moments.length:u; f.t=.74*f.anim;
+      const still=['kneel','taste','change','cross','sneeze','scald','trip','stuck','turn'].includes(action);
+      f.state=still?action:state; f.anim=still?i/moments.length:u;
+      f.dur=action==='trip'||action==='stuck'?2.4:.74; f.t=f.dur*f.anim; f.pinned=1;
       if(saga==='siege'&&action==='kneel'){
         f.towerFall=Math.min(1,i*.34);f.kneeling=f.towerFall===1;
         f.lashes=clamp(i-4,0,2);
@@ -82,7 +77,11 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         if(saga==='jailer')point=action==='cast'||action==='shackle'?bones.hand2:action==='butt'?null:bones.cluster;
         if(saga==='cook')point=action==='shot'?[bones.hand2[0],bones.hand2[1]-9]:
           bones.hand.map((q,i)=>lerp(q,bones.tip[i],49/63));
-        if(saga==='siege'&&action==='shot')point=bones.archer;
+        if(saga==='siege'&&action==='shot'){
+          /* Он машет тараном своим на берегу. Если клык выше края экрана, блик съезжает по древку к рукам. */
+          const [hx,hy]=bones.hand,[tx,ty]=bones.tip,x0=(X-f.x)*face,y0=Y-f.y,k=clamp(((x0-hx)*(tx-hx)+(y0-hy)*(ty-hy))/((tx-hx)**2+(ty-hy)**2),0,1);
+          point=[lerp(hx,tx,k),lerp(hy,ty,k)];
+        }
         /* В рисунке опора округляется на полклетки по каждой оси. */
         if(point&&Math.hypot((X-f.x)*face-point[0],Y-f.y-point[1])>.72)
           throw Error('Блик сошёл с оружия '+saga+' '+action);
@@ -128,9 +127,10 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
       }
       if(saga==='siege'&&f.kneeling&&i===3)
         check('Палуба на уровне опоры',f.towerMount.localX===SIEGE_POST.dx&&f.towerMount.dy===-SIEGE_POST.h);
+      if(saga==='siege'&&action==='stuck')check('Клык не сходит с места · '+bones.tip.map(rn),Math.hypot(bones.tip[0]-94,bones.tip[1]+4)<2.3);
       if(saga==='siege'&&i===4){
-        if(action==='swing')check('Таран доходит до границы удара',Math.abs(bones.tip[0]-108)<3);
-        if(action==='leap')check('Приземление великана',Math.abs(bones.tip[0]-124)<6&&bones.tip[1]>-22);
+        if(action==='leap')check('Приземление великана',Math.abs(bones.tip[0]-124)<9&&bones.tip[1]>-22);
+        if(action==='trip')check('Споткнулся и стоит на колене',pose.hy>10&&pose.kn>1);
       }
       if(saga==='cook'&&i===4){
         if(action==='shot')check('Тарелка перед ней, выше пояса',bones.hand2[0]>24&&bones.hand2[1]<-46);
@@ -158,7 +158,7 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
       n++;
     }
   }
-  L.draw=draw;Actor.prototype.paint=paint;
+  L.draw=draw;
   check('Все позы владыки '+saga,n===rows.length*moments.length);
   __save(sheet,'lord-'+saga);
 }

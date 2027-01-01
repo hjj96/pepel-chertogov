@@ -25,9 +25,9 @@ Actor.prototype.paint = function (p, state) {
   return z;
 };
 for (const [face, gap, phase] of [[-1, 162, 1], [1, 86, 2], [1, -127, 1]]) {
-  I.clear(); hereAt(1100 + face * Math.abs(gap)); P.face = -face; P.st = maxSt(); P.hp = P.chip = maxHp(); P.inv = 0;
-  Object.assign(f, { x: 1100, face, beat: 0, y: ground(1100), lift: 0, ropeT: 1, cd: .89, phase, lashes: 0 });
-  f.begin('move', 1); f.pick(); s.bolts = [];
+  I.clear(); duelClear(); hereAt(1100 + face * Math.abs(gap)); P.face = -face; P.st = maxSt(); P.hp = P.chip = maxHp(); P.inv = 0;
+  Object.assign(f, { x: 1100, face, beat: 0, y: ground(1100), lift: 0, ropeT: 1, cd: 9, surge: 9, bowT: 9, bows: null, phase, lashes: 0, crewGone: false, hp: f.hpMax });
+  f.begin('move', 1); duelGo(f, 'shot'); f.surge = 9; f.wait = f.wait0 = 0; s.bolts = [];
   testStep(27);
   if (gap < 0) hereAt(1100 + face * gap);
   const shots = [];
@@ -52,11 +52,11 @@ for (const [face, gap, phase] of [[-1, 162, 1], [1, 86, 2], [1, -127, 1]]) {
     check('высота траектории не зависит от окна', Math.abs(b.y - b.vy * b.age - level) < .1);
     const dx = (q.x - b.vx * b.age - f.x) * f.face - u, dy = q.y - b.vy * b.age - f.y - v;
     check('тетива свободна, стрела у лука · ' + gap + '/' + b.towerShot, !draw && Math.hypot(dx, dy) < 2.6);
-    check('сила и скорость стрелы', b.dmg === 15 && rn(Math.hypot(b.vx, b.vy)) === (phase === 2 ? 254 : 217));
+    check('сила и скорость стрелы', b.dmg === rn(13 * DUEL.siege.power) && rn(Math.hypot(b.vx, b.vy)) === (phase === 2 ? 254 : 217));
     shots.push(i); __save(cv, 'ford-volley-' + gap + '-' + b.towerShot);
   }
   testStep(76);
   check('две стрелы с задержкой и попадание · ' + gap,
-    Math.abs(shots[1] - shots[0] - 17.4) < 1 && P.hp < maxHp());
+    Math.abs(shots[1] - shots[0] - 13.2) < 1.3 && P.hp < maxHp());
 }
 g.fillRect=rect;Actor.prototype.paint=paint;

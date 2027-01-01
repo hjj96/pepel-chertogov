@@ -25,7 +25,7 @@ function siegeAdvance(f,dt){
     if(u.cast<1&&q>=1){
       snd('chain',f.x,.82);u.lock=.49;
       const n=G.parts.length;
-      FX.sparks(f.x+(f.towerMount?.dx??-25*f.face)+u.d*SIEGE_POST.pinX,
+      FX.sparks(f.x+(f.towerMount?.dx??-25*f.face)+u.d*SIEGE_POST.pinX*(f.towerMount?.k??1),
         f.y+(f.towerMount?.dy??-99)+SIEGE_POST.pinY,u.d,6);
       u.sparks=G.parts.slice(n);
     }
@@ -80,10 +80,10 @@ function siegeRear(f,X,Y,w){
 function siegeRopes(f,mx,ay){
   for(const u of f.haul){
     if(!u.rope)continue;
-    const {l,r,slack,pull,opacity}=u.rope,d=u.d,ax=mx+d*SIEGE_POST.pinX;
+    const {l,r,slack,pull,opacity}=u.rope,d=u.d,K=f.towerMount.k??1,ax=mx+d*SIEGE_POST.pinX*K;
     // Великан мог повернуться в том же такте, в котором зацепился крюк.
     if(u.sparks){
-      const x=f.x+f.towerMount.dx+d*SIEGE_POST.pinX,y=f.y+f.towerMount.dy+SIEGE_POST.pinY;
+      const x=f.x+f.towerMount.dx+d*SIEGE_POST.pinX*K,y=f.y+f.towerMount.dy+SIEGE_POST.pinY;
       for(const p of u.sparks)if(p.t<.09){
         p.x+=x-p.x0;p.y+=y-p.y0;p.x0=x;p.y0=y;
       }
@@ -123,55 +123,61 @@ function siegeCut(f){
   for(let i=0;i<17;i++)part(x+rnd(-6,6),y-rnd(-2,8),rnd(-53,46),rnd(-84,-4),rnd(.36,.92),pick(HOLM.char),{g:319,s:2});
   if(f.lashes<=2)FX.text(f.x,f.y-115,f.lashes===1?'Сбита скоба':'Луки смолкли',C.gold[2]);
 }
-function siegeStone(f){
-  const m=northOmen('rock',f.targetX,.82,32,{dmg:29,src:f});
-  // Камень шириной в 26 клеток может прижать окованный нос вепря.
-  if(Math.abs((m.x-f.x)*f.face-SIEGE_TUSK)<25){
-    m.onHit=()=>m.crushed=true;
-    f.ramStone=m;
-  }
+/* Сколько стражи осталось наверху. Первой сбитая скоба лишает места переднего лучника. */
+const siegeBowman=(f,i)=>!f.crewGone&&(f.lashes||0)<=1-i;
+/* Лучник тянет тетиву dur секунд и отпускает сам, чем бы ни был занят великан. */
+function siegeAim(f,i,dur){
+  if(!siegeBowman(f,i)||f.kneeling||f.towerFall>0||f.dead)return false;
+  (f.bows??=[null,null])[i]={t:0,dur,shot:false};return true;
+}
+function siegeBows(f,dt){
+  if(!f.bows)return;
+  if(f.kneeling||f.towerFall>0||f.dead||f.state==='change'){f.bows=null;return;}
+  f.bows.forEach((q,i)=>{
+    if(!q)return;
+    if(!siegeBowman(f,i)){f.bows[i]=null;return;}
+    q.t+=dt;
+    if(!q.shot&&q.t>=q.dur){
+      // Пока таран у самого рыцаря, стрелу придерживают: два удара в один миг нечестны.
+      const ram=f.state==='wind'&&f.anim>.74&&!['shot','pitch'].includes(f.action)||f.state==='attack'&&f.struck<1&&f.action!=='shot';
+      if(ram&&q.t<q.dur+.6){q.dur+=dt;return;}
+      q.shot=true;siegeString(f,i);
+    }
+    if(q.shot&&q.t>q.dur+.46)f.bows[i]=null;
+  });
+}
+/* Канаты берут тем быстрее, чем чаще рыцарь бьёт по ногам. */
+function siegeTug(f,v){
+  if(f.kneeling||f.dead||f.towerFall>0||f.ropeT>=10)return;
+  f.ropeT=Math.min(10,f.ropeT+v*(f.ropeT>6.7?1:.6));f.tugAt=f.duelT;
 }
 function siegeTick(f,dt){
   if(f.splinter>0)f.splinter=Math.max(0,f.splinter-dt);
-  if(f.salvo){
-    f.salvo-=dt;
-    if(f.salvo<=0){
-      f.salvo=0;if(!f.kneeling&&f.towerFall<=0&&!f.dead&&f.state!=='change')siegeString(f,1);
-    }
-  }
+  siegeBows(f,dt);
   siegeAdvance(f,dt);
-  const m=f.ramStone;
-  if(m){
-    if(f.action!=='cast'||f.state!=='attack'&&f.state!=='recover'||m.crushed||m.safe)f.ramStone=null;
-    else if(f.state==='recover'){
-      // Если камень миновал рыцаря, великан теряет время, вырывая клык.
-      if(!m.done)f.t=f.anim=0;
-      else if(!m.pinned){
-        f.ramStone.pinned=true;f.dur+=.68;lordSpeak(f,'pin');
-        snd('clang',m.x,.81);FX.sparks(m.x,m.y-6,-f.face,12);
-      }
-    }
-  }
+  DUEL.siege.around(f,dt);
   if(f.kneeling){
     if(f.t>=f.dur-.87&&!f.warned){f.warned=true;snd('creak',f.x);shake(1.7);}
     if(f.t>=f.dur){
-      f.unseatTower();f.ropeT=0;
-      f.haul=null;f.begin('recover',1);
+      f.unseatTower();f.ropeT=0;f.poise=f.poiseMax;
+      f.haul=null;f.action='rise';f.begin('recover',1);
     }
     return true;
   }
   const a=northR().force;
   const power=1+Math.min(.46,.036*a.list.length)+(a.has('silkRagna')?.125:0);
-  f.ropeT+=dt*power;
-  if(f.ropeT<10){f.towerFall=Math.max(0,f.towerFall-1.3*dt);return false;}
-  if(f.towerFall<=0){snd('creak',f.x);f.begin('hurt',1.08);f.salvo=0;}
+  if(f.state!=='change'&&f.state!=='wake')f.ropeT+=dt*power;
+  // Полоса стойки показывает, сколько ещё тянуть.
+  f.poise=f.poiseMax*(1-clamp(f.ropeT/10,0,1));
+  if(f.ropeT<10||f.state==='change'){f.towerFall=Math.max(0,f.towerFall-1.3*dt);return false;}
+  if(f.towerFall<=0){snd('creak',f.x);f.begin('hurt',1.08);f.bows=null;}
   f.towerFall=Math.min(1,f.towerFall+dt*1.1);
   if(f.towerFall>=1)f.setTower();return true;
 }
 function siegeString(f,i){
   const x=f.x+f.face*((f.towerMount?.localX??-25)+(i?13:-12)+12);
   const y=f.y+(f.towerMount?.level??-99)-18;
-  northAtP(f,'arrow',f.phase===2?254:217,15,0,{x,y,towerShot:i+1});snd('bow',x,.8);
+  northAtP(f,'arrow',f.phase===2?254:217,rn(13*DUEL.siege.power),0,{x,y,towerShot:i+1});snd('bow',x,.8);
 }
 /* До выхода за борт видимый наконечник переходит от лука к трассе
    northAtP. Её начало и проверку попадания не сдвигаем. */
@@ -195,16 +201,11 @@ function siegeArrow(X,Y,b){
   });
   g.drawImage(c,X(q.x)-17,Y(q.y)-17);
 }
-function siegeShoot(f){
-  if(f.lashes>=2)return;
-  siegeString(f,0);
-  if(!f.lashes)f.salvo=.29;
-}
 function siegeEdge(f,X,Y){
   // Пока камень выше экрана, метим место, где он придавит таран.
   const rock=f.ramStone;
-  if(rock&&!rock.done&&rock.t<rock.delay*.83){
-    const x=X(rock.x),y=Y(rock.y)-61+rn(27*rock.t/rock.delay);
+  if(rock&&!rock.down&&rock.t<rock.T*.83){
+    const x=X(rock.x),y=Y(ground(rock.x))-61+rn(27*rock.t/rock.T);
     for(const dy of [0,6])for(const d of [-1,1]){
       northLine(x-1,y+dy,x-1+5*d,y+dy-4,'#40281d',3);
       northLine(x,y+dy,x+5*d,y+dy-4,dy?'#ffda78':'#fff6b8');

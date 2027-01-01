@@ -752,7 +752,12 @@ const sagaLordArt = (() => {
     g.save();g.beginPath();g.rect(-170,-210,350,214);g.clip();
     g.save();g.scale(-1,1);b.drawBack(g);g.restore();
     const [x,y]=b.at(40,-21);
-    drawRig(e,r,s,-x,y);
+    if(r.turnT<1){
+      /* Ладья в развороте видна с носа и узкая, а человек на ней — нет:
+         он переходит с борта на борт и остаётся собой. */
+      const K=r.turnK,W=lerp(.66,1,K);
+      g.save();g.scale(W/r.turnT,1);drawRig(e,r,s,-x*K/W,y);g.restore();
+    }else drawRig(e,r,s,-x,y);
     /* Колокол висит на двух свободных звеньях. Выбираем их конец
        уже после поворота посоха и поправки от движения плеча. */
     const {a}=r,clapper=attach(a.loc(a.tails[0]),a.roots[0]).at(-1);
@@ -1001,7 +1006,6 @@ const sagaLordArt = (() => {
       else if(s.hot&&s.ranged)mark=r.off;
     }
     if(!mark)return;
-    if(e.saga==='siege'&&s.act==='shot')root=[mark[0],r.deck[1]+24];
     if(e.saga==='surt'&&!s.ranged){
       /* Берём ось до округления спрайта. Под полупрозрачной
          панелью сдвигаем искру вдоль меча до нижней шкалы. */
@@ -1035,7 +1039,10 @@ const sagaLordArt = (() => {
     const prev=rigs.get(e), r=prev?.name===e.saga?prev:init(e,d), s=timing(e,r);
     r.dt=clamp(G.ft-(r.time??(G.ft-1/60)),0,.067); r.time=G.ft; r.face=e.face<0?-1:1;
     /* тяжёлые владыки разворачиваются, а не перещёлкиваются */
-    const turn=e.state==='turn'?Math.max(.14,Math.abs(cos(pi*s.u))):1;
+    /* girth — ширина фигуры анфас: тело не худеет до полоски, а встаёт лицом к нам и идёт дальше.
+       turnK — где сейчас всё, что висит сбоку: 1 на своём месте, 0 на оси. */
+    const around=r.turnK=e.state==='turn'?Math.abs(cos(pi*s.u)):1;
+    const turn=r.turnT=lerp(DUEL[e.saga]?.girth||.14,1,around);
     g.save(); g.translate(X,Y); g.scale(r.face*turn,1); g.globalAlpha*=unit(e.fade??1)*(1-step(.78,1,s.die));
     if(e.saga==='thunder'&&e.phase<2){
       g.globalAlpha*=e.aero??1;
@@ -2605,39 +2612,63 @@ const sagaLordArt = (() => {
           b.rect(ox+x,oy+37,5,7,iron[1]);b.rect(ox+x,oy+37,5,4,iron[2]);
           q.line(x,37,x+4,37,iron[4]);pin(b,ox+x+2,oy+40,brass,.93);
         }
-        /* Круглые щиты на борту. */
-        for(const [x,y,s] of [[-16,6,1],[1,6,0],[18,6,1]]) {
-          const p=s?flag:cold;
-          q.oval(x-1,y+1,8.8,9,W[0]);
-          for(let u=-8;u<=8;u++)for(let v=-8;v<=8;v++){
-            const r=u*u+v*v;
-            if(r>72)continue;
-            const light=(u-v*1.43)*.13;
-            if(r>=53)q.dot(x+u,y+v,iron[clamp(rn(2.28+light),1,4)]);
-            else {
-              const stripe=Math.abs(u-v)<4, shade=(u+11)%5===0?.69:0;
-              q.dot(x+u,y+v,p[clamp(rn((stripe?3.9:2.55)+light*.67-shade),1,5)]);
-            }
-          }
-          q.line(x-4,y+4,x+4,y-4,hide[3]);
-          pin(b,ox+x,oy+y,iron,2.7);q.line(x+1,y-2,x+2,y,iron[4]);
-          for(const [X,Y] of [[-6,0],[6,0],[0,-6],[0,6]]) q.dot(x+X,y+Y,brass[4]);
-        }
       }
       b.outline(EDGE);
     }
-    return {rear:rear.canvas(),fore:fore.canvas(),ox,oy};
+    /* Круглые щиты висят на борту каждый сам по себе: великан срывает их и мечет. */
+    const shields=[[-16,6,1],[1,6,0],[18,6,1]].map(([X0,Y0,s])=>{
+      const b=new Buf(23,23),q=local(b,11,11),p=s?flag:cold;
+      q.oval(-1,1,8.8,9,timber[0]);
+      for(let u=-8;u<=8;u++)for(let v=-8;v<=8;v++){
+        const r=u*u+v*v;
+        if(r>72)continue;
+        const light=(u-v*1.43)*.13;
+        if(r>=53)q.dot(u,v,iron[clamp(rn(2.28+light),1,4)]);
+        else {
+          const stripe=Math.abs(u-v)<4, shade=(u+11)%5===0?.69:0;
+          q.dot(u,v,p[clamp(rn((stripe?3.9:2.55)+light*.67-shade),1,5)]);
+        }
+      }
+      q.line(-4,4,4,-4,hide[3]);
+      pin(b,11,11,iron,2.7);q.line(1,-2,2,0,iron[4]);
+      for(const [x,y] of [[-6,0],[6,0],[0,-6],[0,6]]) q.dot(x,y,brass[4]);
+      b.outline(EDGE);
+      return {cv:b.canvas(),buf:b,x:X0,y:Y0};
+    });
+    /* Огонь ест доски сверху вниз. На границе угля тлеет красная кромка. */
+    const coal=hex('#140d0b'),warm=hex('#2c1811'),rim=[hex('#8f2f14'),hex('#d85a1c')];
+    const charred=(src,k,glow)=>{
+      const o=new Buf(src.w,src.h);
+      for(let y=0;y<src.h;y++)for(let x=0;x<src.w;x++){
+        const c=src.get(x,y);if(!c)continue;
+        const n=vnoise(x*.15,y*.1,41)*.62+vnoise(x*.42,y*.3,7)*.24+(1-y/src.h)*.5;
+        if(glow){if(n>k&&n<k+.05&&c!==EDGE)o.set(x,y,rim[n>k+.022?1:0]);continue;}
+        o.set(x,y,c===EDGE?c:n>k+.05?mix(c,coal,.76):n>k?rim[0]:n>k-.13?mix(c,warm,.5):c);
+      }
+      return o.canvas();
+    };
+    const burnt={rear:charred(rear,.5),fore:charred(fore,.56),glow:charred(fore,.56,true)};
+    /* Щиты на горящем борту темнеют: копоть гуще у нижней кромки. */
+    for(const q of shields){
+      const b=new Buf(23,23);
+      for(let y=0;y<23;y++)for(let x=0;x<23;x++){
+        const c=q.buf.get(x,y);
+        if(c)b.set(x,y,c===EDGE?c:mix(c,coal,clamp(.34+.3*vnoise(x*.3,y*.3,11+q.x)+y*.014,0,.85)));
+      }
+      q.sooty=b.canvas();
+    }
+    return {rear:rear.canvas(),fore:fore.canvas(),shields,burnt,bufs:[rear,fore],ox,oy};
   }
   const siegeBow={bx:14,by:4,ax:4,ay:9,wa:43,tw:-.45,f1x:-5,f2x:6};
   function towerArcher(e,r,i,x,y,s,fall) {
-    const a=r.crew[i],t=r.time;
-    const ready=s.going && s.act==='shot', release=.295+i*.29/.51;
-    const load=ready?(s.w?step(.09+.2*i,.84+.13*i,s.u):s.hit?1-step(release,release+.09,s.u):0):0;
-    const kick=ready && s.hit?step(release,release+.13,s.u)*(1-step(release+.13,release+.48,s.u)):0;
+    /* У каждого лука свои часы: стража целится и тогда, когда великан занят тараном. */
+    const a=r.crew[i],t=r.time,q=e.bows?.[i],late=q?.shot?q.t-q.dur:0;
+    const load=q?q.shot?1-step(0,.09,late):step(.1,.84,q.t/q.dur):0;
+    const kick=q?.shot?step(0,.09,late)*(1-step(.09,.34,late)):0;
     const turn=(P.x-e.x)*r.face-(x+12);
     const angle=Math.atan2(P.y-e.y-22-y+19,Math.abs(turn)+1);
-    const f=ready && turn<0?-1:1;
-    const loose=ready&&s.hit&&e.hit&&(!i||!e.salvo);
+    const f=q && turn<0?-1:1;
+    const loose=!!(q?.shot&&late<.09);
     const p=pose({...siegeBow,hy:1.6+sin(t*4+i)*.45+fall*6,
       ax:lerp(5,-.35,load)-4*kick,ay:lerp(8,-2,load)-6*kick,
       bx:lerp(12,16*cos(angle),load),by:lerp(3,15*sin(angle)-2,load),
@@ -2653,16 +2684,14 @@ const sagaLordArt = (() => {
         const u=(a.hand[0]-a.rx+17*cos(a.wa))*.75*f,v=(a.hand[1]-a.ry+17*sin(a.wa))*.75;
         b.nock={x:e.x+r.face*(rn(x)+u),y:e.y+rn(y)+v};
       }
-    }else if(ready&&!s.cool&&a.tip){
+    }else if(q&&!q.shot&&a.tip&&load>.6){
       const X=rn(x)+(a.tip[0]-a.rx)*.75*f,Y=rn(y)+(a.tip[1]-a.ry)*.75;
-      if(i===(e.salvo>0?1:0))r.shotTip=[X,Y];
-      else if(load>.75){
-        orb(X,Y,10,'#ff912a',.54); wisps(t,X,Y,5,3,9,'#ffab40',.85,3); sparkle(X,Y,'#ffba43',1);
-      }
+      orb(X,Y,10,'#ff912a',.54*unit((load-.6)/.25));
+      if(load>.85){wisps(t,X,Y,5,3,9,'#ffab40',.85,3); sparkle(X,Y,'#ffba43',1);}
     }
   }
   const cradleDrop=()=>clamp(190-V.h,0,24);
-  function pennon(x,y,t,k,torn) {
+  function pennon(x,y,t,k,torn,fold=1) {
     // На низком экране древко переставлено в боковые скобы. Высота
     // скоб постоянна на всём ходу башни, настил и точки выстрела прежние.
     const short=rn(clamp(205-V.h-cradleDrop(),0,24));
@@ -2684,7 +2713,7 @@ const sagaLordArt = (() => {
       stroke(x,y,x,y-37,'#25151a',3); stroke(x+1,y,x+1,y-38,'#c79259');
     }
     dot(x,y-38,'#ecc777',3,2); dot(x+1,y-41,'#ffe197',1,3);
-    const span=short?clamp(rn(V.w*.16-40),18,30):33;
+    const span=rn((short?clamp(rn(V.w*.16-40),18,30):33)*fold);
     const crest=Math.min(10.5,Math.floor(span*.34)+.5);
     for(let i=0;i<=span;i++) {
       if(torn>=2&&i>Math.round(span*.58))break;
@@ -2707,25 +2736,39 @@ const sagaLordArt = (() => {
   }
   function mountTower(e,r,s,x,y) {
     const b=r.a.buf,t=r.time,fall=r.down;
-    const wobble=sin(t*2.6)*.72+(s.hit&&s.act!=='shot'?sin(13*s.u)*4*(1-s.u):0);
-    const tx=rn(lerp(x+b.sgDeck[0]+wobble,SIEGE_POST.dx,fall));
-    const level=rn(lerp(y+b.sgDeck[1]+wobble*.54,-SIEGE_POST.h,fall));
+    /* Острог висит на ремнях. Плечо дёрнулось — он отстал, потом догнал и качнулся следом. */
+    const w=x+b.sgDeck[0],h=y+b.sgDeck[1],v=r.sway||(r.sway={x:0,y:0,u:0,v:0,w,h});
+    if(r.dt){
+      const dt=Math.min(r.dt,.034),near=Math.abs(w-v.w)+Math.abs(h-v.h)<60;
+      if(near){v.x-=(w-v.w)*.62;v.y-=(h-v.h)*.55;}
+      v.u+=(-v.x*128-v.u*10.5)*dt;v.v+=(-v.y*150-v.v*12)*dt;
+      v.x=clamp(v.x+v.u*dt,-7,7);v.y=clamp(v.y+v.v*dt,-5,6);v.w=w;v.h=h;
+    }
+    const wobble=sin(t*2.6)*.72;
+    const tx=rn(lerp(w+wobble+v.x,SIEGE_POST.dx,fall));
+    const level=rn(lerp(h+wobble*.54+v.y,-SIEGE_POST.h,fall));
     // На низком экране люлька висит ниже на тех же ремнях. При спуске
     // на колено настил всегда совпадает с опорой для ног рыцаря.
     const ty=level+rn(cradleDrop()*(1-fall));
-    r.deck=[tx,ty];r.shotTip=null;
-    e.towerMount={dx:r.face*tx,dy:ty,localX:tx,level};
+    r.deck=[tx,ty];
+    /* в развороте фигура уже самой себя: канаты и крюки знают об этом */
+    const K=r.turnK,T=r.turnT,cx=rn(tx*K);
+    e.towerMount={dx:r.face*cx,dy:ty,localX:tx,level,k:1};
+    if(e.toppled)return;
     if(e.haul&&!e.dead){
-      g.save();g.scale(r.face,1);g.translate(-r.screenX,-r.screenY);
-      siegeRopes(e,r.screenX+r.face*tx,r.screenY+ty+SIEGE_POST.pinY);
+      g.save();g.scale(r.face/T,1);g.translate(-r.screenX,-r.screenY);
+      siegeRopes(e,r.screenX+r.face*cx,r.screenY+ty+SIEGE_POST.pinY);
       g.restore();
     }
     const art=r.fort || (r.fort=towerArt());
     if(!r.crew) r.crew=[0,1].map(()=>{
       const a=new Actor(0,'archer',108,106,47,83); a.floor=()=>a.y; a.state='idle'; return a;
     });
-    const X=tx-art.ox,Y=ty-art.oy;
+    const X=cx-art.ox,Y=ty-art.oy;
     g.save(); g.globalAlpha*=1-step(.34,.95,s.die);
+    /* Острог — короб. В развороте он не сжимается вместе с телом, а переезжает
+       за спиной с плеча на плечо. */
+    if(T<1)g.scale(1/T,1);
     /* Стропы соединяют седло с поперечиной даже при броске корпуса
        вперёд. Острог проседает на плече и догоняет его на обратном ходу. */
     const brace=(a,b,X,Y)=>{
@@ -2734,24 +2777,39 @@ const sagaLordArt = (() => {
       stroke(a,b,X,Y,'#bf8651');
     };
     const [barX,barY]=b.sgYoke;
-    brace(tx-20,ty+40,x+barX,y+barY);
-    brace(tx+14,ty+40,x+barX+8,y+barY-5);
-    pennon(tx-25,ty,t,fall,e.lashes||0);
+    brace(cx-20*K,ty+40,(x+barX)*T,y+barY);
+    brace(cx+14*K,ty+40,(x+barX+8)*T,y+barY-5);
+    pennon(cx-25*K,ty,t,fall,e.lashes||0,K);
+    const scorch=e.burn||0;
     g.drawImage(art.rear,X,Y);
+    if(scorch>.01){const a=g.globalAlpha;g.globalAlpha=a*scorch;g.drawImage(art.burnt.rear,X,Y);g.globalAlpha=a;}
+    DUEL.siege.fort(e,r,s,cx,ty,0);
     for(let i=0;i<2;i++) {
-      if((e.lashes||0)>1-i)continue;
+      if(e.crewGone||(e.lashes||0)>1-i)continue;
       const u=step(.16+.09*i,.93,fall);
       g.save(); g.globalAlpha*=1-u;
-      towerArcher(e,r,i,tx-12+i*25+(i?18:-23)*u,ty+1+23*u*u-9*sin(pi*u),s,u);
+      towerArcher(e,r,i,cx-12+i*25+(i?18:-23)*u,ty+1+23*u*u-9*sin(pi*u),s,u);
       g.restore();
     }
     g.drawImage(art.fore,X,Y);
+    if(scorch>.01){
+      const a=g.globalAlpha;
+      g.globalAlpha=a*scorch;g.drawImage(art.burnt.fore,X,Y);
+      g.globalAlpha=a*scorch*(.5+.3*sin(t*3.1)+.2*sin(t*7.7));g.drawImage(art.burnt.glow,X,Y);
+      g.globalAlpha=a;
+    }
+    art.shields.forEach((q,i)=>{
+      if(e.hurled?.[i])return;
+      g.drawImage(q.cv,cx+q.x-11,ty+q.y-11);
+      if(scorch>.01){const a=g.globalAlpha;g.globalAlpha=a*scorch;g.drawImage(q.sooty,cx+q.x-11,ty+q.y-11);g.globalAlpha=a;}
+    });
+    DUEL.siege.fort(e,r,s,cx,ty,1);
     for(const d of [-1,1]){
-      const x=tx+d*SIEGE_POST.pinX,y=ty+SIEGE_POST.pinY;
+      const x=cx+d*SIEGE_POST.pinX,y=ty+SIEGE_POST.pinY;
       stroke(x-2,y-2,x+2,y-2,'#432c20',3);
       if((e.lashes||0)>=(d===1?1:2)){
         /* Разошедшиеся доски и сколотый щит остаются после подъёма. */
-        const cut=tx+d*17;
+        const cut=cx+d*17;
         stroke(cut+3*d,ty-13,cut-2*d,ty+4,'#1a110f',2);
         stroke(cut-2*d,ty+4,cut+2*d,ty+9,'#301913',2);
         stroke(cut+2*d,ty+9,cut-4*d,ty+15,'#201515',2);
@@ -2779,23 +2837,6 @@ const sagaLordArt = (() => {
   }
   function ladder(e,r,s) {
     const [x,y]=r.deck, k=r.down;
-    if(s.going&&s.act==='shot')r.tip=r.shotTip;
-    if(e.ramStone?.pinned&&s.cool&&s.act==='cast'&&s.u<.9){
-      /* Плиты на носу вепря разлетаются от второго рывка. */
-      const a=step(.57,.9,s.u),cx=(e.ramStone.x-e.x)*r.face;
-      g.save();g.globalAlpha*=1-step(.72,.9,s.u);
-      for(let j=-2;j<=2;j++){
-        const x=lerp(cx,SIEGE_TUSK,.43)+j*(7+12*a),h=rn(7+hash2(j,43,9)*7);
-        const y=-(9+h)*sin(pi*a);
-        for(let i=0;i<h;i++){
-          const w=rn(5+.5*sin(i)-3*step(h*.67,h,i)),u=x+(j%2?1:-1)*i*.23;
-          dot(u-w-1,y-i,'#241c1b',w*2+2,1);
-          dot(u-w,y-i,i>h-3?'#d2b58e':i>h*.59?'#97816c':'#594b41',w*2);
-          if(i>2)dot(u-w,y-i,'#af9374');
-        }
-      }
-      g.restore();
-    }
     if((s.act==='cast'||s.act==='leap')&&s.hit&&s.u>.295){
       /* Щепа взлетает из-под клыка и остаётся у места скола,
          даже когда великан уже подтягивает таран к себе. */
@@ -2871,7 +2912,7 @@ const sagaLordArt = (() => {
       r.a.L.sgWar=e.state==='change'?step(.11,.64,s.u):s.hot?1:0;
       const braced=step(6.6,9.96,e.ropeT||0)*(1-k), u=s.u;
       if(s.act==='shot'&&s.going)p.smear=null;
-      if(s.hit&&(s.act==='leap'&&u<.33||s.act==='rush'&&u<.46))p.stepping=true;
+      if(s.hit&&s.act==='leap'&&u<.33)p.stepping=true;
       /* В конце дуги скошенный клык на четыре клетки выше
          угла габаритной рамки тарана. Доводим его до самой земли. */
       if(s.hit&&(s.act==='cast'||s.act==='leap'))p.dig=step(.16,.29,u)*(1-step(.67,.96,u));
@@ -2884,20 +2925,6 @@ const sagaLordArt = (() => {
       /* Когда тяга выбирает слабину, он упирается пятками. */
       p.hy+=braced*1.94;p.hx+=sin(7*r.time)*braced*.77;
       p.nod+=braced*(4+2*sin(7*r.time));p.jaw+=.34*braced;
-      if(e.ramStone&&s.act==='cast'&&(s.hit&&u>.3||s.cool)){
-        const held=s.hit?1:1-step(.57,.84,u);
-        const pull=s.cool?sin(2*pi*step(.06,.68,u))**2:0;
-        const lock=sample(s.anim,1.08);
-        lock.dig=1;lock.nod+=9+3*sin(r.time*6);
-        lock.jaw=.19+.7*pull;
-        lock.hx-=1.5*pull;lock.ln-=1.5*pull;lock.ax+=3*pull;
-        lock.nod-=23*pull;
-        Object.assign(p,mixPose(p,lock,held));
-        if(s.cool){
-          p.smear=null;
-          p.face=e.ramStone.pinned?'fury,1,1':'doubt,1,1';
-        }
-      }
       if(k) {
         const struggle=sin(r.time*6)*.56, low={hy:11.4,sy:3.52,hx:1,ln:6.4+struggle,tw:.15,
           ax:2.8,ay:7,wa:12,bx:12,by:6,nod:22+struggle*4,kn:2.2,f1x:-9,f1y:0,f2x:11,f2y:0};
@@ -5302,6 +5329,6 @@ const sagaLordArt = (() => {
 
   draw.actor=e=>rigs.get(e)?.a;
   /* для своих приёмов каждого владыки: таблица, сборка движений, кисти и живой рисунок */
-  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,windFlash,sickle,harvestTool,spiderFold,volume,id3,detail,bulk,D}});
+  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{pennon,orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,windFlash,sickle,harvestTool,spiderFold,volume,id3,detail,bulk,D}});
   return draw;
 })();
