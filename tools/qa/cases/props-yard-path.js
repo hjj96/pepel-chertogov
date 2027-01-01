@@ -23,7 +23,7 @@ function road(){
   for(const f of G.foes)if(!f.apart&&f.draw){
     f.draw();put(f.constructor.name+f.x,f.cv,f.x,f.y,f.rx,f.ry,f.face,true);
   }
-  for(const p of G.props)if(p.K.deck&&p.s==='ok')put(p.id,p.cv,p.x,p.y,p.ax,p.ay);
+  for(const p of G.props)if(p.K.deck&&p.s==='ok'&&!deckPlan(p.o))put(p.id,p.cv,p.x,p.y,p.ax,p.ay);
   for(const c of G.chests)put(c.id,chestSprite(0,true),c.x,yOf(c),18,33);
   for(const r of RATS){
     const b=new Buf(40,22);

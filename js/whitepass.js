@@ -83,6 +83,7 @@ function passRidge(l,b,j,Y){
   const rate=LAND.lays[j][0],at=u=>rn(u*rate+202*(1-rate));
   if(!j){
     const x=at(4128),y=Y-150,d=18;
+    (b.moons||=[]).push([x,y,d]);
     for(let i=-53;i<=53;i++)for(let v=-53;v<=53;v++){
       const m=Math.hypot(i,v),q=.32*(1-smooth((m-d)/36));
       if(m<d)b.set(x+i,y+v,mix(hex('#b7d6d3'),FIRN[7],.5*vnoise(i/11,v/10,10)));

@@ -83,7 +83,7 @@ const propY = p => p.on || p.roadDeck ? -p.on : ground(p.x) - (p.z ?? (surfaceAt
 const outlined = raw => { const q = new Buf(raw.w, raw.h); q.d.set(raw.d); return q.outline(EDGE); };
 function buildProps() {
   PLACES.forEach(([k, x, o = {}], i) => {
-    const K = KIND[k]; let w = K.w, h = K.h; if (K.deck) { const L = ledge(o.id); w = L.x1 - L.x0 + LIP * 2; h = L.h - (o.on ?? heightAt(L.x0)) + 20; } const W1 = (w + 14) & ~1, H1 = h + 14, b = new Buf(W1, H1), ax = W1 / 2, ay = H1 - 4; K.art(b, ax, ay, o.seed || i + 1, o); if (!K.web) calm(b); LAND.soot?.(k, b, o.seed || i + 1);
+    const K = KIND[k]; let w = K.w, h = K.h; if (K.deck) { const L = ledge(o.id); w = L.x1 - L.x0 + LIP * 2; h = L.h - (o.on ?? heightAt(L.x0)) + 20; } const plan = K.deck && deckPlan(o), W1 = ((w + 14) & ~1) + (plan ? plan.side | 0 : 0) * 2, H1 = h + 14 + (plan ? plan.up | 0 : 0), b = new Buf(W1, H1), ax = W1 / 2, ay = H1 - 4; K.art(b, ax, ay, o.seed || i + 1, o); if (!K.web) calm(b); LAND.soot?.(k, b, o.seed || i + 1);
     PROPART[i] = { raw: b, ax, ay, w, h, cv: bake(b, ax, ay, K) };
   });
 }
@@ -93,7 +93,7 @@ function bake(raw, ax, ay, K) {
 }
 function setProps() {
   LEDGES.length = 0; LEDGES.push(...LEDGES0); for (const l of LEDGES) if (l.off) l.off = false; CRADLE.s = 'up'; CRADLE.y = CRADLE.v = 0;
-  G.props = PLACES.map(([k, x, o = {}], i) => { const A = PROPART[i], K = KIND[k]; if (!A || o.once && G.taken[o.once]) return null; const p = { k, K, x, ...o, i, w: A.w, h: A.h, ax: A.ax, ay: A.ay, raw: A.raw, cv: A.cv, hp: K.hp, s: 'ok', a: 0, va: 0, sh: 0, t: i * 1.7 % 5 }; p.o = o; p.y = propY(p); return p; }).filter(Boolean);
+  G.props = PLACES.map(([k, x, o = {}], i) => { const A = PROPART[i], plan = KIND[k].deck && deckPlan(o), K = plan ? plan.kind ||= { ...KIND[k], g: 'mass', ...plan.K, live: plan.live } : KIND[k]; if (!A || o.once && G.taken[o.once]) return null; const p = { k, K, x, ...o, i, w: A.w, h: A.h, ax: A.ax, ay: A.ay, raw: A.raw, cv: A.cv, hp: K.hp, s: 'ok', a: 0, va: 0, sh: 0, t: i * 1.7 % 5 }; p.o = o; p.y = propY(p); return p; }).filter(Boolean);
   for (const p of G.props) if (p.over) { const q = G.props.find(q => q.tag === p.over); p.y = q.y - q.K.lid; } for (const p of G.props) if (p.K.flag) p.y = -p.top + 66;
   if (LAND.north) seatRavens();
 }
@@ -104,7 +104,7 @@ function recut(p, raw) { p.raw = raw; p.cv = bake(raw, p.ax, p.ay, p.K); }
 /* доска и клёпка ломаются вдоль волокна: полосы, и каждая переломлена раз-другой. Остальное — крупные ломти с чистым краем */
 function shards(b, ax, ay, n, grain, seed) {
   const R = rng(seed), on = []; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.d[y * b.w + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = y; if (!((x + y) & 1)) on.push([x, y]); } if (!on.length) return [];
-  let N, whose; if (grain) {
+  let N, whose; if (grain && grain !== 'mass') {
     const V = grain === 'v', A0 = V ? x0 : y0, A = (V ? x1 : y1) - A0 + 1, L0 = V ? y0 : x0, L = (V ? y1 : x1) - L0 + 1, m = clamp(Math.round(A / 5.6), 2, 8), per = clamp(Math.round(n / m), 1, 3), S = Array.from({ length: m }, () => ({ k: R.range(-1.5, 1.5), at: Array.from({ length: per - 1 }, (_, j) => L0 + L * ((j + 1) / per + R.range(-.15, .15))) }));
     N = m * per; whose = (x, y) => { const a = (V ? x : y) - A0, l = V ? y : x, i = Math.min(m - 1, a * m / A | 0), s = S[i], z = (a - (i + .5) * A / m) * s.k + (a & 1); let j = 0; while (j < per - 1 && l > s.at[j] + z) j++; return i * per + j; };
   } else {
@@ -162,7 +162,7 @@ function chipOff(p, dir, w, hx, hy) {
   for (const q of near) q.b.outline(EDGE); scatter(p, near, dir, w * .7); recut(p, raw);
 }
 function smash(p, dir, w, o = {}) {
-  const K = p.K, m = MAT[K.mat]; if (p.s !== 'ok' && p.s !== 'fall') return; let src = p.raw; G.broke = (G.broke | 0) + 1;
+  const K = p.K, m = MAT[K.mat]; if (p.s !== 'ok' && p.s !== 'fall') return; let src = K.g === 'mass' ? deckSolid(p.raw) : p.raw; G.broke = (G.broke | 0) + 1;
   if (K.stump && !p.a) { const up = new Buf(src.w, src.h), lo = new Buf(src.w, src.h); for (let x = 0; x < src.w; x++) { const cut = p.ay - K.stump - Math.round((hash2(x >> 1, p.i, 3) - .3) * 7); for (let y = 0; y < src.h; y++) { const i = y * src.w + x; (y < cut ? up : lo).d[i] = src.d[i]; } } src = up; recut(p, lo); p.s = 'stump'; p.live = null; } else p.s = 'gone';
   if (K.whole) { const list = shards(src, p.ax, p.ay, 1, null, 1); for (const q of list) q.b.outline(EDGE); scatter(p, list, dir, w + .5); const q = G.bits[G.bits.length - 1]; if (q) { q.vy -= 70; q.va = dir * rnd(9, 16); } }
   else if (K.n) { const list = shards(src, p.ax, p.ay, K.n, K.g || m.g, p.i * 13 + 5); for (const q of list) q.b.outline(EDGE); scatter(p, list, dir, w, o); }

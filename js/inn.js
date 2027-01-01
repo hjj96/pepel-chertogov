@@ -71,7 +71,7 @@ function innImpact(m){
 }
 innTavern.broke=p=>{
   const s=northR();
-  if(p.id==='inn-deck1')northTell('Балки не выдержали. Теперь здесь открыто.',3.1);
+  if(p.id==='inn-deck1')northTell('Плита не выдержала. Теперь здесь открыто.',3.1);
   if(p.k==='wagon'&&!G.taken.innWagon){G.taken.innWagon=1;gain('oil',2);snd('got');saveGame();}
   if(p.x===6022&&p.k==='bones')innReveal();
   if(p.x===594&&!s.ambush&&!s.once.beer){
@@ -111,7 +111,7 @@ function innHostTalk(s) {
   },'main'));
   if(!s.once.soup)a.append(sagaBtn('Выпить горячего бульона',()=>{
     sagaClose();s.once.soup=true;P.hp=P.chip=maxHp();P.st=maxSt();healEl(P,'ice');snd('heal');
-    northWhisper(INN_HOST,'Хватит на двоих');northTell('Халль · «Если загремит, прячься под настилом у первого рва».');
+    northWhisper(INN_HOST,'Хватит на двоих');northTell('Халль · «Если загремит, прячься под плитой у первого рва».');
   },'main'));
   if(!won)a.append(sagaBtn('Остаться до темноты',()=>{
     sagaClose();s.sundown=2.6;P.inv=Math.max(P.inv,2.7);snd('hall',525);
@@ -163,7 +163,7 @@ function innStep(s,dt,active){
   }
   if(s.sunrise)s.sunrise=Math.max(0,s.sunrise-dt);
   if(x>1650&&x<2620&&!s.once.rumble){
-    s.once.rumble=1;northTell('Осыпь! Под настилом у первого рва есть укрытие.',4);
+    s.once.rumble=1;northTell('Осыпь! Под плитой у первого рва есть укрытие.',4);
   }
   if(x>1790&&x<2590&&active&&(s.toss-=dt)<0){
     const j=(s.rockTurns||0)+1;s.rockTurns=j;
@@ -183,15 +183,15 @@ function innStep(s,dt,active){
 function innRelief(b) {
   const R=rng(5462);
   const Y=x=>WORLD_UP-rn(heightAt(x));
-  const stone=HUE.rock.map(c=>mix(c,hex('#536163'),.42));
-  const scrub=HUE.moss.map(c=>mix(c,hex('#313d3b'),.47));
+  const stone=HUE.rock.map((c,i)=>mix(mix(c,hex('#2b353b'),.5),hex('#12171c'),.16-.02*i));
+  const scrub=HUE.moss.map(c=>mix(c,hex('#232d2c'),.62));
   const wall=[[1672,63,38],[1811,88,108],[1893,137,156],[2054,104,75],[2179,130,148],
     [2260,149,205],[2371,123,110],[2535,120,139],[2591,74,92],[2640,96,47]];
   for(const [x,w,h] of wall){
     const y=Y(x);
     for(let i=0;i<2;i++){
       const a=y-h+i*h*.6;
-      boulderOf(b,x+R.int(-11,11),y+23,w,rn(y-a)+12,R.int(1,99),{moss:.17,r:stone,mossy:scrub,n:8});
+      boulderOf(b,x+R.int(-11,11),y+23,w,rn(y-a)+12,R.int(1,99),{moss:.17,r:stone,mossy:scrub,n:11,lift:-.4});
     }
   }
   for(let x=1628;x<=2650;x+=R.int(29,88)){

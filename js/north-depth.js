@@ -343,6 +343,7 @@ function roadGirder(b,a,z,top,ladder,braces,id){
   }
 }
 function northTimbers(b,x,y,seed,o) {
+  if(deckPlan(o))return deckPaint(b,x,y,seed,o);
   if(LAND.id==='wild')return wildPerch(b,x,y,seed,o);
   if(LAND.id==='pass')return passPerch(b,x,y,seed,o);
   // Камера округляет середину настила, даже если длина нечётная.

@@ -42,7 +42,7 @@ for(let j=0;j<20;j++){
   }
 }
 check('засады у плетней и повозок',wolves.every(f=>f.x===f.home));
-for(const p of G.props)if(p.K.deck)pixels(p.cv,p.x,p.y,p.ax,p.ay,1,k=>obstacles.set(k,p.id));
+for(const p of G.props)if(p.K.deck&&!deckPlan(p.o))pixels(p.cv,p.x,p.y,p.ax,p.ay,1,k=>obstacles.set(k,p.id));
 const b=new Buf(40,22);
 for(const up of [0,.5,1])for(const w of [0,1.6,4.7])ratArt(b,20,18,{ph:0,g:0,w,up,sn:1});
 b.outline(EDGE);

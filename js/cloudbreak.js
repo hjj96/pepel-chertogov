@@ -249,7 +249,7 @@ function squallFar(ex,eh,w,gy){
   const cloud=smooth((m-2220)/628),flame=smooth((m-3020)/310);
   const r=northR();
   g.save();
-  northPixel(0,0,w,V.h+1,'#101929');
+  northPixel(0,0,w,V.h+1,murkInk('north.horizon.top','#101929'));
   const edge=gy-q.top.height+rn(eh*.03),scroll=ex*.041+t*6.37;
   if(edge>0){
     const high=q.top.rim(edge);

@@ -158,7 +158,7 @@ function twilightView(ex,eh,w,gy){
   for(let n=0;n<2;n++){
     const surf=n?east:west,ctx=surf.getContext('2d'),imgs=a[n],C=HELIAC[n];
     ctx.globalCompositeOperation='source-over';ctx.imageSmoothingEnabled=false;
-    ctx.fillStyle=css(C.sky[0]);ctx.fillRect(0,0,w,h);
+    ctx.fillStyle=murkInk('solar.'+n+'.sky',C.sky[0]);ctx.fillRect(0,0,w,h);
     const shift=rn(((ex*.018+v*1.83)%620+620)%620);
     for(let i=-shift;i<w;i+=620)ctx.drawImage(imgs.sky,i,gy-415);
     if(gy>415){

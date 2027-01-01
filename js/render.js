@@ -40,10 +40,12 @@ function resize() {
 
 /* ---------- свет ---------- */
 const _lights = new Map();
+/* у большого огня ступени мельче: на тёмном небе крупные видны кольцами */
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16);
 function lightSprite(r, color) {
   const key = r + color; let c = _lights.get(key); if (c) return c;
-  const n = r * 2, b = new Buf(n, n), [R, G_, B] = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + .5 - r, y + .5 - r) / r; if (d >= 1) continue; let k = Math.pow(1 - d, 1.35); k = Math.floor(k * 9 + (((x + y) & 1) ? .32 : -.02)) / 9; if (k > 0) b.d[y * n + x] = rgb(R * k, G_ * k, B * k); }
+  const n = r * 2, N = r < 40 ? 9 : r < 72 ? 14 : 22, b = new Buf(n, n), [R, G_, B] = [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + .5 - r, y + .5 - r) / r; if (d >= 1) continue; let k = Math.pow(1 - d, 1.35); k = Math.floor(k * N + BAYER4[(y & 3) * 4 + (x & 3)] * .9) / N; if (k > 0) b.d[y * n + x] = rgb(R * k, G_ * k, B * k); }
   c = b.canvas(); _lights.set(key, c); return c;
 }
 let lights = [];

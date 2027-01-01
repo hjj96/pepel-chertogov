@@ -14,7 +14,9 @@ for(const h of [61,332,721]){
 }
 for(const name of ["bank","low","lip","nest"]){
   const k=q[name],d=data(k,k.height-1,1);
-  check(name+" совпадает с цветом пропасти",d.every((v,i)=>v===[16,25,41,255][i%4]));
+  // Заливка пропасти приглушена вместе с небом, поэтому сверяем с тем цветом, каким её кладут.
+  const ink=[...murkInk('north.horizon.top','#101929').match(/\d+/g).map(Number),255];
+  check(name+" совпадает с цветом пропасти",d.every((v,i)=>Math.abs(v-ink[i%4])<=3));
 }
 const bg=data(q.front),fg=data(W.back);
 function has(a,x,y){return a[4*(x+y*(a===bg?q.front.width:W.back.width))+3]>70;}

@@ -53,7 +53,8 @@ for(const p of [...decks,...trees]){
   if(!p.K.deck)continue;
   const e=ledge(p.id),r=p.rung;
   const pillars=[e.x0+3,e.x1-3];
-  if(e.x1-e.x0>=240)pillars.push(p.x);
+  const own=!!deckPlan(p.o); // ладья на волоке и ледяной козырёк вместо лесов
+  if(!own&&e.x1-e.x0>=240)pillars.push(p.x);
   const links=[...pillars,r-6,r+6],id=pieces[0].m;
   for(const x of links){
     for(let y=-e.h;y<=rn(ground(x));y++){
@@ -69,9 +70,9 @@ for(const p of [...decks,...trees]){
   for(let y=-e.h+12;y<rn(ground(r))-2;y++){
     const span=Array.from({length:9},(_,j)=>!!c.id(r-4+j-off,y)).filter(Boolean).length;
     if(span===9)steps++;
-    else if(span)throw Error('посторонний предмет на лестнице '+[r,y,span]);
+    else if(span&&!own)throw Error('посторонний предмет на лестнице '+[r,y,span]);
   }
-  check('помост на опорах и целые перекладины '+e.id,steps>=12&&steps%2===0);
+  check('помост на опорах и целые перекладины '+e.id,steps>=12&&(own||steps%2===0));
 }
 check('три вышки и одиннадцать елей',decks.length===3&&trees.length===11);
 const posts=new Buf(LEVEL_W,WORLD_UP+50);

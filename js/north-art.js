@@ -108,6 +108,7 @@ const [northArt, northArtBack, northArtFar, fieldBundle, fieldWatcher, swiftTree
 
   function moon(b, x, y, r, color, eclipse = false, s = 68) {
     const edge = mix(color, pearl, .35);
+    (b.moons ||= []).push([x, y, r]);
     for (let v = -r * 3; v <= r * 3; v++) for (let u = -r * 3; u <= r * 3; u++) {
       const d = sqrt(u * u + v * v) / r;
       if (d > 3) continue;
@@ -4344,14 +4345,14 @@ const [northArt, northArtBack, northArtFar, fieldBundle, fieldWatcher, swiftTree
     const trees=l.id==='wild'||l.id==='web', covered=l.inside||trees;
     const seam=farY(gy-464+eh*.03);
     if(seam>-.1 && !l.inside){
-      const tile=l.sheets.high||(l.sheets.high=upperSky(l)), start=(G.t*1.6+ex*.02)%620;
+      const tile=l.sheets.high||(l.sheets.high=gloomLate(upperSky(l),'skyDusk')), start=(G.t*1.6+ex*.02)%620;
       if(seam>tile.height){
         g.fillStyle=css(mix(l.sky[0],ink,.85));g.fillRect(0,0,w,seam-tile.height+1);
       }
       for(let x=-start;x<w;x+=620)g.drawImage(tile,farX(x),seam-tile.height);
     }
     if(covered && gy+eh*.56>155){
-      const tile=l.sheets.roof||(l.sheets.roof=upperHall(l)),o=((ex*.53)%720+720)%720, y=farY(gy-214+eh*.56+59-tile.height);
+      const tile=l.sheets.roof||(l.sheets.roof=gloomLate(upperHall(l),'mid')),o=((ex*.53)%720+720)%720, y=farY(gy-214+eh*.56+59-tile.height);
       if(!trees&&y>0){g.fillStyle=css(ink);g.fillRect(0,0,w,Math.ceil(y));}
       for(let x=-o;x<w;x+=720)g.drawImage(tile,farX(x),y);
     }else if(l.id==='isles'&&gy>206){
@@ -4381,12 +4382,12 @@ const [northArt, northArtBack, northArtFar, fieldBundle, fieldWatcher, swiftTree
       const b = new Buf(w, y + 80);
       vista(l, b, j, y);
       const c = a[key] = focus(b,j+1);
-      c.base = y; await step(.18 + j*.085);
+      c.moons = b.moons; c.base = y; await step(.18 + j*.085);
     }
     /* Верхний ярус готов до первого подъёма на лестницу. При повороте
        телефона недостающее продолжение достроит highView. */
-    if(l.inside||name==='wild'||name==='web') l.sheets.roof=upperHall(l);
-    if(!l.inside&&V.gy>451) l.sheets.high=upperSky(l);
+    if(l.inside||name==='wild'||name==='web') l.sheets.roof=gloomLate(upperHall(l),'mid');
+    if(!l.inside&&V.gy>451) l.sheets.high=gloomLate(upperSky(l),'skyDusk');
     if(name==='isles'&&V.gy>206) l.sheets.islands=upperIslands(l);
     await step(.49);
     const back = new Buf(l.w, WORLD_UP + 245), front = new Buf(l.w, FRONT_H);

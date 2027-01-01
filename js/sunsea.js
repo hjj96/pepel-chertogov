@@ -327,7 +327,7 @@ function swiftSpring(x,y,d,fall,seed,t){
 function swiftDistance(ex,eh,w,gy){
   const a=W.north?.aerie;if(!a)return;
   const t=G.calm?0:G.t,dy=gy+rn(eh*.036),eh0=rn(eh*.24);
-  g.save();g.fillStyle=css(a.shade);g.fillRect(0,0,w,V.h+1);
+  g.save();g.fillStyle=murkInk('north.aerie.top',a.shade);g.fillRect(0,0,w,V.h+1);
   function loop(cv,x,y){
     for(let i=-rn((x%cv.width+cv.width)%cv.width);i<w;i+=cv.width)g.drawImage(cv,i,y);
   }
@@ -343,7 +343,7 @@ function swiftDistance(ex,eh,w,gy){
   loop(a.back,t*2.22+ex*.14,gy-83+rn(eh*.135));
   // При подъёме к почте низ ближней гряды отстаёт от дальней.
   // Между ними продолжается охра дальних облаков, без прямой черты.
-  g.fillStyle='#a7b49c';g.fillRect(0,gy+40+rn(eh*.135),w,V.h+1);
+  g.fillStyle=murkInk('north.aerie.back','#a7b49c');g.fillRect(0,gy+40+rn(eh*.135),w,V.h+1);
   const x1=rn(-ex*.227);
   g.drawImage(a.far,x1,gy-AERIE.farBase+eh0);
   for(let j=0;j<2;j++){
@@ -359,10 +359,10 @@ function swiftDistance(ex,eh,w,gy){
   // палитрой независимо от того, видна в этом кадре птица или нет.
   const base=lowY+86;
   if(base<=V.h){
-    const depth=a.below??=swiftBelow();
+    const depth=a.below??=gloomLate(swiftBelow(),'north.aerie.below');
     loop(depth,ex*.34+t*3.1,base);
     if(base+depth.height<=V.h){
-      g.fillStyle='#172f41';g.fillRect(0,base+depth.height,w,V.h+1);
+      g.fillStyle=murkInk('north.aerie.below','#172f41');g.fillRect(0,base+depth.height,w,V.h+1);
     }
   }
   const X=rn(-ex*.506),Y=gy+rn(eh*.506);

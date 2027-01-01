@@ -14,7 +14,8 @@ function canopy(){
     while(first<53&&!data[4*(first*55+col)+3])first++;
     const u=x-38+col;
     if(u>=x-33&&u<=x+10&&first>12)throw Error('Разрыв конька '+u);
-    for(let j=0;j<deck.raw.h;j++){
+    // За частоколом палатку не видно, пока он цел: зубцов над ней больше нет.
+    if(!deckPlan(deck.o))for(let j=0;j<deck.raw.h;j++){
       if(deck.raw.get(deck.ax+u-deck.x,j)&&j-deck.ay+rn(deck.y)>=y-51+first-1)
         throw Error('Кровля касается настила '+u);
     }
