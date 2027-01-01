@@ -109,6 +109,8 @@ function larderStep(s,dt,active){
     }
   }
   if(G.inBoss)kettleStep(s,dt);
+  if(s.tip)kettleTip(s,dt);
+  if(s.heat)s.heat=Math.min(1,s.heat+dt*1.4);
   larderRoll(s,dt);
   larderStepDishes(s,dt,active);
 }

@@ -10,6 +10,7 @@ press('block');testStep(10);stillShot('larder-parry');
 console.log(P.state,plate.back?.saga,f.hp,plate.gone);
 check('отбил щитом',plate.back===f&&P.hp===maxHp());const before=f.hp;
 check('долетела обратно',waitFor(()=>plate.gone,106));check('черепки ранили Повариху',f.hp<before);testStep(26);
-f.begin('wind',1.03);f.action='cast';f.face=-1;f.unblock=true;f.x=3354;f.targetX=P.x;
+s.dishes.length=0;f.begin('recover',9);f.plates=0;hereAt(3295,18);P.hp=P.chip=maxHp();P.inv=0;
+f.action='cast';f.begin('wind',1.03);f.scooped=false;f.face=-1;f.unblock=true;f.x=3354;f.targetX=P.x;
 check('пойман черпаком',waitFor(()=>s.dunk,132));const h=P.hp;testStep(54);press('roll');
 testStep(79);check('вышел перекатом',!s.dunk&&!P.air&&P.hp===h);

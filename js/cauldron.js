@@ -120,11 +120,28 @@ function kettleShell(){
   }
   const both=new Buf(176,87);both.d.set(shell.d);
   for(let i=0;i<lip.d.length;i++)if(lip.d[i])both.d[i]=lip.d[i];
-  return {all:both.outline(EDGE).canvas(),lip:lip.canvas()};
+  return {all:both.outline(EDGE).canvas(),lip:lip.canvas(),raw:both};
 }
 function kettleSwivel(s){
   const u=G.calm?0:Math.sin(s.time*1.41)*1.25;
   return [rn(u+(s.sway||0)*8*Math.sin(s.time*10)),rn(Math.abs(s.sway||0)*2)];
+}
+/* Удар черпаком кладёт котёл набок: замер, льёт и качается обратно. */
+function kettleTip(s,dt){
+  const q=s.tip,t=q.t+=dt;
+  const k=t<.3?easeOut(t/.3):t<.9?1-.05*Math.sin((t-.3)*21):Math.exp(-(t-.9)*1.8)*Math.cos((t-.9)*6.4);
+  s.tilt=q.d*.31*k;if(t>3.4){s.tip=null;s.tilt=0;}
+}
+/* Ось качания проходит через середину котла. Куда ушла ручка. */
+function kettleEar(d,a){
+  const c=Math.cos(a),z=Math.sin(a);
+  return [d*74*c+37*z,-33-37*c+d*74*z];
+}
+function kettleLean(art,n){
+  return made('hearth-lean-'+n,()=>{
+    const b=new Buf(220,150);b.blitRot(art.raw,110,75,88,47,n/50);
+    return b.canvas();
+  });
 }
 function kettleDraw(s,X,Y,w,front=false){
   if(Math.abs(P.y+LARDER.C)>238||X(KETTLE_X)<-146||X(KETTLE_X)>w+146)return;
@@ -141,13 +158,16 @@ function kettleDraw(s,X,Y,w,front=false){
     }
     return;
   }
-  g.drawImage(art.all,u-88,v-80);
+  const lean=rn((s.tilt||0)*50),heat=s.heat||0;
+  if(lean)g.drawImage(kettleLean(art,lean),u-110,v-108);
+  else g.drawImage(art.all,u-88,v-80);
   // Первое звено выходит из неподвижной серьги под блоком,
   // последнее охватывает ручку даже в крайних точках качания.
   for(const d of [-1,1]){
-    const rig=kettleTackle(d,dx,dy);kettleBlock(rig,d,X,Y);
+    const [ex,ey]=kettleEar(d,lean/50);
+    const rig=kettleTackle(d,dx+rn(ex)-d*74,dy+rn(ey)+70);kettleBlock(rig,d,X,Y);
     const x=X(rig.anchor),y=Y(-LARDER.C)-rig.eye;
-    const a=u+d*74,b=v-70;
+    const a=u+rn(ex),b=v+rn(ey);
     northLine(x-1,y-1,a-1,b-1,'#0e0e10',3);
     for(let i=0;i<=9;i++){
       const j=rn(lerp(x,a,i/9)),k=rn(lerp(y,b,i/9)),r=1+i%2;
@@ -157,10 +177,12 @@ function kettleDraw(s,X,Y,w,front=false){
     northPixel(a-3,b+1,7,3,'#1b1513');northPixel(a-2,b+1,5,1,'#9b7955');
   }
   // При раскачке движется котёл, а не жар в поддоне под ним.
-  for(const d of [-1,1])fireSm.put(X(KETTLE_X)+d*29,Y(-LARDER.C)-8,73.2+d*.11,.48);
+  for(const d of [-1,1])fireSm.put(X(KETTLE_X)+d*29,Y(-LARDER.C)-8,73.2+d*.11,.48+.34*heat);
+  if(heat)for(const [o,k] of [[-44,.5],[-15,.86],[12,.92],[43,.56]])fireMid.put(X(KETTLE_X)+o,Y(-LARDER.C)-7,o*.13+9,k*heat);
   const t=G.ft;
   for(let j=0;j<41;j++){
     const a=j*7,tick=t*(1.9+(j%7)*.21),c=hash2(j,11,4);
+    if(lean)break;
     const x=u+rn((c-.5)*99+Math.cos(tick*.35)*2);
     const y=v-59+rn(Math.sin(j*5+a)*3+Math.sin(tick));
     if(j%6===0){

@@ -8,7 +8,7 @@ const NORTH_DUELS={
   spinner:[2000,30,68,85,68,118,1620,'fangs'],
   jailer:[2000,15,64,78,60,148,1710,'shield:tower'],
   siege:[1500,37,122,108,32,175,2160,'head:great'],
-  cook:[1210,23,106,98,58,136,1880,'ladle'],
+  cook:[2300,23,106,98,56,140,1880,'ladle'],
   skadi:[1120,12,49,59,103,91,2240,'feet:ice'],
   sol:[810,11,44,76,80,74,2380,'sun'],
   mani:[810,11,44,76,74,74,2380,'moon'],
@@ -211,7 +211,7 @@ class SagaLord extends Champion{
     if(id==='thunder'&&this.phase===1&&o.heavy)dmg*=1.22;
     if(this.state==='kneel'&&!o.crit)dmg*=1.31;
     if(this.state==='recover'&&id==='lordking')dmg*=1.14;
-    if(id==='cook'&&(this.state==='taste'||kettleBlind(this)))dmg*=1.38;
+    if(id==='cook'&&(['taste','sneeze','scald'].includes(this.state)||kettleBlind(this)))dmg*=1.38;
     const n=Math.max(1,rn(dmg));this.hp=Math.max(0,this.hp-n);
     this.flash=FLASH;this.lastDmg=(this.dmgT>G.t-1?this.lastDmg||0:0)+n;this.dmgT=G.t;
     if(this.hp<=0)return this.fall(o);

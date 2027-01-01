@@ -16,7 +16,7 @@ for(const [id,saga,x,h] of [['burrow','cook',3400,LARDER.C],['pass','skadi',6550
   f.rouse();f.tasted=true;f.litter=0;f.hounds=0;
   for(const face of [-1,1]){
     const label=saga+' · '+face;
-    f.begin('recover',10);hereAt(x+face*88,h||undefined);P.face=-face;
+    f.begin('recover',10);hereAt(x+face*88,h||undefined);P.face=-face;duelClear();
     Object.assign(f,{x:x-face*101,y:P.y,face,lift:0,phase:face<0?1:2,beat:0,aware:true});
     testStep(60);G.cards=[];G.banner=G.tip=G.hint=null;
     f.action='leap';f.unblock=true;f.targetX=P.x;f.begin('wind',.91);
@@ -24,7 +24,7 @@ for(const [id,saga,x,h] of [['burrow','cook',3400,LARDER.C],['pass','skadi',6550
     waitFor(()=>f.state==='wind'&&f.anim>.85,100);drawFrame(1/60);
     check('Отрыв от земли · '+label,waitFor(()=>f.state==='attack',50));
     let top=Infinity,gap=0,apex=false;
-    for(let i=0;i<17&&f.state==='attack';i++){
+    for(let i=0;i<40&&f.state==='attack'&&!f.hit;i++){
       if(i)testStep();
       actor=null;drawFrame(1/60);
       if([4,7,10,14].includes(i))__save(cv,'rise-'+saga+'-'+face+'-'+i);

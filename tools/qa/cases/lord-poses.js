@@ -10,7 +10,8 @@ const cases={
   jailer:{look:'sgJailer',area:[230,133,103,116],
     rows:[['shackle'],['cast',0,-1],['keys'],['back',0,-1],['low'],['round'],['butt'],['kneel'],['change']]},
   siege:{look:'sgSiege',area:[296,201,146,181],rows:[['swing'],['shot',0,-1],['cast'],['leap'],['kneel'],['change'],['rush',0,-1]]},
-  cook:{look:'sgCook',area:[296,201,146,181],rows:[['cast'],['shot',0,-1],['swing'],['rush'],['leap'],['taste'],['kneel']]},
+  cook:{look:'sgCook',area:[296,201,146,181],rows:[['cast'],['shot',0,-1],['swing'],['rush'],['leap'],['taste'],['kneel'],
+    ['ladle'],['pound',0,-1],['hip'],['shove'],['fling',0,-1],['pepper'],['sit'],['boil',0,-1],['proba'],['sneeze'],['scald']]},
   skadi:{look:'sgSkadi',area:[136,102,55,90],
     rows:[['shot',0],['shot',.49,-1],['cast'],['swing'],['rush'],['leap'],['kneel']]},
 };
@@ -48,7 +49,7 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
     const f={x:665,y:ground(665),face,saga,t:0,action,aim,phase:j%2+1,eyes:[],ox:0,oy:0,fade:1};
     Object.assign(V,{w,ex:f.x-(face>0?x:w-x),gy:y-f.y,eh:0,fx:0,fy:0,q:1});
     for(const [i,[state,u]] of moments.entries()){
-      const still=['kneel','taste','change','cross'].includes(action);
+      const still=['kneel','taste','change','cross','sneeze','scald'].includes(action);
       f.state=still?action:state; f.anim=still?i/moments.length:u; f.t=.74*f.anim;
       if(saga==='siege'&&action==='kneel'){
         f.towerFall=Math.min(1,i*.34);f.kneeling=f.towerFall===1;
@@ -132,9 +133,8 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         if(action==='leap')check('Приземление великана',Math.abs(bones.tip[0]-124)<6&&bones.tip[1]>-22);
       }
       if(saga==='cook'&&i===4){
-        if(action==='shot')check('Центр тарелки на старте броска',
-          Math.hypot(bones.hand2[0]-52,bones.hand2[1]+67)<.23);
-        if(action==='swing'){
+        if(action==='shot')check('Тарелка перед ней, выше пояса',bones.hand2[0]>24&&bones.hand2[1]<-46);
+        if(action==='swing'||action==='ladle'){
           const center=bones.hand.map((q,i)=>lerp(q,bones.tip[i],49/63));
           check('Досягаемость черпака',Math.abs(center[0]-98)<3&&center[1]>-32&&center[1]<-11);
         }

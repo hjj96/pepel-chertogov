@@ -20,8 +20,10 @@ northWound(f,f.hpMax*.52);check('вторая фаза',f.phase===2);
 check('отвлеклась',waitFor(()=>f.state==='taste',162));
 for(let j=0;j<6;j++){testStep(27);stillShot('pie'+j);}
 testStep(34);
-f.x=3496;hereAt(3291,18);f.targetX=P.x;f.action='shot';f.begin('wind',.64);f.unblock=false;testStep(54);check('во второй фазе три блюда',s.dishes.length===3);
-for(let j=0;j<3;j++){testStep(12);stillShot('fling'+j);}
+f.x=3496;hereAt(3291,18);f.targetX=P.x;f.begin('move',1);f.face=-1;duelGo(f,'shot');
+const flown=new Set();for(let j=0;j<150&&f.action==='shot';j++){testStep(1);for(const q of s.dishes)flown.add(q);if(j%24===9)stillShot('fling'+j);}
+check('три блюда одно за другим',flown.size===3);check('четвёртое катится по полу',waitFor(()=>s.things.some(q=>q.tag==='wheel'),40));
+duelClear();s.dishes.length=0;
 
 
 combat(()=>f,()=>f.dead,5500);

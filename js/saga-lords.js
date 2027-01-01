@@ -2209,16 +2209,16 @@ const sagaLordArt = (() => {
         g.restore();
       }
       /* Бросок тарелок. Снизу видно кулак, сверху глазурь. */
-      if(s.act==='shot' && (s.w && s.u>.19 || s.hit && s.u<.295)) {
+      if(s.act==='shot' && (s.w && s.u>.19 || s.hit && (e.plates!==undefined?e.plates>0:s.u<.295))) {
         const [u,v]=r.off, lift=s.hit?1:step(.19,.42,s.u);
         g.save();g.translate(rn(u),rn(v-9));g.globalAlpha*=lift;
         const dish=larderPlate(3).cv;
         g.scale(r.face,1);
-        for(let i=0,n=kettleVolley(e).length;i<n;i++)g.drawImage(dish,-16+3*i*r.face,-16-i*4);
+        for(let i=0,n=e.plates??kettleVolley(e).length;i<n;i++)g.drawImage(dish,-16+3*i*r.face,-16-i*4);
         g.restore();r.tip=[u,v-9];
       }
       wisps(r.time,x,y-5,s.hot?15:8,6,24,'#fde1b5',.51+s.light*.38,1.28);
-      if (s.hit&&s.act!=='shot') {
+      if (s.hit&&!['shot','hip','sit','pepper','proba','leap'].includes(s.act)) {
         g.save(); g.globalAlpha*=1-s.u;
         for(let i=0;i<11;i++) {
           const u=s.u, v=hash2(i,11,12), X=x+(2*v-1)*u*44;
