@@ -1,8 +1,11 @@
 /* Снимаем одним листом настоящие позы, в том числе с разной стороны
    и без экземпляра SagaLord. FRAMES=1 AREAS=skadi npm test -- lord-poses */
 const cases={
-  surt:{look:'sgSurt',area:[386,252,190,228],
-    rows:[['swing'],['rush',0,-1],['cast'],['shot'],['leap'],['change'],['kneel'],['frost']]},
+  /* первые строки с полосой, дальше с огненным клинком, с обломком и с голыми руками */
+  surt:{look:'surtr',area:[248,224,120,164],
+    rows:[['chop'],['wrench',0,-1],['sweep'],['back',0,-1],['upper'],['drag'],['palm',0,-1],['forge'],['dip'],['ram',0,-1],['hop'],
+      ['cutA'],['cutB',0,-1],['cutC'],['wheel',0,-1],['crown'],['reap'],['fan',0,-1],['pyre'],['stub'],['relight',0,-1],
+      ['jab'],['hook',0,-1],['smash'],['kneel'],['change'],['hurt'],['sleep']]},
   mani:{look:'mani',area:[210,142,95,126],
     rows:[['cast'],['two',0,-1],['swing'],['three',0,-1],['path'],['drop'],['tide'],['cross'],['change'],['inherited']]},
   sol:{look:'sol',area:[210,142,95,126],
@@ -43,7 +46,7 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
     const f={x:665,y:ground(665),face,saga,t:0,action,aim,phase:j%2+1,eyes:[],ox:0,oy:0,fade:1};
     Object.assign(V,{w,ex:f.x-(face>0?x:w-x),gy:y-f.y,eh:0,fx:0,fy:0,q:1});
     for(const [i,[state,u]] of moments.entries()){
-      const still=['kneel','taste','change','cross','sneeze','scald','trip','stuck','turn'].includes(action);
+      const still=['kneel','hurt','sleep','taste','change','cross','sneeze','scald','trip','stuck','turn'].includes(action);
       f.state=still?action:state; f.anim=still?i/moments.length:u;
       f.dur=action==='trip'||action==='stuck'?2.4:.74; f.t=f.dur*f.anim; f.pinned=1;
       if(saga==='siege'&&action==='kneel'){
@@ -57,9 +60,9 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         if(f.action==='cast'||f.action==='shot')f.spell=(saga==='sol')!==!!f.inheritedCast?'fire':'ice';
         if(action==='cross'){f.crossLeft=1-f.anim;f.vx=240;}
       }
-      if(saga==='surt'&&action==='frost'){
-        f.state='move';
-        f.rimeUntil=G.ft+[.17,.43,.73,.61,.41,.26,0][i];
+      if(saga==='surt'){
+        const fire=j>10&&j<24,fists=j>20&&j<24;
+        Object.assign(f,{temp:j<11?i/6:0,phase:fire?2:1,snapped:fire,brand:fire?1:0,flame:action==='stub'||fists?0:1,barehand:fists});
       }
       f.warning=f.state==='wind'?{t:.12}:null;
       /* Переход через несколько кадров движения. */
@@ -86,16 +89,10 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         if(point&&Math.hypot((X-f.x)*face-point[0],Y-f.y-point[1])>.72)
           throw Error('Блик сошёл с оружия '+saga+' '+action);
       }
-      if(saga==='surt'){
-        if(i===4){
-          if(['swing','rush','leap'].includes(action))check('Дальность огненного меча Сурта',
-            Math.abs(bones.tip[0]-(action==='leap'?140:124))<2&&bones.tip[1]>-38&&bones.tip[1]<-3);
-          if(action==='shot')check('Огонь от кулака Сурта',
-            Math.hypot(bones.hand2[0]-16,bones.hand2[1]+7)<.21);
-        }
-        if(action==='frost'&&(i===2||i===6))
-          check('Лёд на Сурте '+(i===2?'схватился':'растаял'),bones.rime===(i===2?1:0));
-      }
+      /* досягаемость каждого удара меряет forge-strikes; здесь клинок не уходит под плиты, а кулаки не проваливаются */
+      if(saga==='surt'&&i>=3&&i<6&&!pose.bare&&!['dip','pyre','forge'].includes(action)&&bones.tip[1]>7)
+        throw Error('Клинок Сурта под полом · '+action+' '+rn(bones.tip[1]));
+      if(saga==='surt'&&bones.hand[1]>7)throw Error('Рука Сурта под полом · '+action+' '+rn(bones.hand[1]));
       if(i===4&&f.spell==='fire')check('Дуга огня от гарды '+saga,
         Math.hypot(bones.hand[0]+6*Math.cos(bones.angle)-24,bones.hand[1]+6*Math.sin(bones.angle)+20)<.45);
       if(i===4&&f.spell==='ice')check('Ладонь касается пола '+saga,
@@ -148,13 +145,6 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         if(i===4)check('Стрела сошла с тетивы',!pose.arrow);
       }
       grid.drawImage(cv,0,0,w,h,i*w,j*h,w,h);
-      if(saga==='surt'&&action==='leap'&&i===1){
-        V.gy=112-f.y;sagaLordArt(f);V.gy=y-f.y;
-        const [x0,y0]=bones.hand,a=bones.angle;
-        const dx=(f.warning.x-f.x)*face-x0,dy=f.warning.y-f.y-y0;
-        check('На низком экране блик виден на клинке Сурта',f.warning.y-f.y+112>=10&&
-          Math.abs(dx*Math.sin(a)-dy*Math.cos(a))<.5);
-      }
       n++;
     }
   }

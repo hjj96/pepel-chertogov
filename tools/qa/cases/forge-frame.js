@@ -1,56 +1,32 @@
-/* Лезвие в вершине прыжка, удар до земли и обе стороны у Горнила. */
+/* В прыжке, на замахе и под струёй лавы глаза, волосы и клинок Сурта остаются в кадре, в обе стороны. */
 G.taken.jump=G.taken.parry=G.taken['guide-forge']=1;
-G.fires.fill(true);G.lv={hp:7,st:5,str:4};
-await testPlace("forge",2922);G.roam=true;P.inv=0;G.god=false;
+G.fires.fill(true);G.lv={hp:9,st:5,str:8};
+await testPlace("forge",2922);G.roam=true;
 const s=northR(),f=G.foes.find(v=>v.saga==='surt');
-G.foes=[f];BAG.arms.push('winter','moon');P.st=maxSt();P.hp=P.chip=maxHp();
+G.foes=[f];BAG.arms.push('winter');
 use('Войти');check('арена',waitFor(()=>G.inBoss&&P.state==='move'&&f.state==='move',290));
 wield('winter');
-const draw=g.drawImage,paint=Actor.prototype.paint;
-let a,head,tip,crown,dimmest=1,last=1,fade=0;
-Actor.prototype.paint=function(o,...args){
- const z=paint.call(this,o,...args);if(this.boss)a=this;return z;
-};
+const draw=g.drawImage;let head,tip,crown,dark=1;
 g.drawImage=function(src,x,y,...args){
- if(src===HS.cv&&!args.length){
-   dimmest=Math.min(dimmest,g.globalAlpha);
-   fade=Math.max(fade,Math.abs(g.globalAlpha-last));last=g.globalAlpha;
- }
+ const a=sagaLordArt.rig(f)?.a;
+ if(src===HS.cv&&!args.length)dark=Math.min(dark,g.globalAlpha);
  if(a&&src===a.cv){
-  const m=g.getTransform();
-  const Y=q=>(m.b*(x+q[0])+m.d*(y+q[1])+m.f)/V.q;
-  head=Y(a.head);tip=Y(a.tip);
-  // Глаза могут быть в кадре даже при срезанных рогах. Читаем
-  // верхний ряд силуэта до проекции в окно, включая кромку огня.
-  const at=a.buf.d.findIndex(c=>c!==0);
-  crown=at<0?NaN:Y([at%a.buf.w,Math.floor(at/a.buf.w)]);
+  const m=g.getTransform(),Y=q=>(m.b*(x+q[0])+m.d*(y+q[1])+m.f)/V.q;
+  head=Y(a.head);tip=a.tip?Y(a.tip):99;
+  const at=a.buf.d.findIndex(c=>c!==0);crown=at<0?99:Y([at%a.buf.w,Math.floor(at/a.buf.w)]);
  }
  return draw.call(this,src,x,y,...args);
 };
-for(const face of [-1,1]){
-  const x=face<0?3331:3198;
-  f.begin('recover',12);s.bolts=[];s.marks=[];
-  Object.assign(f,{x,y:ground(x),face,phase:face<0?1:2,beat:NORTH_ORDER.surt.indexOf('leap')});
-  hereAt(x+face*200);P.face=-face;testStep(56);P.inv=0;P.hp=P.chip=maxHp();
-  f.pick();
-  check('Готовит прыжок',waitFor(()=>f.state==='wind'&&f.anim>.77));
-  testShot('forge-ready-'+face);
-  check('Кромка клинка видна при замахе',V.h<160||tip>=-2);
-  check('Отрыв от настила',waitFor(()=>f.state==='attack'));
-  let lowHead=Infinity,lowTip=Infinity,top=Infinity;
-  for(let i=0;i<20&&f.anim<.295;i++){
-    testStep();head=tip=crown=undefined;drawFrame(1/60);
-    top=Math.min(top,crown);
-    lowHead=Math.min(lowHead,head);lowTip=Math.min(lowTip,tip);
-    if(i===5||i===8)__save(cv,'forge-rise-'+face+'-'+i);
-  }
-  check('Глаза и клинок Сурта в кадре',V.h<160||lowHead>17&&lowTip>-3);
-  check('Верх силуэта при прыжке '+face,V.h<160||top>=-1);
-  const blade=f.x+face*(a.tip[0]-a.rx);
-  check('Удар у метки',P.hp<maxHp()&&Math.abs(f.y-ground(f.x))<.1&&
-    Math.abs(f.lastStamp-blade)<2&&Math.abs(blade-f.x-139*face)<2);
+const tight=V.h<160;
+for(const face of [-1,1])for(const [key,two,far] of [['chop',0,70],['wrench',0,70],['hop',0,40],['dip',0,150],['cutC',1,80],['wheel',1,170],['crown',1,120],['relight',1,90]]){
+  const x=face<0?3331:3198;duelClear();
+  Object.assign(f,{x,y:ground(x),face,phase:two?2:1,snapped:!!two,flame:two&&key!=='relight'?1:0,brand:two&&key!=='relight'?1:0,barehand:false,temp:.3,rimeUntil:0,poise:f.poiseMax,lift:0,outAt:f.duelT});
+  f.begin('recover',2);hereAt(x+face*far);P.face=-face;P.inv=99;testStep(50);f.begin('move',1);
+  duelGo(f,key);f.surge=9;let eyes=999,blade=999,hair=999,left=false;
+  for(let i=0;i<300;i++){testStep();if(i>8&&f.state==='move'){left=true;break;}head=tip=crown=undefined;drawFrame(1/60);if(head===undefined)continue;eyes=Math.min(eyes,head);blade=Math.min(blade,tip);hair=Math.min(hair,crown);if(hair===crown&&i%7===0)__save(cv,'forge-frame-'+key+face);}
+  check('приём окончен '+key,left);
+  check('глаза в кадре '+key+' '+face+' '+rn(eyes),tight||eyes>14);
+  check('клинок и волосы в кадре '+key+' '+face+' '+rn(blade)+' '+rn(hair),tight||blade>=-3&&hair>=-2);
 }
-check('Плавный просвет, здоровье читается',fade<.12&&dimmest>.38);
-if(V.h>=160&&V.h<=188&&V.w>=300&&V.w<=420)
-  check('Нет заслона у левого края',dimmest<.75);
-Actor.prototype.paint=paint;g.drawImage=draw;
+check('надписи боя просвечивают',dark>.3);
+g.drawImage=draw;

@@ -28,7 +28,7 @@ function slagAlive(X,Y,w,dt,SX,SY){
   shopAlive(s,X,Y,w);
   kilnAlive(s,X,Y,w);
   slagStreams(X,Y,w);
-  surtRider(s,X,Y);
+  surtStatue(X,Y);
   if(G.roam)for(const x of SMELT.racks){
     if(X(x)>-40&&X(x)<w+40&&BAG.arm!=='winter')slagGlyph(X(x),Y(ground(x))-36,false);
   }

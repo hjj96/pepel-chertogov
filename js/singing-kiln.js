@@ -147,7 +147,7 @@ function kilnWhistle(s,again=false){
   snd('slagPipes',KILN.x,.88);snd('hiss',SMELT.throat,.51);
   if(!again&&G.taken.slagCast&&!G.won.forge)later(2.35,()=>{
     if(northR()!==s)return;
-    northTell('Искра подал голос. Когда Сурт призовёт вторую корону, конёк придёт на помощь.',6);
+    northTell('Искра подал голос. Когда Сурт возьмётся за чистый огонь, конёк придёт на помощь.',6);
     snd('neigh',P.x,.55);
   });
 }

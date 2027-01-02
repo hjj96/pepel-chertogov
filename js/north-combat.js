@@ -152,7 +152,6 @@ function northMagicDraw(X,Y,w){
   for(const m of s.marks){
     const x=X(m.x),y=Y(m.y),r=m.r,u=clamp(m.t/m.delay,0,1),c=NORTH_COL[m.kind];
     if(x<-100||x>w+100)continue;
-    if(m.slag){surtMark(m,x,y);continue;}
     if(m.kind==='storm'&&s.id==='storm'){wireMark(m,X,Y);continue;}
     if(m.hail)huntHail(m,X,Y);
     if(!m.done){
@@ -192,7 +191,6 @@ function northMagicDraw(X,Y,w){
     if(b.ford&&b.kind==='rock'){
       northPixel(x-2,y-2,5,4,'#221b19');northPixel(x-1,y-2,3,3,'#9b8c74');northPixel(x,y-2,2,1,'#e1d3b1');continue;
     }
-    if(b.slag){surtTongue(b,x,y,d);continue;}
     if(b.hunt){passArrow(X,Y,b);continue;}
     if(b.towerShot){siegeArrow(X,Y,b);continue;}
     if(b.shuttle){silkGateShot(X,Y,b);continue;}

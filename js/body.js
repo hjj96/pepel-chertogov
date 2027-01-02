@@ -184,7 +184,7 @@ function laid(deg, y, len, hw, floor, low, hb = 2.5) {
 }
 /* клинок не протыкает пол: на низком развороте он виден короче, словно проносится перед ногами */
 function shortBlade(O, h, a, w, wk, X, Y, low) {
-  const s = Math.sin(a), room = Y + 1.5 + low(h[0] + Math.cos(a) * O.len * wk - X) - h[1] - Math.abs(Math.cos(a)) * (O.hw || 0) * wk; return s > .1 && s * O.len * wk * w > room ? clamp(room / (s * O.len * wk), .34, w) : w;
+  const s = Math.sin(a), room = Y + 1.5 + low(h[0] + Math.cos(a) * O.len * wk - X) - h[1] - Math.abs(Math.cos(a)) * (O.hw || 0) * wk; return s > .1 && s * O.len * wk * w > room ? clamp(room / (s * O.len * wk), O.least ?? .34, w) : w;
 }
 const flat = () => 0;
 /* суставы стоят в четвертях пикселя и никогда — ровно на границе: часть тела едет плавно, а толщина её не мигает */
@@ -272,7 +272,7 @@ function drawHuman(b, X, Y, p, L, sim) {
     else if (p.item) { const s = WEAPON[p.item]; if (s && s.b) spin(b, s.b, H2[0] + .5, H2[1] + .5, s.px, s.py, (p.ia || 0) * RAD); else if (s) b.blit(s, H2[0] - s.w / 2, H2[1] - s.h + 2); }
     else shieldAt(); wisps('chain');
   };
-  farArm(); if (two > .5) shieldAt(); if (behind) offhand();
+  farArm(); if (two > .5) shieldAt(); const hid = behind || p.wback && two > .5 && !rot; if (hid) offhand();
   /* оружие и бьющая рука: обычно поверх всего, в вихре — и за телом */
   let tip = null;
   const weapon = () => {
@@ -315,7 +315,7 @@ function drawHuman(b, X, Y, p, L, sim) {
   if (L.plume && sim && sim.plume) drawPlume(b, attach(sim.plume, crest), L.plume);
   wisps('mid'); b.blit(HT.b, gx, gy); const eyes = []; if ((p.lid ?? 1) >= .3) for (let i = 0; i < HT.eyes.length; i += 2) eyes.push(gx + HT.eyes[i], gy + HT.eyes[i + 1]); if (L.fx?.head) L.fx.head(b, onHead, p, ha); wisps('front');
   /* щит, оружие, ближняя рука */
-  if (!behind) offhand(); if (!p.wback) weapon(); wisps('over');
+  if (!hid) offhand(); if (!p.wback) weapon(); wisps('over');
   if (p.ring) halo(b, cx, cy + p.ring.y, p.ring, p.ring.c || L.weapon, false);
   /* глаз, закрытый рукой или щитом, не светит */
   for (let i = eyes.length - 2; i >= 0; i -= 2) if (!litEye(b.get(eyes[i], eyes[i + 1]))) eyes.splice(i, 2);

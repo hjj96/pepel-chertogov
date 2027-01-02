@@ -320,7 +320,7 @@ function landOn(f, a, h = a) {
   // После hurt щит уже может быть отброшен. При обходе кистенём
   // удар приходится в корпус даже сквозь поднятый щит.
   const braced = (a.heavy || a.breaks) && !a.over && f.face === -dir && f.guarding?.();
-  const nine = nineK() * luckK(), rune = a.art ? 1 : runeBlow(a), r = f.hurt({ arm: BAG.arm, dmg: Math.round((a.dmg * k * (surprise ? Math.max(MOD.surprise, arm().rear || 0) : rear) * rushK() + fire) * power() * nine * rune * elBreak(f, a)), poise: a.poise * k * rune * (MOD.ram > 0 && P.state === 'lunge' ? 1.5 : 1), dir, heavy: a.heavy || a.breaks, w, cut, thrust: a.thrust, crash: a.crash, fell: h.fell || nine > 2 || lungeRam(f), blade: !a.airy && !a.over && !a.art, over: a.over });
+  const nine = nineK() * luckK(), rune = a.art ? 1 : runeBlow(a), r = f.hurt({ arm: BAG.arm, dmg: Math.round((a.dmg * k * (surprise ? Math.max(MOD.surprise, arm().rear || 0) : rear) * rushK() + fire) * power() * nine * rune * elBreak(f, a)), poise: a.poise * k * rune * (MOD.ram > 0 && P.state === 'lunge' ? 1.5 : 1), dir, heavy: a.heavy || a.breaks, full: !!(a.heavy || a.art), w, cut, thrust: a.thrust, crash: a.crash, fell: h.fell || nine > 2 || lungeRam(f), blade: !a.airy && !a.over && !a.art, over: a.over });
   if (arm().northSteel && r !== 'hit' && r !== 'kill' && f.el?.ice?.crack) f.el.ice.crack = 0; /* щит принял удар, лёд уцелел */
   if (r === 'none') return r;
   // На один замах приходится одна отдача выносливости, даже если

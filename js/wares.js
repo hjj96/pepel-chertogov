@@ -104,9 +104,9 @@ const stepFires = dt => { for (const f of [fireBig, fireSm, fireMid, fireCold, f
 const FROST = [hex('#0d3a5a'), hex('#17648c'), hex('#2f9cc8'), hex('#7fd4ec'), hex('#c4f4fa'), hex('#f2ffff')], FROSTY = FROST.slice(1), CHILLF = '#6fc8ec', fireCold = new Fire(17, 24, 77, FROST), fireWee = new Fire(11, 15, 3, FROST), /* язычок одной свечи */ fireTip = new Fire(5, 9, 8, FROST), fireWide = new Fire(30, 31, 41, FROST);
 /* Огонь вдоль кромки: языки растут каждый в свой срок, тянутся вверх, отрываются и гаснут. top(x) — откуда они встают (y), k(x) — сила в этом месте */
 function flameBed(b, x0, x1, top, k, t, o = {}) {
-  const { pal = FROST, step = 6, h = 30, r = 6.4, seed = 5, under = 7, sway = .1 } = o, n = Math.ceil((x1 - x0) / step), F = b.fl && b.fl.length === b.d.length ? b.fl.fill(0) : b.fl = new Float32Array(b.d.length);
+  const { pal = FROST, step = 6, h = 30, r = 6.4, seed = 5, under = 7, sway = .1, i0 = 0 } = o, n = Math.ceil((x1 - x0) / step), F = b.fl && b.fl.length === b.d.length ? b.fl.fill(0) : b.fl = new Float32Array(b.d.length);
   for (let i = -1; i <= n; i++) for (let m = 0; m < 2; m++) {
-    const a = hash2(i, 7 + m, seed), c = hash2(i, 19 + m, seed), life = .62 + a * .5, q = (t / life + c + m * .5) % 1, turn = Math.floor(t / life + c + m * .5), j = hash2(i, turn, seed + m), x = x0 + (i + .5 + (j - .5) * .9) * step, e = k(x); if (e < .04) continue;
+    const a = hash2(i + i0, 7 + m, seed), c = hash2(i + i0, 19 + m, seed), life = .62 + a * .5, q = (t / life + c + m * .5) % 1, turn = Math.floor(t / life + c + m * .5), j = hash2(i + i0, turn, seed + m), x = x0 + (i + .5 + (j - .5) * .9) * step, e = k(x); if (e < .04) continue;
     const grow = q < .45 ? smooth(q / .45) : 1, fade = q > .62 ? (q - .62) / .38 : 0, L = h * e * (.42 + .58 * j * j + .16 * a) * grow, R = r * (.72 + .5 * c) * (.45 + .55 * e) * (1 - fade * .55), base = top(x), low = fade * L * .62, ph = j * TAU, lean = (j - .5) * .5;
     for (let v = low > 1 ? low | 0 : -under; v < L; v++) {
       const s = Math.max(0, v) / L, wide = fade && v < low + 4 ? Math.sqrt(clamp((v - low + 1) / 5, 0, 1)) : 1, rr = R * Math.pow(1 - s, .78) * wide, cx = x + v * lean + Math.sin(t * 7.5 - v * .24 + ph) * v * sway; if (rr < .4) continue; const y = Math.round(base - 1 - v), heat = (1.12 - s * .78) * (1 - fade * .45);

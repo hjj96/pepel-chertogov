@@ -237,7 +237,7 @@ function updProps(dt) {
 /* взмах героя: вызывается каждый кадр окна удара */
 function reap(a, h, seen) { const s = P.face * (h.side || 1), r = h.reach || a.reach, start = P.x - s * 8, end = P.x + s * r;
   const bound = arm().northSteel, x0 = bound ? bladeLimit(P.x, P.y, start) : start, x1 = bound ? bladeLimit(P.x, P.y, end) : end;
-  const n = smite(x0, x1, P.y - (a.airy ? 50 : 46), P.y + (a.airy ? 26 : 3), s, h.w || a.w || 1, seen); if (n) { freeze(a.heavy || a.big ? .045 : .026); shake(a.heavy ? 1.8 : 1); kick(s * 1.6, 0); buzz('tap'); } trim(bound ? (P.x + x0) * .5 : P.x - s * 4, x1, P.y - 26, P.y + 4, s); }
+  const n = smite(x0, x1, P.y - (a.airy ? 50 : 46), P.y + (a.airy ? 26 : 3), s, h.w || a.w || 1, seen, { full: !!(a.heavy || a.art) }); if (n) { freeze(a.heavy || a.big ? .045 : .026); shake(a.heavy ? 1.8 : 1); kick(s * 1.6, 0); buzz('tap'); } trim(bound ? (P.x + x0) * .5 : P.x - s * 4, x1, P.y - 26, P.y + 4, s); }
 
 /* ---------- обломки ---------- */
 /* на что ляжет кусок: ближайший снизу уступ, земля или дно провала */

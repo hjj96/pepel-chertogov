@@ -72,7 +72,7 @@ function drawSteed(b, X, Y, p, sim, o = {}) {
   const Z = [hoLeg(c, 'h2', true, true), hoLeg(c, 'f2', false, true)], S0 = at(-.4), root = [S0.x + S0.N[0] * 3 * k, S0.y + S0.N[1] * 3 * k]; hoTail(c, root);
   volHide(seFlat(HOBODY.map(q => { const S = at(q[0]); return { c: [S.x, S.y, -k], p: SEANG.map(a => S.p(a)) }; }), Y + 1), (i, j) => j > 5 ? HJ.w : j < 2 ? HJ.p : HJ.f, { open: true, tone: (i, j) => (hash2(i, j, 42) - .5) * .4 });
   Z.push(hoLeg(c, 'h1', true, false), hoLeg(c, 'f1', false, false)); hoHead(c); hoMane(c); volLight({ gap: 4 }); volPut(b);
-  const eyes = volEyes(b, c.eyes, 2.4 * k).slice(4, 6); if (c.lily) lilyDab(b, c.lily[0], c.lily[1], k); if (p.melt) meltInto(b, p.melt, Y, 74 * k);
+  const eyes = volEyes(b, c.eyes, 2.4 * k).slice(4, 6); if (c.lily && !o.plain) lilyDab(b, c.lily[0], c.lily[1], k); if (p.melt) meltInto(b, p.melt, Y, 74 * k);
   const crest = [1.98, 1.66, 1.34, 1.04].map(t => { const q = at(t).p(30 * RAD, 1.04); return [q[0], q[1]]; });
   return { eyes, head: [gx, gy], tip: c.pt(16, 1), root, crest, feet: Z, body: [(hx + cx) / 2, my], chest: [cx, cy], hip: [hx, hy], back: at(.5).p(0, 1) };
 }

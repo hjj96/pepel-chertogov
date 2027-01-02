@@ -1,45 +1,32 @@
-/* Совмещаем оружие и руку с отметкой, столбами и волной
-   в первый такт удара, с учётом перемещения по арене. */
+/* Каждый удар Сурта достаёт ровно туда, куда приходит остриё: в обе стороны, полосой, огнём и обломком.
+   Запас в семь клеток даёт тело рыцаря, расхождение с нарисованным клинком не больше десяти. */
 G.taken.jump=G.taken.parry=G.taken['guide-forge']=1;
-G.fires.fill(true);G.lv={hp:7,st:5,str:4};
-await testPlace("forge",2922);G.roam=true;P.inv=0;G.god=false;
+G.fires.fill(true);G.lv={hp:9,st:5,str:8};G.roam=true;
+await testPlace('forge',2922);
 const s=northR(),f=G.foes.find(v=>v.saga==='surt');
-G.foes=[f];BAG.arms.push('winter','moon');P.st=maxSt();P.hp=P.chip=maxHp();
-use('Войти');check('арена',waitFor(()=>G.inBoss&&P.state==='move'&&f.state==='move',290));
-wield('winter');
-const paint=Actor.prototype.paint;
-let a;
-Actor.prototype.paint=function(...args){
-  const z=paint.apply(this,args);
-  if(this.L.head==='sgSurt')a=this;
-  return z;
-};
-for(const face of [-1,1])for(const [action,d] of [
-  ['swing',102],['rush',165],['cast',180],['shot',190],['leap',195]
-]){
-  const id=action+'-'+face,x=3300-face*115;
-  f.begin('recover',12);s.bolts=[];s.marks=[];f.lastStamp=null;
-  Object.assign(f,{x,y:ground(x),face,lift:0,phase:face<0?1:2,
-    beat:NORTH_ORDER.surt.indexOf(action==='rush'?'swing':action)});
-  hereAt(x+face*d);P.face=-face;testStep(56);P.inv=0;P.hp=P.chip=maxHp();
-  f.pick();
-  check('Готовит '+id,f.action===action&&waitFor(()=>f.state==='wind'&&f.anim>.8,100));
-  testShot('forge-pre-'+id);
-  check('Удар '+id,waitFor(()=>f.state==='attack'&&f.hit,60));
-  a=null;testShot('forge-strike-'+id);
-  const X=a.tip[0]-a.rx,Y=a.tip[1]-a.ry,U=a.hand2[0]-a.rx,V0=a.hand2[1]-a.ry;
-  const dx=a.hand2[0]-a.hand[0],dy=a.hand2[1]-a.hand[1];
-  if(action==='cast'){
-    check('Открытая ладонь перед лицом '+id,U-a.head[0]+a.rx>30&&X<-30&&
-      s.marks.some(m=>m.src===f&&m.high));
-  }else if(action==='shot'){
-    check('Волна из кулака '+id,s.bolts.some(b=>b.src===f&&b.slag&&
-      Math.abs(b.x-b.vx*b.age-f.x-face*U)<.5&&Math.abs(b.y-f.y-V0)<=1));
-  }else{
-    check('Остриё над меткой '+id,Math.abs(X-(f.lastStamp-f.x)*face)<.5&&
-      Math.abs(Y+(action==='rush'?20:4))<1&&s.marks.some(m=>m.src===f&&m.slag&&m.x===f.lastStamp));
-    if(action==='leap')check('Двуручный хват '+id,Math.abs(dx*Math.cos(a.wa)+dy*Math.sin(a.wa)+17)<.5&&
-      Math.abs(dx*Math.sin(a.wa)-dy*Math.cos(a.wa))<.5);
+G.foes=[f];BAG.arms.push('winter');use('Войти');
+check('Горнило',waitFor(()=>G.inBoss&&P.state==='move'&&f.state==='move',290));
+const M=DUEL.surt.moves,FIRE=['cutA','cutB','cutC','reap','fan'],FIST=['jab','hook','smash'];
+/* удар показываем на месте, рыцарь далеко: меряем дальнюю точку клинка за время касания */
+function measure(k,face){
+  const fire=FIRE.includes(k),fist=FIST.includes(k),two=fire||fist||k==='stub';
+  duelClear();Object.assign(f,{x:3260,y:ground(3260),face,phase:two?2:1,snapped:two,flame:fire?1:0,brand:fire?1:0,barehand:fist,hallT:99,temp:.3,rimeUntil:0,poise:f.poiseMax,lift:0,outAt:f.duelT});
+  f.begin('recover',.5);hereAt(3260+face*230);P.inv=99;testStep(20);f.begin('move',1);duelGo(f,k);f.surge=9;f.wait=f.wait0=0;
+  let far=-99,low=-99;
+  for(let i=0;i<220;i++){
+    testStep();if(f.state==='recover'||f.state==='move')break;if(f.state!=='attack')continue;
+    drawFrame(1/60);const r=sagaLordArt.rig(f),a=r?.a;if(!a)continue;
+    /* голые руки: меряем дальний кулак */
+    if(FIST.includes(k)){far=Math.max(far,r.hand[0]+4,r.off[0]+4);low=Math.max(low,r.hand[1],r.off[1]);continue;}
+    if(!a.tip)continue;
+    far=Math.max(far,a.tip[0]-a.ox);low=Math.max(low,a.tip[1]-a.oy);
   }
+  return [far,low];
 }
-Actor.prototype.paint=paint;
+const list=['chop','wrench','sweep','back','upper','cutA','cutB','cutC','reap','fan','stub',...FIST],seen=list.map(k=>[k,measure(k,1),measure(k,-1),M[k].hi+7]);
+for(const [k,r,l,hi] of seen)console.log(k,r.map(v=>v.toFixed(1)).join(' '),'касание до',hi);
+for(const [k,r,l,hi] of seen){
+  check('остриё и касание: '+k,Math.abs(r[0]-hi)<=10);
+  check('в обе стороны одинаково: '+k,Math.abs(r[0]-l[0])<1.5);
+  check('клинок не под полом: '+k,r[1]<=7);
+}

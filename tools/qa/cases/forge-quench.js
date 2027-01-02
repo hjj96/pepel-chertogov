@@ -1,35 +1,40 @@
-/* Уходящий в пол холод возвращается к раскрытой ладони Сурта.
-   Повторяем издали и в пределах досягаемости самой волны. */
+/* Холод в руках кузнеца. Два погашенных столба одной короны сковывают ему ладонь, одного мало.
+   Раскрытую ладонь нельзя бить простым ударом: он ловит клинок и бьёт лбом. Заряженный удар её морозит. */
 G.taken.jump=G.taken.parry=G.taken['guide-forge']=1;
-G.roam=true;G.god=false;await testPlace('forge',2922);
+G.fires.fill(true);G.lv={hp:9,st:5,str:8};G.roam=true;G.god=false;
+await testPlace('forge',2922);
 const s=northR(),f=G.foes.find(v=>v.saga==='surt');
 G.foes=[f];BAG.arms.push('winter');use('Войти');
 check('Горнило',waitFor(()=>G.inBoss&&P.state==='move'&&f.state==='move',290));
 wield('winter');
-for(const [face,dist] of [[-1,304],[1,304],[-1,174]]){
-  I.clear();s.marks=[];s.bolts=[];
-  f.begin('recover',10);
-  const x=3300-face*130;
-  Object.assign(f,{x,y:ground(x),face,phase:face<0?1:2,beat:2});
-  hereAt(x+face*dist);P.face=-face;P.st=maxSt();P.inv=0;
-  const hp=f.hp,prev=f.quenchedAt;
-  f.pick();
-  check('Жерла не закрыть щитом',f.action==='cast'&&f.unblock);
-  testStep(15);I.press('heavy');
-  check('Заряд к началу извержения',waitFor(()=>s.marks.length>0,100)&&P.charge>.54);
-  I.release('heavy');
-  const row=s.marks.slice();
-  check('Одного жерла мало',waitFor(()=>row.some(m=>m.cold),35)&&f.quenchedAt===prev);
-  check('Второе жерло сковало руку',waitFor(()=>f.quenchedAt!==prev,25)&&
-    row.filter(m=>m.cold).length===2&&f.state==='hurt');
-  const at=f.quenchedAt;
-  for(const [i,n] of [8,10,14,15].entries()){
-    testStep(n);testShot('forge-quench-'+(dist<200?'near':face)+'-'+i);
-  }
-  check('Один рывок',f.state==='hurt'&&f.quenchedAt===at);
-  check('Урон только в пределах волны',dist<200?f.hp<hp:f.hp===hp);
-  check('Остальные жерла не погасли',row.some(m=>!m.safe)&&waitFor(()=>row.every(m=>m.done),86));
-  check('Снова в бою',waitFor(()=>f.state==='move'||f.state==='wind',46));
-  f.beat=4;f.pick();
-  check('Вал огня не закрыть щитом',f.action==='shot'&&f.unblock);
+const place=(x,face,d,hot)=>{I.clear();duelClear();pSet('move');Object.assign(f,{x,y:ground(x),face,phase:hot?2:1,snapped:hot,flame:hot?1:0,brand:hot?1:0,barehand:false,temp:.4});f.begin('move',1);hereAt(x+face*d);P.face=-face;P.st=maxSt();P.hp=P.chip=maxHp();P.inv=0;f.wait=f.wait0=0;};
+const vents=()=>s.things.filter(q=>q.tag==='vent');
+for(const face of [-1,1]){
+  place(3300-face*130,face,150,true);duelGo(f,'crown');f.surge=9;
+  check('Корону не закрыть щитом',DUEL.surt.moves.crown.unblock);
+  check('Семь столбов',waitFor(()=>vents().length>=5,150));
+  const row=vents();
+  check('Столбы не сдвоены',row.every((q,i)=>!i||Math.abs(q.x-row[i-1].x)>=60));
+  P.inv=9;
+  const near=row.slice().sort((a,b)=>Math.abs(a.x-P.x)-Math.abs(b.x-P.x));
+  near[0].cool(near[0],near[0].x,1);testStep(2);
+  check('Одного столба мало',f.ache!=='palm');
+  near[1].cool(near[1],near[1].x,1);testStep(2);
+  check('Второй сковал руку',f.state==='hurt'&&f.ache==='palm');
+  testStep(20);testShot('forge-quench-'+face);
+  check('Снова в бою',waitFor(()=>f.state==='move'||f.state==='wind',160));
 }
+/* ладонь ловит */
+place(3300,-1,46,false);duelGo(f,'palm');f.surge=9;
+check('Ладонь открыта',waitFor(()=>f.state==='attack',60));
+const was=P.hp;press('light');
+check('Поймал клинок',waitFor(()=>f.state==='caught',60)&&P.state==='rebuff');
+testStep(14);testShot('forge-caught');
+check('Держит',P.state==='rebuff'&&Math.abs(Math.abs(P.x-f.x)-27)<9);
+check('Ударил лбом',waitFor(()=>P.hp<was,60));
+/* ладонь мёрзнет */
+place(3300,-1,52,false);P.inv=9;I.press('heavy');check('Заряд',waitFor(()=>P.charge>.56,90));
+duelGo(f,'palm');f.surge=9;check('Ладонь снова открыта',waitFor(()=>f.state==='attack',60));
+const hp=f.hp;I.release('heavy');
+check('Заряженный удар прихватил ладонь',waitFor(()=>f.state==='hurt'&&f.ache==='palm',60)&&f.hp<hp);
+testStep(16);testShot('forge-palm-ice');

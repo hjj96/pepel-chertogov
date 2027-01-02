@@ -475,84 +475,17 @@ function shopTalk(s,line){
   const q=[el('h2','','Диса'),sagaNode('north-summary','Литейщица · Ученица Брокка'),sagaNode('',msg)];
   if(!T.slagCast)q.push(sagaBtn('Что за конь на форме?',()=>shopTalk(s,'Игрушка. Хозяин велел переплавить на заклёпки. Одно перо только осталось на старой наковальне у Кромки льда. Дождись, пока молот выбьет искры, и закали его Клыком.')));
   q.push(sagaBtn('Песня горна',()=>shopTalk(s,'За следующим разломом торчат три трубки. Отведи заслонку Зимним клыком. Прежде по их свисту Брокк звал меня ужинать.')));
-  q.push(sagaBtn('Сурт',()=>shopTalk(s,T.slagCast&&voice?'Когда у великана вспыхнет вторая корона, Искра собьёт его с ног. Бей, пока он на колене.':
-    'Рассмотри его грудь. От морозной волны там надолго остаётся иней. Даже исполину нужно время, чтобы отогреться. Обычная сталь его не берёт.')));
+  q.push(sagaBtn('Сурт',()=>shopTalk(s,T.slagCast&&voice?'Когда полоса у него расколется и он возьмётся за чистый огонь, Искра собьёт его с ног. Бей, пока он на колене.':
+    'Ростом он не выше тебя, а сталь его не берёт, только Клык. Смотри на полосу. Раскалится добела, отбей её щитом или пусти морозную волну: треснет, и он встанет как вкопанный. А раскрытую ладонь мечом не трогай.')));
   q.push(sagaBtn('Как перейти каналы?',()=>shopTalk(s,'Даже если помост уже поплыл, есть время его закалить. Зажми сильный удар и дождись звона. Если пролёт упадёт в реку, наморозь поверху лёд и беги.')));
   q.push(sagaBtn('Проститься',sagaClose));sagaOpen('north-vow',q,'play');
 }
-/* Маленький конь Дисы. Один скелет с белым конём Топей,
-   но латунная обшивка, медные перья на штифтах и хвост из проволоки.
-   Литейная модель и помощник в бою строятся в разном разрешении. */
-function shopHorse(fr,run,large,winged){
-  const k=large?.94:.43,n=large?182:90,v=large?126:62;
-  const buf=new Buf(n,v),body=new Buf(n,v),x=n>>1,y=v-4,ph=fr*TAU/14;
-  const p=wpose({...H_STAND,hd:run?22:47,ear:.67,lid:1});
-  if(run)steedGait(p,ph,157);
-  else{p.hd+=Math.sin(ph)*5;p.na+=Math.sin(ph)*2.1;p.cy+=.6*Math.sin(ph);}
-  const q=drawSteed(body,x,y,p,null,{k});
-  const copper=SMELT.bronze,z=SMELT.frost;
-  body.map((c,a,b)=>{
-    const l=rn(((c&255)*.26+(c>>8&255)*.57+(c>>16&255)*.17)/33);
-    if(b>y-k*11)return z[clamp(l,0,6)];
-    const light=large&&l>3&&body.get(a,b-1)&&!body.get(a,b-3);
-    const edge=large&&l>2&&body.get(a+1,b)&&!body.get(a+3,b+1);
-    const band=large&&l>2&&((a+b+fr*6)%86<4);
-    return copper[clamp(l-1+Number(a<x&&l>5)+Number(light||edge)+Number(band),0,7)];
-  });
-  const [hip,h]=q.hip,[chest,r]=q.chest,[a,d]=q.head;
-  const feather=(foreground)=>{
-    const col=foreground?(winged?z:copper):SMELT.plate;
-    const px=chest-6*k,py=r-7*k;
-    const angle=(run?.58+.52*Math.cos(ph):.22+.12*Math.sin(ph))+(foreground?0:.18);
-    for(let i=0;i<6;i++){
-      const len=(46-i*4)*k,t=angle-i*.14;
-      const ex=px-len*Math.cos(t),ey=py-len*Math.sin(t);
-      const ox=px-16*k*Math.cos(angle-.34*i*.21),oy=py-16*k*Math.sin(angle+.24)+2*k*i;
-      if(!winged&&foreground&&i===0)continue;
-      buf.path([px,py,ox,oy,ex,ey],col[0],rn(7*k));
-      buf.path([px,py,ox,oy,ex,ey],col[foreground?4:2],rn(5*k));
-      buf.line(ox,oy-1,ex,ey-1,col[foreground?6:4],rn(1.7*k));
-      buf.line(ox,oy+1,ex,ey+1,col[foreground?3:2]);
-    }
-    buf.ellipse(px,py,8*k,8*k,copper[1]);buf.ellipse(px,py,6*k,6*k,copper[4]);
-    buf.ellipse(px,py,3*k,3*k,copper[2]);buf.set(px,py,copper[7]);
-  };
-  if(winged)feather(false);
-  for(let i=0;i<5;i++){
-    const dx=run?-36:-21,dy=run?6:21;
-    const t=Math.sin(ph+i*.34);
-    const ex=hip+(dx-i*1.6)*k,ey=h+(dy+5*t)*k;
-    const points=[hip-5*k,h-6*k,hip-15*k,h-(11-i)*k,hip-21*k,h-(8-i)*k,
-      lerp(hip-21*k,ex,.66)+t*k,h+(run?-3:13)*k,ex,ey];
-    buf.path(points,copper[1],rn(4*k));buf.path(points,copper[3+i%3],rn(2*k));
-    buf.set(ex,ey,copper[6]);
-  }
-  buf.blit(body,0,0);
-  if(large){
-    // Стёганая сбруя и шарнир. Дуга следует за плечом при выносе ноги.
-    const n=rn(chest),t=rn(r);
-    const strap=[n-6,t-9,n+1,t-6,n+8,t+2,n+9,t+8];
-    buf.path(strap,copper[1],5);buf.path(strap,copper[4],3);
-    buf.path([n-4,t-8,n,t-7,n+7,t,n+9,t+6],copper[6]);
-    for(const [dx,dy] of [[4,-2],[8,4]]){
-      const X=n+dx,Y=t+dy;
-      buf.ellipse(X,Y,2,2,copper[1]);buf.ellipse(X,Y,1,1,z[4]);buf.set(X,Y-1,z[7]);
-    }
-    const a=rn(hip+1),v=rn(h-8);
-    buf.line(a-6,v,a-1,v-3,copper[7]);buf.line(a-1,v-3,a+7,v-2,copper[6]);
-  }
-  feather(true);
-  buf.ellipse(hip,h,5*k,5*k,copper[2]);buf.ellipse(hip,h,3*k,3*k,copper[5]);
-  buf.ellipse(hip,h,1.3*k,1.3*k,copper[1]);
-  buf.ellipse(a+3*k,d-1*k,2.4*k,2.4*k,z[2]);buf.set(a+3*k,d-1*k,z[7]);
-  return buf.outline(rgb(27,17,26,202)).canvas();
-}
-function wheelHorse(x,y,t,run,large,face,winged){
-  const frames=W.north.ponies??=new Map(),i=Math.floor(t*(run?23:5))%14,key=i+14*(Number(run)+2*large+4*winged);
-  if(!frames.has(key))frames.set(key,shopHorse(i,run,large,winged));
-  const cv=frames.get(key);
-  g.save();g.translate(rn(x),rn(y));g.scale(face,1);g.drawImage(cv,-(cv.width>>1),-cv.height+4);
-  g.restore();
+/* Маленький конь Дисы: рисует его ash-crown.js, и здесь, и в бою с Суртом это один и тот же жеребёнок.
+   Пока перо не вставлено, в форме стоит бронзовая заготовка без огня. */
+const foundryFoal=(t,f,winged)=>foalArt({k:.43,t,ph:t*1.9*TAU,v:f.run?157:0,beat:t*2.6*TAU,fold:f.fold,wings:true,raw:!winged,fire:winged?f.run?1-.3*f.fold:1:0});
+function wheelHorse(x,y,t,f,winged){
+  const q=foundryFoal(t,f,winged);
+  g.save();g.translate(rn(x),rn(y));g.scale(f.face,1);g.drawImage(q.cv,-q.ox,-q.oy);g.restore();
 }
 // Копыта проходят над коньком литейной. Сначала Искра набирает
 // высоту со стороны кратера, разворачивается, пикирует у фонаря,
@@ -560,7 +493,9 @@ function wheelHorse(x,y,t,run,large,face,winged){
 function shopFlight(u){
   const x=SMELT.drum,y=-SMELT.loft-SMELT.stand;
   const t=u-.55,run=t>0&&t<4.3;
-  if(!run)return {x,y,face:1,run};
+  if(!run)return {x,y,face:1,run,fold:1};
+  // Крылья раскрываются на взлёте и складываются над самыми полозинами.
+  const fold=1-smooth(Math.min(t/.24,(4.3-t)/.34));
   const curve=(a,b,c,d,p)=>{
     const q=1-p;
     return a*q*q*q+3*b*q*q*p+3*c*q*p*p+d*p*p*p;
@@ -570,15 +505,15 @@ function shopFlight(u){
     // На самом низком экране Искра проходит ближе к крыше.
     // Высота плавно меняется только над верхним ярусом. При взлёте
     // и посадке копыта снова точно на направляющих.
-    const z=curve(y1,y2,y3,y4,p),d=Math.max(0,-z-220),k=clamp((170-V.h)/10,0,1);
-    return {x:rn(curve(x1,x2,x3,x4,p)),y:rn(z+k*d*d/(4+d)),face,run};
+    const z=curve(y1,y2,y3,y4,p),d=Math.max(0,-z-227),k=clamp((170-V.h)/10,0,1);
+    return {x:rn(curve(x1,x2,x3,x4,p)),y:rn(z+k*d*d/(4+d)),face,run,fold};
   };
-  if(t<.54)return arc(0,.54,x,y,x+13,y-10,1709,-187,1709,-206,1);
-  if(t<1.53)return arc(.54,1.53,1709,-206,1709,-242,1628,-230,1572,-229,-1);
-  if(t<2.35)return arc(1.53,2.35,1572,-229,1526,-228,1483,-194,1483,-208,-1);
-  if(t<3.19)return arc(2.35,3.19,1483,-208,1483,-223,1527,-235,1578,-232,1);
-  if(t<4.01)return arc(3.19,4.01,1578,-232,1628,-229,1668,-210,1668,-188,1);
-  return arc(4.01,4.3,1668,-188,1668,-180,x+2,y-6,x,y,1);
+  if(t<.54)return arc(0,.54,x,y,x+17,y-8,1719,-187,1719,-206,1);
+  if(t<1.53)return arc(.54,1.53,1719,-206,1719,-244,1628,-238,1572,-238,-1);
+  if(t<2.35)return arc(1.53,2.35,1572,-238,1526,-238,1483,-202,1483,-208,-1);
+  if(t<3.19)return arc(2.35,3.19,1483,-208,1483,-226,1527,-239,1578,-238,1);
+  if(t<4.01)return arc(3.19,4.01,1578,-238,1628,-236,1679,-214,1679,-188,1);
+  return arc(4.01,4.3,1679,-188,1680,-170,x+12,y-7,x,y,1);
 }
 function shopFoal(s,X,Y){
   const u=5.1-s.castTime,f=shopFlight(u),x=X(f.x),y=Y(f.y),T=G.taken;
@@ -602,7 +537,8 @@ function shopFoal(s,X,Y){
     }
     g.restore();
   }
-  wheelHorse(x,y,G.ft,f.run,false,f.face,!!T.slagCast);
+  wheelHorse(x,y,G.ft,f,!!T.slagCast);
+  if(T.slagCast)addLight(f.x,f.y-14,46,'#8fd8f0',.6,.2);
   if(!T.slagCast&&T.slagSeed){
     const c=rn(Math.cos(G.ft*3)*2.7);
     northPixel(x-14,y-28+c,7,1,'#e3fcff');northPixel(x-11,y-31+c,1,7,'#e3fcff');

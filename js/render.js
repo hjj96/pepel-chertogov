@@ -269,9 +269,12 @@ function promptBox(x, y, w, k, s) {
 }
 /* подсказка про прыжок */
 function drawTip(X, Y) {
-  const q = G.tip; if (!q || G.lesson || G.banner || G.mode !== 'play' || G.inBoss && !q.s) return; const s = q.s || (V.touch ? 'Джойстик вверх — прыжок' : (I.pad ? 'A' : 'W') + ' — прыжок'), sub = q.s ? q.sub : 'можно забраться наверх', T = q.dur || 7, x = clamp(X(P.x), 74, V.w - 74), y = Math.max(74, Y(P.y) - 112), w = Math.max(textWidth(s), textWidth(sub)) + 20 >> 1 << 1, up = PX(Math.abs(Math.sin(G.t * 4)) * 3);
-  g.globalAlpha = clamp(Math.min(q.t * 4, (T - q.t) * 3), 0, 1); plaque(x - w / 2, y, w, 33, 'bronze'); drawText(g, s, x, y + 4, hex('#ffd975'), .5); drawText(g, sub, x, y + 17, CREAM, .5);
-  g.fillStyle = '#ffd975'; if (!q.s) for (let i = 0; i < 5; i++) g.fillRect(x - i, y + 38 - up + i, i * 2 + 1, 1); g.globalAlpha = 1;
+  const q = G.tip; if (!q || G.lesson || G.banner || G.mode !== 'play' || G.inBoss && !q.s) return; const s = q.s || (V.touch ? 'Джойстик вверх — прыжок' : (I.pad ? 'A' : 'W') + ' — прыжок'), sub = q.s ? q.sub || '' : 'можно забраться наверх', T = q.dur || 7;
+  /* длинная подсказка переносится ровными строками и целиком стоит на экране */
+  if (q.key !== s + sub + V.w) { const max = Math.min(V.w - 32, 236), even = t => { let L = wrapText(t, max), m = max; while (m > 40) { const N = wrapText(t, m -= 6); if (N.length > L.length || N.some(l => textWidth(l) > max)) break; L = N; } return L; }; q.key = s + sub + V.w; q.top = even(s); q.low = even(sub); q.wide = Math.max(...q.top.concat(q.low).map(textWidth)) + 20 >> 1 << 1; }
+  const w = q.wide, n = q.top.length, h = 9 + 12 * (n + q.low.length), x = rn(clamp(X(P.x), w / 2 + 5, V.w - w / 2 - 5)), y = Math.max(74, Y(P.y) - 79 - h), up = PX(Math.abs(Math.sin(G.t * 4)) * 3);
+  g.globalAlpha = clamp(Math.min(q.t * 4, (T - q.t) * 3), 0, 1); plaque(x - w / 2, y, w, h, 'bronze'); q.top.forEach((l, i) => drawText(g, l, x, y + 4 + i * 12, hex('#ffd975'), .5)); q.low.forEach((l, i) => drawText(g, l, x, y + 5 + (n + i) * 12, CREAM, .5));
+  g.fillStyle = '#ffd975'; if (!q.s) for (let i = 0; i < 5; i++) g.fillRect(x - i, y + h + 5 - up + i, i * 2 + 1, 1); g.globalAlpha = 1;
 }
 /* вспышка касания: лучи по ходу клинка и тонкий разрез */
 const BALL = new Buf(76, 64), ballCv = document.createElement('canvas'), BC = ramp('#2a1712 #7a2410 #d2491a #ff9433 #ffd36a #fffbe0');

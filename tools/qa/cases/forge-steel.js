@@ -1,75 +1,34 @@
-/* Сверяем нарисованную полосу металла с осью удара, а не только
-   две расчётные точки. Проверяем и короткую проекцию в полёте. */
-const paint=Actor.prototype.paint,view={...V},cam=G.cam.h,{cos,sin,PI}=Math;
-let a;
-Actor.prototype.paint=function(...args){
-  const res=paint.apply(this,args);
-  if(this.L.head==='sgSurt')a=this;
-  return res;
-};
-g.save();g.resetTransform();G.cam.h=0;
-try{
-  for(const [w,h,base,face] of [[440,240,200,-1],[360,160,132,1]]){
-    const x=665,y=ground(x),left=face===1?80:340;
-    Object.assign(V,{w,h,ex:x-left,gy:base-y,eh:0,fx:0,fy:0,q:1});
-    for(const action of ['leap','rush','swing','cast','shot']){
-      const f={x,y,face,saga:'surt',t:0,action,aim:0,phase:face===1?2:1,eyes:[],fade:1};
-      const ranged=action==='cast'||action==='shot';
-      let minSteel=Infinity;
-      for(const [state,u] of [['move',0],['wind',.62],['wind',.94],['attack',.085],
-        ['attack',.15],['attack',.21],['attack',.3],['recover',.45]]){
-        const id=[action,h,state,u].join(' ');
-        f.state=state; f.anim=u; f.t=.74*u;
-        f.lift=action==='leap'&&state==='attack'?-59*sin(PI*Math.min(1,u/.3)):0;
-        f.y=y+f.lift;
-        f.warning=state==='wind'?{t:.12}:null;
-        // Даём завершиться переходу из предыдущего движения.
-        for(let i=0;i<3;i++){
-          G.t+=.06;G.ft+=.06;
-          sagaLordArt(f);
-        }
-        const [X,Y]=a.hand,c=cos(a.wa),s=sin(a.wa);
-        const size=Math.hypot(a.tip[0]-X,a.tip[1]-Y);
-        const full=state==='move'||state==='attack'&&u===.3&&!ranged;
-        if(!Number.isFinite(size)||full&&size<106)
-          throw Error('Короткий клинок '+id);
-        /* Светлая заточка должна быть отделена тёмной гранью от
-           светящегося дола. У самых рун дол местами перекрыт. */
-        let steel=0;
-        for(let i=24;i<size-3;i++){
-          let dark=false,light=false,solid=false;
-          for(let v=-9;v<=9;v++){
-            const t=a.buf.get(rn(X+i*c-v*s),rn(Y+i*s+v*c));
-            if(!t||t===EDGE)continue;
-            if(Math.abs(v)<=2)solid=true;
-            const r=t&255,b=t>>16&255;
-            if(r<99&&b<119)dark=true;
-            if(r>133&&b>132)light=true;
-          }
-          if(!solid)throw Error('Разрыв лезвия '+id+' '+i);
-          if(light&&dark)steel++;
-        }
-        if(full)minSteel=Math.min(minSteel,steel/(size-27));
-        if(action==='leap'&&(state==='wind'||state==='attack')){
-          const hx=a.hand2[0]-X,hy=a.hand2[1]-Y;
-          if(Math.abs(hx*c+hy*s+17)>.5||Math.abs(hx*s-hy*c)>.5)
-            throw Error('Вторая ладонь сошла с рукояти '+id+' '+[hx*c+hy*s,hx*s-hy*c]);
-          if(!a.eyes.length)throw Error('Глаза за клинком '+id);
-          if(f.warning){
-            const dx=(f.warning.x-x)*face-X+a.rx,dy=f.warning.y-f.y-Y+a.ry;
-            if(Math.abs(dx*s-dy*c)>.5||dx*c+dy*s<22||
-               f.warning.y-y+base<(h===160?38:23))
-              throw Error('Блик ушёл с лезвия под шкалу '+id+' '+[dx*s-dy*c,dx*c+dy*s,f.warning.y-y+base]);
-          }
-        }
-        if(state==='attack'){
-          if(!!a.lastP.smear===ranged)throw Error('Лишний или пропавший след '+id);
-          const [sx,sy,angle,,scale]=a.arc.at(-1),d=WEAPON.sgFlame.len*scale;
-          if(!(Math.hypot(sx+d*cos(angle)-a.wx(a.tip[0]),sy+d*sin(angle)-a.wy(a.tip[1]))<.1))
-            throw Error('След разошёлся с остриём '+id);
-        }
-      }
-      check('Кромка и траектория · '+action+' · '+w+'×'+h,minSteel>.62);
-    }
-  }
-}finally{Actor.prototype.paint=paint;Object.assign(V,view);G.cam.h=cam;g.restore();}
+/* Жар полосы. Удары о плиты её греют, белая раскалывает пол; отбитая белая сталь и морозная волна её закаляют.
+   Огненный клинок гаснет от парирования и от волны, прикурить от бороды можно помешать один раз. */
+G.taken.jump=G.taken.parry=G.taken['guide-forge']=1;
+G.fires.fill(true);G.lv={hp:9,st:5,str:8};G.roam=true;G.god=false;
+await testPlace('forge',2922);
+const s=northR(),f=G.foes.find(v=>v.saga==='surt');
+G.foes=[f];BAG.arms.push('winter');use('Войти');
+check('Горнило',waitFor(()=>G.inBoss&&P.state==='move'&&f.state==='move',290));wield('winter');
+const place=(d,temp,hot)=>{I.clear();duelClear();pSet('move');Object.assign(f,{x:3330,y:ground(3330),face:-1,phase:hot?2:1,snapped:!!hot,flame:hot?1:0,brand:hot?1:0,barehand:false,temp,rimeUntil:0,poise:f.poiseMax,steadfast:false});f.begin('move',1);hereAt(3330-d);P.face=1;P.st=maxSt();P.hp=P.chip=maxHp();P.inv=0;f.cd=9;f.wait=f.wait0=0;};
+const go=k=>{duelGo(f,k);f.surge=9;f.wait=f.wait0=0;};
+const wave=()=>{pSet('move');P.face=1;P.charge=1;ARMS.winter.mv.smash.wave();};
+place(150,.2);P.inv=99;go('chop');waitFor(()=>f.state==='attack'&&f.anim>.5,90);
+check('чёрная полоса бьёт без огня',!s.things.some(q=>q.tag==='wave')&&f.temp>.25);
+place(150,.6);P.inv=99;go('chop');check('вишнёвая пускает вал',waitFor(()=>s.things.some(q=>q.tag==='wave'),90));
+place(150,1);P.inv=99;go('chop');check('белая раскалывает плиты',waitFor(()=>s.things.some(q=>q.tag==='vent'),90)&&f.temp<.85);
+/* парирование белой стали */
+for(const how of ['щит','волна']){
+  place(64,1);
+  if(how==='щит'){go('sweep');waitFor(()=>f.state==='attack',60);I.press('block');check('отбил',waitFor(()=>f.state==='hurt',60));I.release('block');}
+  else{f.x=3390;wave();check('волна дошла',waitFor(()=>f.state==='hurt',60));}
+  check('закалена: '+how,f.ache==='temper'&&f.temp<.1);
+  testStep(40);testShot('forge-temper-'+(how==='щит'?0:1));
+  check('стоит без дела',f.state==='hurt'&&waitFor(()=>f.state==='move',160));
+}
+/* огонь гаснет */
+place(70,.3,true);go('cutA');waitFor(()=>f.state==='attack',60);I.press('block');
+check('парирование сбило огонь',waitFor(()=>!(f.flame>0),40));I.release('block');
+place(120,.3,true);wave();check('волна сбила огонь',waitFor(()=>!(f.flame>0),60));
+/* прикуривает: помешать можно один раз */
+place(46,.3,true);f.flame=0;f.outAt=-9;testStep(20);f.cd=9;P.inv=99;P.face=1;go('relight');testStep(14);press('light');
+check('сбит',waitFor(()=>f.state==='hurt',50)&&!(f.flame>0));
+check('поднялся',waitFor(()=>f.state==='move',120));f.cd=9;hereAt(f.x-46);P.face=1;P.inv=99;P.st=maxSt();go('relight');testStep(14);press('light');
+check('во второй раз прикурил',waitFor(()=>f.flame>0,120));
+testShot('forge-relight');

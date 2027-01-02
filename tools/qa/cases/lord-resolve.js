@@ -21,13 +21,13 @@ Actor.prototype.paint=function(...args){
   const res=paint.apply(this,args);if(this.boss)actor=this;return res;
 };
 const sheet=document.createElement('canvas'),side=168;
-sheet.width=side*4;sheet.height=side*6;
+sheet.width=side*4;sheet.height=side*2;
 const grid=sheet.getContext('2d');grid.imageSmoothingEnabled=false;
 const view={...V};
 g.save();g.resetTransform();g.imageSmoothingEnabled=false;
 const rows=[
   ['cook',2,'cast'],
-  ['skadi',2,'leap'],['surt',2,'leap']
+  ['skadi',2,'leap']
 ];
 for(const [row,[id,n,counter]] of rows.entries()){
   const f=enemy(id);
@@ -43,7 +43,7 @@ for(const [row,[id,n,counter]] of rows.entries()){
     g.fillStyle=i%2?'#434956':'#525863';g.fillRect(0,0,360,198);
     actor=null;sagaLordArt(f);
     if(!actor)throw Error('Пропал владыка '+id);
-    const a=actor,d=['cook','surt'].includes(id)?66:44;
+    const a=actor,d=id==='cook'?66:44;
     nod.push(a.lastP.nod);
     const X=149+a.x-x+a.head[0]-a.rx,Y=189+a.y-y+a.head[1]-a.ry;
     grid.drawImage(cv,rn(X-d/2),rn(Y-d/2),d,d,i*side,row*side,side,side);
@@ -53,7 +53,7 @@ for(const [row,[id,n,counter]] of rows.entries()){
   const T=counter==='leap'?.91:1.03;
   check('Новый приём с полным замахом · '+id,f.action===counter&&f.state==='wind'&&f.unblock===true);
   check('Жест не остался · '+id,!f.intent&&!f.t&&
-    Math.abs(f.dur-(id==='surt'?T/.85:T))<.001&&!f.g1);
+    Math.abs(f.dur-T)<.001&&!f.g1);
 }
 g.restore();Actor.prototype.paint=paint;Object.assign(V,view);
 __save(sheet,'lord-resolve');
@@ -68,3 +68,10 @@ check('Град по месту переката',f.action==='cast');
 encounter(f);check('Пауза перед следующим ответом',!f.noticed);
 const j=enemy('jailer');encounter(j);encounter(j);j.begin('kneel',1.56);
 check('Сбитая стойка стирает память',!j.noticed&&!j.intent);
+/* Сурт дерётся по своей таблице: к щиту привыкает и чаще берётся за то, чего щитом не взять.
+   Такие приёмы у него во второй половине, когда горит огненный клинок. */
+const giant=enemy('surt');Object.assign(giant,{phase:2,snapped:true,brand:1,flame:1});
+const unshielded=()=>{let n=0;for(let i=0;i<400;i++){
+  giant.used={};giant.lastMove='';if(DUEL.surt.moves[duelPick(giant,DUEL.surt,150)]?.unblock)n++;}return n;};
+const before=unshielded();for(let i=0;i<4;i++){giant.beat++;duelLearn(giant,'block');}
+const after=unshielded();check('Сурт привыкает к щиту · '+before+' → '+after,habitK(giant)==='block'&&400-after<(400-before)*.7);

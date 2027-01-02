@@ -316,36 +316,72 @@ function slagHall(b,at,l){
   for(const x of [3582,3644])b.rect(x-1,y-94,3,2,SMELT.bronze[4]);
   for(const x of [3592,3634])shopLantern(b,l,x,y-91,21);
 }
+/* Лавопад. Лента вязкой лавы в один оборот: края с наплывами, на них тёмная корка, середина светлее.
+   core — быстрая жила посередине. Накал m: 0 — дремлет под коркой, 1 — разгорелась, 2 — остыла после победы. */
+const LAVATILE={};
+function lavaTile(k,core,m){
+  const id=k*8+m*2+(core?1:0),cool=m===2;
+  if(LAVATILE[id])return LAVATILE[id];
+  const w=k*2+9,h=192,b=new Buf(w,h),mid=(w-1)/2;
+  const pal=(['#1d0e12 #341215 #541a14 #792613 #9c3a14 #bd5519 #da7a2a #f2a948','#291013 #4a1613 #742213 #a03615 #c9531a #e77e29 #f9ad4b #ffdb92','#1c171f #241d27 #2d2530 #382e38 #443741 #51424a #5f4d54 #6b5860'][m]).split(' ').map(hex);
+  /* шум, который сходится сам с собой по высоте ленты */
+  const n=(x,y,per,z)=>{const a=Math.floor(x),c=Math.floor(y),u=smooth(x-a),v=smooth(y-c),q=(i,j)=>hash2(i,((j%per)+per)%per,z);return lerp(lerp(q(a,c),q(a+1,c),u),lerp(q(a,c+1),q(a+1,c+1),u),v);};
+  for(let y=0;y<h;y++){
+    const l=k*(.8+.3*n(0,y/16,12,k+5))*(core?.5:1),r=k*(.8+.3*n(9,y/16,12,k+6))*(core?.5:1);
+    for(let x=0;x<w;x++){
+      const d=x-mid,e=Math.abs(d)/(d<0?l:r);
+      if(e>1)continue;
+      if(core){
+        const f=n(x/1.5+.5,y/24,8,k+31)*.75+n(x/1.1,y/12,16,k+32)*.25;
+        if(f>.56+e*.2)b.set(x,y,pal[f>.72+e*.12?(cool?5:7):cool?4:6]);
+        continue;
+      }
+      /* плиты корки держатся у краёв, между ними светится разлом */
+      const c=n(x/3.2,y/12,16,k+11)*.62+n(x/1.7,y/6,32,k+12)*.38,v=1-e*e;
+      const crust=c<(m===1?.36:.44)+.3*e*e,heat=crust?.16+.18*v:.3+.5*v+.3*(c-.5);
+      b.set(x,y,pal[clamp(rn(heat*(cool?6:7)),e>.86?0:1,cool?6:6)]);
+    }
+  }
+  return LAVATILE[id]=b.canvas();
+}
+/* y0 — кромка, y1 — подножие, k — половина ширины, v — скорость; cut — где струю перехватили, [y, сила] */
+function lavaRun(u,y0,y1,k,t,o={}){
+  const w=k*2+9,x=rn(u)-(w>>1),low=o.cut?Math.min(y1,o.cut[0]):y1;
+  /* сдвиг целый: с дробным остаток мог стать меньше точности числа, и цикл не кончался */
+  const run=(cv,v,a,b,ww=w,sx=0)=>{const q=Math.floor(((t*v)%192+192)%192);for(let y=a;y<b;){const s=((y-a-q)%192+192)%192,n=Math.min(192-s,b-y);g.drawImage(cv,sx,s,ww,n,x+sx,y,ww,n);y+=n;}};
+  const two=(a,b)=>{const q=o.hot||0;if(q<1){run(lavaTile(k,false,0),31,a,b);if(!o.cut||a===y0)run(lavaTile(k,true,0),58,a,b);}if(q>0){g.globalAlpha=q;run(lavaTile(k,false,1),31,a,b);if(!o.cut||a===y0)run(lavaTile(k,true,1),58,a,b);g.globalAlpha=1;}};
+  if(o.cold<1)two(y0,low);
+  if(o.cold>0){g.globalAlpha=o.cold;run(lavaTile(k,false,2),31,y0,y1);run(lavaTile(k,true,2),58,y0,y1);g.globalAlpha=1;return;}
+  if(low<y1){ /* под чужим клинком остаются две тонкие струйки по краям */
+    const q=Math.max(1,rn((k+1)*(1-o.cut[1]*.72)));g.save();g.beginPath();g.rect(x,low,q+3,y1-low);g.rect(x+w-q-3,low,q+3,y1-low);g.clip();two(low,y1);g.restore();
+  }
+}
 function slagStreams(X,Y,w){
   if(X(3038)>w)return;
-  const t=G.ft;
+  /* после победы лава стынет на глазах; кто зайдёт позже, увидит уже камень */
+  const s=northR(),cold=G.won.forge?s.lavaCold??1:0,cool=cold>=1,t=s.flowT||0,f=G.inBoss&&G.foes.find(z=>z.saga==='surt'),hot=s.lava||0;
   for(const [x,h,k] of HOT_WALL.leaks){
-    const u=X(x),v=Y(0)-h+3;
-    if(u< -k-27||u>w+k+27)continue;
-    g.save();
-    const cool=G.won.forge,f=G.inBoss&&G.foes.some(z=>z.saga==='surt'&&z.phase>1);
-    const colors=cool?['#322939','#3c3240','#4b4d60','#726269']:['#792920','#b9441e','#ea7926','#ffb844'];
-    g.globalAlpha=cool?.7:f?.84:.68;
-    for(let i=-k+1;i<k;i+=2){
-      const c=Math.abs(i)/k,j=i+k;
-      const a=hash2(j,h,93),len=h-22;
-      const speed=(.44+a*.26)*(cool?.25:1);
-      const d=rn(len*((t*speed+a*2)%1));
-      northPixel(u+i,v,2,len,colors[c<.3?1:0]);
-      const n=1+rn(k*(1.9-a));
-      northPixel(u+i,v+d,1,Math.min(len-d,n),colors[c<.42&&a<.73?3:2]);
-      if(d+n>len)northPixel(u+i,v,1,d+n-len,colors[2]);
+    const u=rn(X(x)),v=rn(Y(0)-h+3),e=rn(Y(-19));
+    if(u< -k-40||u>w+k+40)continue;
+    const cut=f&&f.flow>.05&&f.dip===x?[rn(Y(0)-69),f.flow]:null;
+    lavaRun(u,v,e,k,t,{cold,cut,hot});
+    const c=cold>.5?['#2d2530','#443741','#51424a']:hot>.5?['#742213','#c9531a','#f9ad4b']:['#541a14','#9c3a14','#da7a2a'];
+    /* кромка: лава переваливает через порог щели */
+    g.fillStyle=c[0];g.fillRect(u-k-1,v-1,k*2+3,3);g.fillStyle=c[1];g.fillRect(u-k,v-1,k*2+1,2);g.fillStyle=c[2];g.fillRect(u-rn(k*.6),v-1,rn(k*1.2)+1,1);
+    /* подножие кипит: бугор, кольца и брызги, ниже — парапет */
+    const r=k+6;
+    for(let i=-r;i<=r;i++){
+      const a=1-(i/r)**2,n=cool?.4:.5+.5*Math.sin(t*3.1+i*.9+x)*Math.sin(t*1.9-i*.5),y=rn(a*(3+n*3));
+      if(y<1)continue;
+      g.fillStyle=c[0];g.fillRect(u+i,e-y,1,y);if(a>.2){g.fillStyle=c[1];g.fillRect(u+i,e-y+1,1,Math.max(1,y-1));}if(a>.45&&n>.42){g.fillStyle=c[2];g.fillRect(u+i,e-y+1,1,1);}
     }
-    for(let i=0;i<9;i++){
-      const n=(t*(.68+hash2(i,1,x))+.132*i)%1;
-      const a=rn((i%2?1:-1)*n*(9+hash2(i,h,x)*13));
-      g.globalAlpha=.73*(1-n);
-      northPixel(u+a,Y(-20)-rn(n*(1-n)*75),2,2,colors[i%3+1]);
+    if(cool)continue;
+    for(let i=0;i<7;i++){
+      const a=hash2(i,rn(x),17),n=(t*(.7+.5*a)+i*.37)%1,s=i%2?1:-1,p=rn(s*n*(k+5+a*11)),q=rn(n*(1-n)*(34+a*40));
+      if(n>.86)continue;
+      g.fillStyle=n<.4?c[2]:c[1];g.fillRect(u+p,e-3-q,n<.3?2:1,n<.55?2:1);
     }
-    g.restore();
-    if(!G.calm&&!cool){
-      glowAt(g,u,v+24,44,'246,80,18',.14);
-      glowAt(g,u,Y(-21),66,'255,71,29',.16+.036*Math.sin(x+t*6));
-    }
+    const z=.5+.5*Math.sin(x+t*2.3);
+    glowAt(g,u,rn(lerp(v,e,.34)),40+k*3,'238,84,24',(.09+.08*hot)*(1-cold));glowAt(g,u,e-8,52+k*3,'255,104,34',(.13+.03*z+.12*hot)*(1-cold));
   }
 }

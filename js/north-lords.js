@@ -13,7 +13,7 @@ const NORTH_DUELS={
   sol:[1240,11,44,76,80,92,2380,'sun'],
   mani:[1240,11,44,76,74,92,2380,'moon'],
   thunder:[1700,32,78,85,62,136,3200,'bolt'],
-  surt:[2140,28,98,124,39,155,3600,'shield:ember'],
+  surt:[2560,15,58,82,62,148,3600,'shield:ember'],
   lordking:[2080,13,56,86,87,126,5000,null]
 };
 const NORTH_LORD_MUSIC={noon:'jarl',ferryman:'nokk',spinner:'bjarki',jailer:'jarl',siege:'boss',cook:'brokk',skadi:'nokk',sol:'jarl',thunder:'boss',surt:'brokk',lordking:'fall'};
@@ -25,7 +25,6 @@ const NORTH_ORDER={
   cook:['shot','swing','leap','cast','rush'],
   skadi:['shot','rush','shot','cast','swing'],
   thunder:['cast','rush','shot','swing','leap'],
-  surt:['swing','leap','cast','swing','shot'],
   lordking:['rush','swing','shot','cast','leap']
 };
 /* Сначала надо дважды увидеть одну и ту же защиту. В Логу ещё
@@ -133,6 +132,8 @@ class SagaLord extends Champion{
     return this.dead||!G.inBoss||this.state==='sleep'||this.state==='wake'||this.state==='bank'||changing||this.state==='cross';
   }
   stunned(){return this.state==='kneel'&&!this.kneeling&&this.t>.13&&this.t<this.dur-.21;}
+  /* метка добивания: на груди живой фигуры, а не там, где стояла бы прямая. Телам зверей и великанов хватает общего места */
+  openAt(){const a=sagaLordArt.rig(this)?.a,n=a?.neck;if(!n||a.L.mesh&&this.tall>70)return null;return [this.x+this.face*((n[0]+a.ox)/2-a.ox),this.y+n[1]+7-a.oy];}
   hold(){if(this.stunned())this.dur=Math.max(this.dur,this.t+.86);}
   shownBar(){return G.inBoss&&this.state!=='wake'&&this.state!=='sleep'&&(!this.dead||this.t<1.6);}
   // Часы поединка останавливаются вместе с владыкой. Урон от тления
@@ -197,6 +198,8 @@ class SagaLord extends Champion{
       return 'immune';
     }
     if(id==='surt')this.rimeUntil=Math.max(this.rimeUntil||0,G.ft+(o.rimeWave?1.1:.52));
+    /* Клинок в кулаке, сбитый огонь, закалка: владыка отвечает на сам удар. */
+    const met=DUEL[id]?.met?.(this,o);if(met)return met;
     let dmg=o.dmg||0;
     if(armor){
       const onTop=this.kneeling&&this.deck&&P.x>=this.deck.x0-9&&P.x<=this.deck.x1+9&&P.y<this.y-53;
@@ -235,7 +238,6 @@ class SagaLord extends Champion{
       this.copies=[-1,1].map(side=>({saga:'noon',mirage:true,side,phase:2}));
       northBanner('ЗАТМЕНИЕ',1.55);
     }
-    if(id==='surt')surtStart(this);
     if(id==='ferryman')this.toll();
     if(id==='skadi'&&this.hounds<this.litter){this.callIn=.81;snd('howl',this.x,.74);}
     if(id==='lordking')northBanner('КЛЯТВА ВО ПРАХЕ',1.74);
@@ -321,11 +323,11 @@ class SagaLord extends Champion{
     if(d>248&&key==='rush'&&id!=='ferryman')key='leap';
     this.action=key;this.beat++;
     this.face=this.toP();this.targetX=P.x;this.fromX=this.x;
-    const speed=id==='lordking'?1.08:id==='surt'||id==='siege'?.85:1;
+    const speed=id==='lordking'?1.08:id==='siege'?.85:1;
     const breath=({swing:.59,rush:.68,shot:.78,leap:.91,cast:1.03})[key];
     this.begin('wind',breath/speed*(hot?.87:1));
     this.unblock=(key==='leap'||id==='ferryman'&&key==='rush'||id==='cook'&&key==='cast'||
-      id==='siege'&&(key==='swing'||key==='cast')||id==='surt'&&(key==='cast'||key==='shot'||this.beat%2===0));
+      id==='siege'&&(key==='swing'||key==='cast'));
   }
 
 
@@ -334,7 +336,7 @@ class SagaLord extends Champion{
     if(dx<-(o.back||12)||dx>reach+8||Math.abs(P.y-ground(this.x))>this.tall+18){
       this.reactTo('miss');return 'none';
     }
-    const kind=o.kind||({sol:'fire',mani:'ice',skadi:'ice',surt:'fire',thunder:'storm',spinner:'venom'})[this.saga];
+    const kind=o.kind||({sol:'fire',mani:'ice',skadi:'ice',thunder:'storm',spinner:'venom'})[this.saga];
     const hit=northDamage(kind,{src:this,x:this.x,dmg,stam:32,push:118,unblock:this.unblock,parry:true,cut:-19,...o});
     if(hit==='hit'&&this.saga==='cook'&&this.action==='cast'&&P.state!=='die'){
       kettleCatch(this);
@@ -351,7 +353,6 @@ class SagaLord extends Champion{
     if(a==='shot'){
       switch(id){
         case 'ferryman':this.floorWave('dark',18,198);break;
-        case 'surt':surtFire(this,this.face,true);break;
         case 'cook':kettleRound(this);break;
         case 'lordking':shot('arrow',350,23);if(hot)shot('arrow',292,18,-41);break;
         default:shot('fire',205,19);
@@ -368,7 +369,6 @@ class SagaLord extends Champion{
           if(P.y<this.y-29)this.reactTo('miss');
           else this.swingHit(14,94,{unblock:true,back:8,carry:true});
           break;
-        case 'surt':surtCrown(this);break;
         case 'lordking':
           if(this.beat%2)for(const d of [-30,0,30])shot('fire',251,18,d);
           else this.floorWave('ice',23,234);break;
@@ -376,13 +376,12 @@ class SagaLord extends Champion{
       snd('glint',x);return;
     }
     if(id==='ferryman'&&a==='rush')return;
-    const drop=a==='leap',bulk=['siege','cook','surt','thunder'].includes(id);
+    const drop=a==='leap',bulk=['siege','cook','thunder'].includes(id);
     const dmg=rn((bulk?25:id==='lordking'?24:id==='ferryman'?22:19)*c*(drop?1.15:1));
-    this.swingHit(dmg,drop?this.reach+(id==='surt'?15:16):this.reach,{back:drop?(id==='surt'?18:46):id==='noon'?22:9,stam:bulk?44:32,fell:drop||bulk&&hot&&a==='rush'});
+    this.swingHit(dmg,drop?this.reach+16:this.reach,{back:drop?46:id==='noon'?22:9,stam:bulk?44:32,fell:drop||bulk&&hot&&a==='rush'});
     if(drop||bulk){
-      const v=northArenaX(x+this.face*(id==='surt'?(drop?139:124):drop?24:this.reach-18),0);
+      const v=northArenaX(x+this.face*(drop?24:this.reach-18),0);
       FX.dust(v,16,30,85);shake(drop?3.8:2);kick(0,4);snd('slam',x,.81);
-      if(id==='surt')surtStamp(this,drop);
       if(drop&&hot&&['lordking','thunder'].includes(id))for(const d of [-1,1])this.floorWave(id==='thunder'?'storm':'ice',18,142,d);
     }
     if(id==='noon'){
@@ -456,7 +455,6 @@ class SagaLord extends Champion{
     if(this.saga==='siege'&&this.towerStep(dt))return;
     if(this.saga==='cook')kettleFeast(this);
     if(this.saga==='skadi')huntCall(this,dt);
-    if(this.saga==='surt'&&surtChange(this))return;
     if(this.phase===1&&!this.dual&&this.hp<=this.hpMax*.5){this.nextPhase();return;}
     if(this.saga==='noon'&&this.phase===2){
       // Звон щита разгоняет марево. Следующий удар придётся читать у одной косы.

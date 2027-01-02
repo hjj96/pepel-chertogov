@@ -1,5 +1,5 @@
 // Горнило. Оба шарнира молота, наклон ковша, настил и крыша,
-// вся дуга полёта Искры с учётом четырнадцати поз конька.
+// вся дуга полёта Искры с живым скелетом жеребёнка.
 G.taken.jump=G.taken.parry=G.taken['guide-forge']=1;
 G.roam=true;G.fires.fill(true);G.lv={hp:7,st:5,str:4};
 const T=G.taken;
@@ -58,19 +58,22 @@ stillShot("kiln-door");
 stride(SMELT.drum);testStep(74);T.slagSeed=1;
 stillShot("kiln-bench");
 const frames=new Map();
-function points(i,run){
-  const k=run?14+i:i;
+// Жеребёнка рисует живой скелет: берём ту же функцию, что и сцена,
+// в тот же миг. Точки считаем от середины копыт на полозинах.
+function points(t,f){
+  const k=[t.toFixed(3),f.run,f.fold.toFixed(3)].join();
   if(frames.has(k))return frames.get(k);
-  const c=shopHorse(i,run,false,true),d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
+  const q=foundryFoal(t,f,!!T.slagCast);
+  const c=q.cv,d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;
   const pts=[];
   for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++){
-    if(d[4*(y*c.width+x)+3]>24)pts.push([x-c.width/2,y-c.height+4]);
+    if(d[4*(y*c.width+x)+3]>24)pts.push([x-q.ox,y-q.oy]);
   }
   frames.set(k,pts);return pts;
 }
 let hooves=0;
 for(let i=0;i<14;i++){
-  const p=points(i,false);
+  const p=points(i/5,shopFlight(0));
   if(p.some(([x,y])=>y>=0)||!p.some(([x,y])=>y===-1&&x<0)||!p.some(([x,y])=>y===-1&&x>0))hooves++;
 }
 console.log("выход за край полозин",hooves);
@@ -85,8 +88,7 @@ for(let i=0;i<320;i++){
   if(!a.run)continue;
   n++;
   if(s.legendT>0)mask++;
-  const fr=Math.floor(G.ft*23)%14;
-  for(const [u,v] of points(fr,true)){
+  for(const [u,v] of points(G.ft,a)){
     const x=a.x+(a.face===1?u:-u-1),y=a.y+v;
     if(id(x,y))hit.push([i,x,y]);
     const cx=x-G.cam.x+V.w/2,cy=y+G.cam.h+V.gy;
@@ -104,29 +106,29 @@ check("не задевает крышу и фонари",!hit.length&&n>=255);
 check("реплика только после посадки",!mask&&s.legendT>0);
 if(hud&&V.w>=308&&V.h>=160)check("не заслоняет здоровье",!dt);
 if(V.h>=160&&V.w>=290)check("герой и крылья в кадре",hi>=0&&lh>=0&&rh>=0&&bot>=2);
-check("все позы полёта",frames.size===28&&T.slagCast);
+check("все позы полёта",frames.size>=14+n&&T.slagCast);
 use("Завести");testStep(64);check("повторный запуск без реплики",s.legendT<=0);
 // Крылья и пробежка могут прийти в любую фазу на обоих поворотах.
 // Берём крайнюю точку копыта в каждом столбце каждого кадра.
 const hem=new Map();
-for(let j=0;j<14;j++)for(const [x,y] of points(j,true))hem.set(x,Math.max(hem.get(x)??-99,y));
+for(let j=0;j<40;j++)for(const [x,y] of points(j/19,{run:true,fold:0}))hem.set(x,Math.max(hem.get(x)??-99,y));
 const ceiling=new Map();
-for(let x=1430;x<1750;x++){
+for(let x=1400;x<1800;x++){
   let h=-275;
   while(h<-150&&!id(x,h))h++;
   ceiling.set(x,h);
 }
 const old=V.h;
 for(const h of [160,165,170,old]){
-  V.h=h;let clear=100;
+  V.h=h;let clear=100,spot='';
   for(let i=240;i<2160;i++){
     const q=shopFlight(.55+i/600);
     for(const [x,v] of hem){
       const u=q.x+(q.face>0?x:-x-1);
-      clear=Math.min(clear,ceiling.get(u)-q.y-v);
+      const gap=ceiling.get(u)-q.y-v;if(gap<clear){clear=gap;spot=[i,q.x,q.y,q.face,x,v,ceiling.get(u)].join();}
     }
   }
-  check('над всей кровлей '+h+' · '+clear,clear>=3);
+  if(clear<3)console.log('ближе всего',spot);check('над всей кровлей '+h+' · '+clear,clear>=3);
 }
 V.h=old;
 hereAt(1130);check("при уходе шкалы на месте",LAND.hudRise()===0);
