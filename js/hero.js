@@ -159,7 +159,8 @@ function regain(dmg, x, y) { if (dmg <= 0 || P.rally <= 0 || P.chip <= P.hp || P
 
 /* каким вихрем крутит это оружие */
 const spinOf = a => a.spin === true ? 'sword' : a.spin;
-const slotHit = (P, a, h, f) => { if (!f.boss && (P.y - (f.fly ? 52 : 34) > f.y + 8 || P.y + (a.airy ? 26 : 12) < f.y - (f.mid || 22) * 1.9)) return false; if (f.boss && P.y < f.y - 112) return false; const dx = (f.x - P.x) * P.face * (h.side || 1); const inside = a.back && dx < 0 ? dx > -a.back - f.r : dx > (h.side ? -4 : -14 - f.r * .5) && dx < (h.reach || a.reach) + f.r;
+/* у большого зверя рубят то, до чего достал клинок: f.parts(P, a, h) → { x, y, r, k, of } | null */
+const slotHit = (P, a, h, f) => { const part = f.parts?.(P, a, h); f.touched = part || null; if (part !== undefined) return !!part && (!arm().northSteel || !walled(P.x, part.x, P.y, part.y)); if (!f.boss && (P.y - (f.fly ? 52 : 34) > f.y + 8 || P.y + (a.airy ? 26 : 12) < f.y - (f.mid || 22) * 1.9)) return false; if (f.boss && P.y < f.y - 112) return false; const dx = (f.x - P.x) * P.face * (h.side || 1); const inside = a.back && dx < 0 ? dx > -a.back - f.r : dx > (h.side ? -4 : -14 - f.r * .5) && dx < (h.reach || a.reach) + f.r;
   return inside && (!arm().northSteel || !walled(P.x, f.x, P.y, f.y));
 };
 /* спокойная стойка: на стоянке сразу, в пути — если постоять в тишине */
@@ -311,6 +312,9 @@ function updDowned(dt, dir) {
   if (u > .3 && u - dt <= .3) P.inv = Math.max(P.inv, .55); if (u >= .8) pSet('move');
 }
 function land(f, a, h = a) {
+  const part = f.touched; if (!part) return landOn(f, a, h); const { x, y, r } = f; f.x = part.x; f.y = part.y; f.r = part.r; const out = landOn(f, a, h); f.x = x; f.y = y; f.r = r; f.touched = null; if (out !== 'immune') part.of?.hurt?.(part.of, a); return out;
+}
+function landOn(f, a, h = a) {
   const keen = (P.keen > 0 ? 1.5 : 1) * (P.warm > 0 ? 1.2 : 1), k = (a.heavy ? 1 + P.charge * .9 : 1) * (h.k || 1) * keen, surprise = !f.boss && (f.state === 'idle' || f.state === 'work' || still(f)) && !f.aware, w = (h.w || a.w || 1) + (a.heavy ? P.charge * .4 : 0), hp = f.hp, fire = P.burn > 0 ? a.art ? 2 : 7 : 0, dir = P.face * (h.side || 1), cut = h.cut ?? a.cut, hy = f.y - (f.boss ? 34 : f.state === 'down' ? 7 : f.mid || 22);
   const rear = arm().rear && !f.boss && !h.side && f.face === dir && !surprise ? arm().rear : 1; /* нож в спину */
   // После hurt щит уже может быть отброшен. При обходе кистенём

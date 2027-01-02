@@ -27,7 +27,7 @@ const view={...V};
 g.save();g.resetTransform();g.imageSmoothingEnabled=false;
 const rows=[
   ['cook',2,'cast'],
-  ['skadi',2,'leap'],['thunder',2,'cast'],['surt',2,'leap']
+  ['skadi',2,'leap'],['surt',2,'leap']
 ];
 for(const [row,[id,n,counter]] of rows.entries()){
   const f=enemy(id);
@@ -51,8 +51,7 @@ for(const [row,[id,n,counter]] of rows.entries()){
   check('Взгляд до блика · '+id,nod[1]-nod[2]>8);
   pSet('move');f.pick();
   const T=counter==='leap'?.91:1.03;
-  check('Новый приём с полным замахом · '+id,f.action===counter&&f.state==='wind'&&
-    (id==='thunder'?s.marks.length===2:f.unblock===true));
+  check('Новый приём с полным замахом · '+id,f.action===counter&&f.state==='wind'&&f.unblock===true);
   check('Жест не остался · '+id,!f.intent&&!f.t&&
     Math.abs(f.dur-(id==='surt'?T/.85:T))<.001&&!f.g1);
 }

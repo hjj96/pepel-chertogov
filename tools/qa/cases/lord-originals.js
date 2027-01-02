@@ -15,8 +15,8 @@ const atlas={
   },
   thunder:{
     area:[374,191,254,179],
-    rows:[['shot'],['cast'],['swing'],['rush',1,-1],['leap'],['rebound'],['change',2],
-      ['shot',2,-1],['cast',2],['swing',2],['rush',2],['leap',2],['rebound',2]]
+    rows:[['fang'],['plough',1,-1],['tail'],['dive'],['bolt'],['soar'],['coil'],
+      ['jab',2],['jab2',2],['jab3',2],['reap',2,-1],['slam',2],['vault',2],['name',2],['tally',2],['brother',2],['change',2],['kneel',2]]
   },
 };
 const ticks=[['move',0],['wind',.51],['wind',.97],['attack',.15],['attack',.295],['attack',.69],['recover',.46]];
@@ -27,18 +27,10 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
   const sheet=document.createElement('canvas');
   sheet.width=w*ticks.length;sheet.height=h*rows.length;
   const grid=sheet.getContext('2d');
-  let n=0,pose,bones,wyrm,fangs,ship;
+  let n=0,pose,bones,ship;
   const spot=Ribship.prototype.at;
   Ribship.prototype.at=function(...a){ship=this;return spot.apply(this,a);};
-  const draw=g.drawImage,frame=Skywyrm.prototype.frame,paint=Actor.prototype.paint;
-  Skywyrm.prototype.frame=function(){return wyrm=frame.call(this);};
-  g.drawImage=function(src,x,y,...args){
-    if(wyrm&&src===wyrm.cv){
-      const a=wyrm.c.H(16,-1.8,0),b=wyrm.c.JP(15,-3,0);
-      fangs=[x+(a[0]+b[0])/2,y+(a[1]+b[1])/2];
-    }
-    return draw.call(this,src,x,y,...args);
-  };
+  const paint=Actor.prototype.paint;
   Actor.prototype.paint=function(p,...args){
     const res=paint.call(this,p,...args);
     pose=p;bones={x:this.x,y:this.y,angle:this.wa};
@@ -95,6 +87,9 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
       if(action==='double'){f.mirage=true;f.action='reap';}
       /* ладью ставим туда, куда приводит её сам бой */
       if(saga==='ferryman'){f.aimD=104;f.sweepX=lerp(104,180,smooth((u-.06)/.42));f.jetD=100+168*u;f.hull=phase>1?33:0;f.lift=0;f.duelT=1;for(let k=0;k<9;k++)DUEL.ferryman.tick(f,1/20);}
+      /* верхом он там, где седло */
+      if(saga==='thunder'&&phase===1)f.serpent={on:true,seat:[f.x,0,0],dir:face,x:f.x,h:0};
+      if(saga==='thunder'&&action==='change'){f.offSaddle=true;f.lift=0;}
       if(saga==='spinner')Object.assign(f,{aimD:84,lift:0,hung:0,wheel:0,duelT:1});
       if(action==='shimmer'){f.shimmer=Math.sin(i*Math.PI/6);f.state='move';}
       if(action==='rebound'){
@@ -106,10 +101,9 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
         G.t+=.06;G.ft+=.06;
         g.fillStyle=(j+i)%2?'#505867':'#474c5a';g.fillRect(0,0,w,h);
         g.fillStyle='#353643';g.fillRect(0,y+1,w,h);
-        pose=bones=fangs=ship=null;
+        pose=bones=ship=null;
         if(!sagaLordArt(f)||!pose||!bones.hand||!bones.hand2||!bones.head)throw Error(saga+' '+action+' '+state);
       }
-      const leap=action==='leap'||action==='high',melee=leap||action==='swing'||action==='rush';
       if(saga==='noon'){
         /* В косом взмахе плашмя клинок лежит вдоль земли: смотрим на остриё,
            в остальных ударах на нижнюю точку дуги. */
@@ -146,29 +140,18 @@ for(const [saga,{area:[w,h,x,y],rows}] of Object.entries(atlas)){
         if(action==='stab'&&(i===4||i===5))check('Коготь у точки укола '+(i-3),Math.abs(bones.feet[i===4?7:3][0]-84)<20&&bones.feet[i===4?7:3][1]>-34);
         if(i===4&&action==='shears')check('Передние лапы сошлись ножницами',Math.abs(bones.feet[7][0]-bones.feet[3][0])<34&&bones.feet[7][0]>58);
       }
-      if(saga==='thunder'){
-        if(f.warning&&phase===1&&action!=='cast'&&Math.hypot(
-          (f.warning.x-f.x)*face-fangs[0],f.warning.y-f.y-fangs[1])>.51)
-          throw Error('Блик в пасти змея '+action);
-        if(action==='change'&&(i===3||i===5))
-          check(i===3?'Хлоррити в прыжке':'Хлоррити приземлился',i===3?bones.y<f.y-42:Math.abs(bones.y-f.y)<.2);
-        if(i===4){
-          if(phase===1&&(melee||action==='shot')){
-            const [X,Y]=action==='shot'?[45,-27]:leap?[101,-15]:[85,-18];
-            check('Пасть змея в точке удара',fangs&&Math.hypot(fangs[0]-X,fangs[1]-Y)<.75);
-          }
-          if(phase===2&&action==='shot')
-            check('Молния из раскрытой ладони',Math.hypot(bones.hand2[0]-27,bones.hand2[1]+31)<.46);
-          if(phase===2&&melee)
-            check('Громовое копьё в точке удара',Math.abs(bones.tip[0]-(leap?108:92))<6&&bones.tip[1]>-28&&bones.tip[1]<0);
-          if(action==='rebound')check('Отдача пойманной молнии',pose.jaw>.4);
+      if(saga==='thunder'&&i===4&&phase===2){
+        /* укол и взмах: остриё там, куда бьёт приём */
+        if(['jab','jab2','jab3','reap','slam'].includes(action)){
+          const hi=DUEL.thunder.moves[action].hi+7;
+          check('Громовое копьё в точке удара · '+action,Math.abs(bones.tip[0]-hi)<14&&bones.tip[1]<2);
         }
       }
       grid.drawImage(cv,0,0,w,h,i*w,j*h,w,h);n++;
     }
   }
   Ribship.prototype.at=spot;
-  g.drawImage=draw;Actor.prototype.paint=paint;Skywyrm.prototype.frame=frame;
+  Actor.prototype.paint=paint;
   check('Все позы владыки '+saga,n===rows.length*ticks.length);
   __save(sheet,'lord-'+saga);
 }

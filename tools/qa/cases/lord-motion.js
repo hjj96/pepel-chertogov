@@ -28,8 +28,10 @@ try{
     if(__areas.length&&!__areas.includes(saga))continue;
     for(const k of DUEL[saga]?[]:NORTH_ORDER[saga]||[])if(!actions.split(' ').includes(k))throw Error('Нет приёма '+saga+' '+k);
     const start=frames;
-    for(const action of actions.split(' '))for(const face of [-1,1])for(const phase of saga==='thunder'?[1,2]:[face===1?1:2]){
+    for(const action of actions.split(' '))for(const face of [-1,1])for(const phase of saga==='thunder'?[DUEL.thunder.moves[action].cold?1:2]:[face===1?1:2]){
       const f={x,y,face,saga,t:0,action,phase,eyes:[],ox:0,oy:0,fade:1,lift:0,hung:0,aimD:100,sweepX:104,jetD:120,duelT:1,hull:0,aim:face*.27,dual:['sol','mani'].includes(saga)};
+      /* в седле он там, где седло: даём змея, который стоит на месте */
+      if(saga==='thunder'&&phase===1)f.serpent={on:true,seat:[x,0,0],dir:face,x,h:0};
       for(const [state,u] of ticks){
         f.t=state==='wind'?u*.8:state==='attack'?u*.51:u*.35;
         f.state=state;f.anim=u;f.warning=state==='wind'?{t:.12}:null;

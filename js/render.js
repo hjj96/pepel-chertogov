@@ -241,7 +241,7 @@ function drawCuts(X, Y) {
 }
 /* раскрытый враг помечен: сюда бить */
 function drawOpen(X, Y, vis) {
-  for (const f of vis) { if (f.dead || !f.stunned || !f.stunned() || f.t < .1 || P.state === 'riposte') continue; const k = (G.t * 1.9) % 1, r = Math.round(13 - easeOut(k) * 8), at = f.boss && f.heartAt ? f.heartAt : f.neck && f.L ? [(f.neck[0] + f.ox) / 2, f.neck[1] + 7] : [f.ox, f.oy - (f.state === 'down' ? 9 : f.mid || 22)], x = X(f.wx(at[0])), y = Y(f.wy(at[1])); g.globalAlpha = clamp(k * 3, 0, 1) * (1 - Math.max(0, k - .75) * 3); g.fillStyle = '#ffd975'; for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.fillRect(x + i * r - (i > 0 ? 3 : 0), y + j * r, 4, 1); g.fillRect(x + i * r, y + j * r - (j > 0 ? 3 : 0), 1, 4); } g.fillStyle = '#fff3c4'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.globalAlpha = 1; }
+  for (const f of vis) { if (f.dead || !f.stunned || !f.stunned() || f.t < .1 || P.state === 'riposte') continue; const k = (G.t * 1.9) % 1, r = Math.round(13 - easeOut(k) * 8), at = f.boss && f.heartAt ? f.heartAt : f.neck && f.L ? [(f.neck[0] + f.ox) / 2, f.neck[1] + 7] : [f.ox, f.oy - (f.state === 'down' ? 9 : f.mid || 22)], own = f.openAt?.(), x = X(own ? own[0] : f.wx(at[0])), y = Y(own ? own[1] : f.wy(at[1])); g.globalAlpha = clamp(k * 3, 0, 1) * (1 - Math.max(0, k - .75) * 3); g.fillStyle = '#ffd975'; for (const [i, j] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { g.fillRect(x + i * r - (i > 0 ? 3 : 0), y + j * r, 4, 1); g.fillRect(x + i * r, y + j * r - (j > 0 ? 3 : 0), 1, 4); } g.fillStyle = '#fff3c4'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); g.globalAlpha = 1; }
 }
 /* урок парирования: подсказка ровно тогда, когда надо нажать */
 function drawLesson(X, Y) {

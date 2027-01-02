@@ -266,6 +266,7 @@ function squallFar(ex,eh,w,gy){
   const bx=rn(-ex*.538),by=gy-242+rn(eh*.538);
   g.drawImage(q.front,bx,by);
   squallWindows(q,r,bx,by,w,t);
+  r?.skyline?.draw(ex,w,gy-34+rn(eh*.54));
   squallLoop(q.low,t*11.7+ex*.627,gy-25+rn(eh*.627),w);
   if(cloud>0){
     g.globalAlpha=cloud;
@@ -453,7 +454,6 @@ function squallFront(X,Y,w,dt,SX,SY,show,vis){
   squallLip(X,Y,w);
   squallBrackets(X,Y,w);
   squallEdge(w);
-  thunderFog(X,Y,w);
   sagaFront(X,Y,w,dt,SX,SY,show,vis);
 }
 (function climbStorm(){

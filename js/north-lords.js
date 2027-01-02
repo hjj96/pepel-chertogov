@@ -62,10 +62,6 @@ class SagaLord extends Champion{
       if(s==='wake')this.listenAfter=0;
     }
     if(this.state==='recover'&&s==='move')this.consider();
-    if(this.chainCast&&this.state==='wind'){
-      if(s!=='attack')thunderOpen(this,this.chainCast,false);
-      this.chainCast=null;
-    }
     if(this.saga==='ferryman'&&s==='recover'){
       if(this.action==='rush'&&this.duelT-this.agroundAt<1.1)d+=.51;
       if(this.action==='cast'&&this.duelT-this.emptyBellAt<.5)d+=.54;
@@ -96,7 +92,6 @@ class SagaLord extends Champion{
     if(!again)northBanner(this.dual?'СОЛЬ И МАНИ':this.title.toUpperCase(),2.13);
     AU.music(DUEL[id]?.music||NORTH_LORD_MUSIC[id]||'boss');DUEL[id]?.wake?.(this,again);snd('rumble');saveGame();
     if(id==='skadi')huntWake(this);
-    if(id==='thunder')thunderWake(this,again);
     if(this.dual)twinsWake();
   }
   summon(kind,dx,o={}){
@@ -208,7 +203,6 @@ class SagaLord extends Champion{
       dmg*=DUEL.siege.plate(this,onTop);
       if(onTop){FX.ring(this.x,this.y-61,22,'#fff2bb',.3);siegeCut(this);}
     }
-    if(id==='thunder'&&this.phase===1&&o.heavy)dmg*=1.22;
     if(this.state==='kneel'&&!o.crit)dmg*=1.31;
     dmg*=DUEL[id]?.soft?.(this)??1;
     if(this.state==='recover'&&id==='lordking')dmg*=1.14;
@@ -302,7 +296,6 @@ class SagaLord extends Champion{
       if(key==='rush'&&d<93)key=this.beat%2?'swing':'cast';
       if(key==='shot'&&d<80)key='cast';
     }
-    if(id==='thunder')key=thunderAction(this,key,d);
     if(id==='noon'){
       this.shifted=key==='cast';
       if(this.shifted){
@@ -333,7 +326,6 @@ class SagaLord extends Champion{
     this.begin('wind',breath/speed*(hot?.87:1));
     this.unblock=(key==='leap'||id==='ferryman'&&key==='rush'||id==='cook'&&key==='cast'||
       id==='siege'&&(key==='swing'||key==='cast')||id==='surt'&&(key==='cast'||key==='shot'||this.beat%2===0));
-    if(id==='thunder'&&key==='cast')thunderAim(this);
   }
 
 
@@ -361,7 +353,6 @@ class SagaLord extends Champion{
         case 'ferryman':this.floorWave('dark',18,198);break;
         case 'surt':surtFire(this,this.face,true);break;
         case 'cook':kettleRound(this);break;
-        case 'thunder':thunderShot(this);break;
         case 'lordking':shot('arrow',350,23);if(hot)shot('arrow',292,18,-41);break;
         default:shot('fire',205,19);
       }
@@ -391,7 +382,6 @@ class SagaLord extends Champion{
     if(drop||bulk){
       const v=northArenaX(x+this.face*(id==='surt'?(drop?139:124):drop?24:this.reach-18),0);
       FX.dust(v,16,30,85);shake(drop?3.8:2);kick(0,4);snd('slam',x,.81);
-      if(id==='thunder'&&(drop||a==='rush'))thunderMist(this,drop?1:.52);
       if(id==='surt')surtStamp(this,drop);
       if(drop&&hot&&['lordking','thunder'].includes(id))for(const d of [-1,1])this.floorWave(id==='thunder'?'storm':'ice',18,142,d);
     }
@@ -466,7 +456,6 @@ class SagaLord extends Champion{
     if(this.saga==='siege'&&this.towerStep(dt))return;
     if(this.saga==='cook')kettleFeast(this);
     if(this.saga==='skadi')huntCall(this,dt);
-    if(this.saga==='thunder'&&thunderWing(this))return;
     if(this.saga==='surt'&&surtChange(this))return;
     if(this.phase===1&&!this.dual&&this.hp<=this.hpMax*.5){this.nextPhase();return;}
     if(this.saga==='noon'&&this.phase===2){

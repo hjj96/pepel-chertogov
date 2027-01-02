@@ -111,7 +111,7 @@ function northMagicStep(dt){
     // Если всадник нырнул в тучу, вести ответный разряд над её краем.
     // Он догонит всадника сразу после выныривания или касания земли.
     if(b.friend&&b.kind==='storm'&&b.target?.saga==='thunder'&&!b.target.dead&&
-      (b.target.state==='bank'||b.target.state==='change'&&b.target.immune())){
+      (b.target.veiled?.()||b.target.state==='change'&&b.target.immune())){
       const f=b.target,dx=f.x+18*f.face-b.x,dy=-42-b.y;
       const k=Math.min(1,dt*480/Math.max(1,Math.hypot(dx,dy)));
       b.x+=dx*k;b.y+=dy*k;

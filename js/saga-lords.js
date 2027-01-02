@@ -159,7 +159,7 @@ const sagaLordArt = (() => {
   /* Все координаты ниже в системе самого владыки. Знак поворота применяем
      единственный раз при переносе огней из рисунка в мир. */
   function orb(x,y,r,color,v) {
-    if (v<=.008) return;
+    if (v<=.008) return; r=rn(r);
     g.save(); g.globalAlpha*=unit(v); g.globalCompositeOperation='lighter';
     g.drawImage(lightSprite(r,color),rn(x)-r,rn(y)-r); g.restore();
   }
@@ -813,199 +813,12 @@ const sagaLordArt = (() => {
       stroke(x,y,X,Y,'#e1faff'); if (i%4===2) stroke(x,y,x+j,y-j,'#7eb9e6'); x=X; y=Y;
     }
   }
-  // Шея держит седло, заднее кольцо погружается в тучу. У поверхности
-  // короткий отклик на укус, у дальней части тела волна отстаёт.
-  const stormHide={...SKJ,
-    s:vmat(ramp('#060f21 #0b203f #153962 #205981 #3886ab #79becf #c2e6df')),
-    m:vmat(ramp('#040a19 #081931 #0f2b50 #19436a #296783 #569caa #9ad0ce')),
-    b:vmat(ramp('#18212f #33425a #576f80 #8fa9ac #c3cfbe #e7e5cd #faf6df')),
-    f:vmat(ramp('#130909 #462427 #7e3a25 #ac572a #d6923e #f7bd61 #ffecab')),
-    h:WJ.h,t:WJ.t,e:WJ.e,p:WJ.p,l:WJ.l};
-  function cloudWyrm(){
-    const a=new Skywyrm(408,232,3.32),o=a.o;
-    a.fog=hex('#394966');
-    Object.assign(o,{x:318,y:133,materials:stormHide,scale:3.2,df:28,plate:2.6,gap:5,
-      fin:u=>5.3*step(1,7,u)*(1-step(10,15,u))+4.3*step(26,35,u)});
-    o.path=()=>{
-      const k=a.k,c=cos(o.hd)*cos(o.yaw),s=sin(o.hd),z=sin(o.yaw);
-      const jaw=q=>[o.x-q*k*c,o.y-q*k*s,-q*k*z];
-      const P=[jaw(5),jaw(10)];
-      const root=jaw(10),t=o.t,tilt=o.bend;
-      const link=(x,y,d,lag,wave)=>{
-        const w=sin(t*1.73-lag)*wave;
-        P.push([root[0]-x+w*.57,root[1]+y+w+tilt*step(0,39,x),root[2]-d]);
-      };
-      link(16,-2,7,.2,1.3);link(39,-7,11,.72,2.5);
-      link(64,-8,17,1.2,3.7);link(91,-4,25,1.65,5);
-      link(122,-18,39,2.2,8);link(144,-56,58,2.9,10);
-      link(172,-77,73,3.3,9);link(206,-64,90,3.72,10);
-      link(219,-27,100,4.2,12);link(202,11,117,4.7,10);
-      link(165,43,141,5.1,10);link(128,74,175,5.55,11);
-      link(155,123,193,6,9);
-      return P;
-    };
-    return a;
-  }
-  const RIDGE=21;
-  // Передняя и задняя подпруги огибают шею по той же поверхности,
-  // на которой лежит чепрак. Медная пряжка находится на ближней стороне.
-  function saddle(wy,x,y,t) {
-    const at=(u,a,h=.58)=>{
-      const [X,Y]=wy.S(u,a,h);return [x+X,y+Y];
-    };
-    for(let i=0;i<32;i++){
-      const u=RIDGE-5+i*.32,edge=i===0||i===31,hem=i===2||i===29;
-      let p=at(u,-.55);
-      for(let j=0;j<10;j++){
-        const a=-.33+j*.18,q=at(u,a+.45*step(0,1,1-Math.abs(15-i)/15));
-        const c=edge?'#171a24':hem?'#e1a34d':j>7?'#541e23':j>4?'#8a3026':i%7===2?'#c65b3a':'#ae412b';
-        stroke(...p,...q,c,2);p=q;
-      }
-    }
-    for(const side of [-1,1]){
-      const u=RIDGE+side*3.68;
-      let p=at(u,.16);
-      for(let j=1;j<=16;j++){
-        const q=at(u,.16+j*.181,.39);
-        stroke(...p,...q,'#25161b',3);stroke(...p,...q,j<7?'#ba8153':'#744732',1);
-        p=q;
-      }
-      const [a,b]=at(u,1.51);
-      dot(a-2,b-2,'#432134',6,6);dot(a-1,b-1,'#da9a45',4,4);
-      dot(a,b,'#642f20',2,2);dot(a-1,b-1,'#fff3ba',2);
-    }
-    const [a,b]=at(RIDGE,0,.7);
-    stroke(a-10,b,a+10,b,'#271926',4);stroke(a-9,b,a+9,b,'#ae653c',2);
-    for(const d of [-1,1]){
-      stroke(a+d*9,b,a+d*11,b-4,'#35232c',3);
-      dot(a+d*11,b-5,'#c48b4b',3,2);dot(a+d*11,b-5,'#ffd57b',1);
-    }
-  }
-  // При втором выходе из облаков у змея нет всадника. Место укуса
-  // обозначено двумя клыками. Поворот черепа не смещает точку удара.
-  function stormSurf(e,r){
-    const t=e.t,x=(e.biteX-e.x)*r.face;
-    const rise=step(.24,.91,t),snap=step(.93,1.14,t),sink=step(1.33,1.94,t);
-    if(t<1.94){
-      const wy=r.wyrm||(r.wyrm=cloudWyrm());
-      if(t>.24){
-        const beat=e.hit&&t<1.23;
-        if(!r.lastSurf||r.lastSurf>t||t-r.lastSurf>=1/30-.001||beat&&!r.beat){
-          r.lastSurf=t;r.beat=beat;
-          Object.assign(wy.o,{t:r.time,bend:37-28*snap,hd:-.52+.25*rise+.48*snap+.26*sink,
-            yaw:.34+.18*rise-.24*snap,roll:.13-.2*rise+.31*sink,
-            jaw:.045+.89*rise*(1-snap)+.12*sink,fr:.56+.39*rise,lid:1-sink,
-            look:[.65,.53],pupil:.21,tongue:.12,hit:0});
-          wy.frame();
-        }
-        const a=wy.c.H(16,-1.8,0),b=wy.c.JP(15,-3,0);
-        const dx=rn(-(a[0]+b[0])/2-38*(1-snap)-58*sink);
-        const dy=rn(-(a[1]+b[1])/2+127-191*rise+47*snap+132*sink);
-        const mirror=r.face*e.surfDir;
-        // Клыки и глаз движутся отдельно от всадника. В координатах
-        // куклы их можно проверить по той же маске, что и оружие.
-        r.surfHead=[a,b,wy.eye].map(([u,v])=>[x+mirror*(dx+u),dy+v]);
-        g.save();g.translate(x,0);g.scale(mirror,1);
-        g.beginPath();g.rect(-425,-280,545,282);g.clip();
-        g.globalAlpha*=step(.24,.6,t)*(1-sink);g.drawImage(wy.cv,dx,dy);
-        orb(dx+wy.eye[0],dy+wy.eye[1],11,'#ffb747',.58);
-        g.restore();
-      }
-      if(!e.hit){
-        const k=step(.13,1.14,t);
-        northPixel(x-31,-2,62,2,'#73361c');northPixel(x-30,-2,60,1,'#ffd688');
-        for(const d of [-1,1]){
-          const a=x+d*30;
-          for(let i=0;i<9;i++){
-            const l=1+((8-i)>>1);
-            northPixel(a-l+1,-3-i,l*2,1,'#813c1c');
-            northPixel(a-l+2,-3-i,l,1,'#ffefad');
-          }
-          northLine(a,-4,a-d*29*k,-4,'#ffbb51');
-          orb(a,-4,12,'#ffc347',.28+k*.46);
-        }
-      }
-    }
-  }
-
-  /* Атака в седле идёт от клыков. По отдельности ставим нижнюю челюсть
-     и голову, после проекции сводим середину зева с точкой попадания. */
-  function storm(e,r,s) {
-    const {time:t}=r, {u,act,hit,w,hot,going}=s, drop=e.state==='change'?u:hot?1:0;
-    const back=unit(((e.reboundUntil||0)-t)/.52);
-    r.backfire=back; r.mouth=r.dragonEye=r.surfHead=null;
-    if(e.state==='tide')stormSurf(e,r);
-    if(drop>=.94)return drawRig(e,r,s);
-    const wy=r.wyrm || (r.wyrm=cloudWyrm());
-    const melee=going&&!s.ranged, shot=going&&act==='shot', jump=act==='leap', charge=act==='rush';
-    const snap=hit?step(.105,.282,u)*(1-step(.39,.91,u)):0;
-    const open=w?step(.16,.88,u):hit?1-step(shot?.32:melee?.16:.23,shot?.71:melee?.36:.85,u):0;
-    const rear=w?step(.15,.9,u):hit?1-step(.04,.275,u):0;
-    const cry=step(0,.21,drop)*(1-step(.25,.55,drop)), sink=step(.24,.91,drop);
-    const recoil=step(.32,.54,u)*(1-step(.54,.93,u))*(shot&&hit?1:0);
-    const bank=melee?jump?.41:charge?.08:.23:.11;
-    const sway=.03+.06*sin(t*1.72)-rear*bank+(melee?.16:.025)*snap;
-    const hurt=sin(pi*back), blink=step(0,.071,Math.abs((t+.1)%3.67-.18));
-    /* Чёткий момент укуса даже при редких кадрах, остальную дорогую
-       геометрию, как в «Замысле», считаем не чаще тридцати раз в секунду. */
-    const beat=hit&&u>=.25&&u<.36;
-    if(!wy.cv || t-r.lastFrame>=1/30-.001 || t<r.lastFrame || beat&&!r.beat) {
-      r.lastFrame=t;
-      Object.assign(wy.o,{t:t*.85,bend:10+7*rear-12*snap+14*sink,hd:sway-.29*cry+.59*sink-.21*hurt-.2*recoil,
-        yaw:.46+.073*sin(t*1.33)-.18*snap+.19*cry,roll:.13*sin(t*1.79)+.13*rear+.31*sink,
-        jaw:unit(.072+.04*sin(t*2.7)+(melee?.87:shot?.77:.43)*open+.72*cry+.35*hurt),
-        fr:.42+s.light*.55+.41*cry,lid:blink*(1-step(.16,.34,drop))*(1-.82*hurt),
-        look:[.5+open*.35,.27+.33*rear],pupil:.29-.1*s.light,tongue:open*.35,
-
-        hit:e.flash>0?.34:.53*back});
-      wy.frame();
-    }
-    r.beat=beat;
-    const top=wy.c.H(16,-1.8,0),low=wy.c.JP(15,-3,0);
-    const mx=(top[0]+low[0])/2,my=(top[1]+low[1])/2;
-    const aim=melee||shot?snap:0;
-    /* Укус заканчивается внутри арены. Если рыцарь у ворот, голова
-       змея доходит до него, а всадник с седлом остаётся позади пасти. */
-    const from=e.state==='change'&&e.offSaddle?e.leapOff:e.x;
-    const edge=!shot&&from>=ARENA.x0&&from<=ARENA.x1?
-      (r.face<0?from-ARENA.x0:ARENA.x1-from)-10:Infinity;
-    const rest=-301+3*sin(t*1.9)-rear*(melee?14:7)-14*recoil-11*hurt;
-    const x=rn((from-e.x)*r.face+lerp(Math.min(rest,edge-mx),Math.min(shot?45:jump?101:85,edge)-mx,aim)-63*sink);
-    // На низких экранах змей поджимает шею в полёте. Сам укус всегда у настила.
-    const bow=jump&&hit?clamp(221-V.h,0,49)*unit(-(e.lift||0)/59):0;
-    const y=rn(lerp(-178+4*sin(t*2.24)-rear*(melee?8:5)-7*recoil-7*hurt,(shot?-27:jump?-15:-18)-my,aim)+117*sink-4*cry+bow);
-    const eye=r.dragonEye=[x+wy.eye[0],y+wy.eye[1]], mouth=r.mouth=[x+mx,y+my];
-    // В прыжке линия настила остаётся внизу, иначе срезается нижняя челюсть.
-    g.save(); g.beginPath(); g.rect(-400,-300,660,303-(e.lift||0)); g.clip();
-    g.globalAlpha*=1-step(.37,.91,drop); g.drawImage(wy.cv,x,y);
-    saddle(wy,x,y,t);
-    orb(...eye,8,'#ffb74b',.12+.31*open);
-    const fire=shot?open:.32*open;
-    orb(...mouth,21,'#bcedff',fire*.74);
-    if(fire>.4)wisps(t,...mouth,15,12,17,'#e7fcff',fire,2.1);
-    g.restore();
-    /* Ноги отрываются от стремян прежде, чем змей нырнёт. Во время
-       прыжка опора всадника уже не следует за падающей спиной. */
-    const h=unit((drop-.205)/.505),q=ease(h),seat=wy.S(RIDGE,0,.7);
-    const dx=lerp(x+seat[0],-19,step(.205,.36,drop));
-    const dy=lerp(y+seat[1]+7,-33,step(.205,.36,drop));
-    const rise=35-clamp((184-V.h)*.36,0,9);
-    drawRig(e,r,s,dx*(1-q)+9*sin(pi*h),dy*(1-h)-rise*4*h*(1-h));
-    if(!drop && shot && open>.42 && !G.calm) {
-      g.save(); g.globalAlpha*=open*.8;
-      discharge(r.off,eye,t,9); discharge(eye,mouth,t,8);
-      g.restore();
-    }
-  }
   /* Блик на связке ключей, руке заклинателя, челюсти змея или острие.
      На низком экране он скользит вдоль клинка к гарде, оставаясь в кадре. */
   function guideWarning(e,r,s,X,Y,j) {
+    const lead=DUEL[e.saga]?.lead?.(e); if(lead){e.warning.x=lead[0]+j;e.warning.y=lead[1];return;} /* зверь под седлом сам знает, где у него клык */
     let mark=r.tip, root=r.hand;
     if(e.dual&&e.spell)mark=r.ice?r.off:[r.hand[0]+6*cos(r.a.wa),r.hand[1]+6*sin(r.a.wa)];
-    if(e.saga==='thunder'){
-      if(!s.hot&&s.act!=='cast')mark=r.mouth;
-      else if(s.hot&&s.ranged)mark=r.off;
-    }
     if(!mark)return;
     if(e.saga==='surt'&&!s.ranged){
       /* Берём ось до округления спрайта. Под полупрозрачной
@@ -1044,15 +857,11 @@ const sagaLordArt = (() => {
        turnK — где сейчас всё, что висит сбоку: 1 на своём месте, 0 на оси. */
     const around=r.turnK=e.state==='turn'?Math.abs(cos(pi*s.u)):1;
     const turn=r.turnT=lerp(DUEL[e.saga]?.girth||.14,1,around);
-    g.save(); g.translate(X,Y); g.scale(r.face*turn,1); g.globalAlpha*=unit(e.fade??1)*(1-step(.78,1,s.die));
-    if(e.saga==='thunder'&&e.phase<2){
-      g.globalAlpha*=e.aero??1;
-      g.beginPath();g.rect(-439,-317,880,321-e.y);g.clip();
-    }
+    g.save(); g.translate(X,Y); g.scale(r.face*turn,1); g.globalAlpha*=unit(e.fade??1)*(DUEL[e.saga]?.stays?1:1-step(.78,1,s.die)); /* stays — после победы его ещё увозят */
     r.screenX=X;r.screenY=Y;
     if (d.back) d.back(e,r,s);
     if (e.saga==='ferryman') ferry(e,r,s);
-    else if (e.saga==='thunder') storm(e,r,s);
+    else if (d.rider) { if (d.rider(e,r,s,(dx,dy)=>drawRig(e,r,s,dx,dy))===false) { g.restore(); r.x=e.x; return true; } } /* всадника с его змеем увела туча */
     else drawRig(e,r,s);
     if (e.saga==='spinner') threads(e,r,s);
     if(r.shimmer)g.globalAlpha*=1-r.shimmer;
@@ -5027,222 +4836,6 @@ const sagaLordArt = (() => {
     dress:stormHarness,head:stormHead,tool:thunderSpear
   });
   _heads.sgThunder=new Buf(24,24);
-  const thunder=POSE_OF.storm;
-  /* Удерживает на весу копьё одной рукой. Другая лежит на холке,
-     при вздохе змея передаёт ему заряд. */
-  const ride={...thunder,hx:-1,hy:4.7,ln:2,nod:11,ax:8,ay:1,wa:-72,bx:11,by:13,bb:1,f1x:3,f1y:-2,f1p:.45,f2x:-1,f2y:-5};
-  const alight=keyframes('sgStormLeapOff',thunder,[
-    [0,ride],[.09,{...ride,ln:-4,hx:-3,hy:5.4,nod:-9,wa:-105,ax:-4,ay:-4}],
-    [.205,{...ride,ln:8,hx:1,hy:7.8,nod:14,wa:-144,ax:-9,ay:2,bx:10,by:12,f1x:8}],
-    [.39,{hy:1,ln:5,tw:-.5,nod:18,wa:-134,ax:-13,ay:-4,bx:13,by:-3,op2:1,f1x:-8,f1y:-4,f1p:-.72,f2x:12,f2y:-7}],
-    [.54,{hy:3,ln:-1,tw:.27,nod:16,wa:-86,ax:3,ay:-9,bx:-9,by:-5,op2:1,f1x:10,f1y:-4,f2x:-9,f2y:-6,f2p:-.46}],
-    [.699,{hy:1.6,hx:1,ln:6,tw:.5,nod:10,ax:11,ay:4,wa:-85,bx:5,by:14,op2:.67,f1x:8,f2x:-8,f2p:-.7}],
-    [.747,{hy:8.8,hx:2,ln:9,tw:.65,nod:27,ax:10,ay:-4,wa:-86,bx:3,by:15,op2:1,f1x:10,f2x:-9,f2p:-.6}],
-    [.84,{hy:7.8,hx:2,ln:7,tw:.65,nod:3,ax:11,ay:-5,wa:-86,bx:2,by:15,op2:.7,f1x:10,f2x:-9,f2p:-.6}],
-    [1,{}]
-  ]);
-  function riderGlance(e,r,s,p){
-    if(s.die||e.state==='change')return;
-    const t=e.duelT-e.feltAt,scale=G.calm?.63:1;
-    if(e.state==='tide'){
-      // Зов, взгляд к показавшемуся гребню, затем команда к броску.
-      const turn=step(.16,.56,e.t)*(1-step(.9,1.08,e.t));
-      const shout=step(.84,1.02,e.t)*(1-step(1.16,1.41,e.t));
-      p.nod+=turn*28*scale;p.hdx+=turn*1.6*scale;p.jaw=Math.max(shout,p.jaw||0);
-      p.face=e.t<.92?'keen,0,1':e.t<1.46?'fury,0,0':'mad,0,-1';
-      p.bx=lerp(p.bx,15,turn);p.by=lerp(p.by,6,turn);p.op2=turn;
-      return;
-    }
-    if(t>=0&&t<.84){
-      const k=scale*step(0,.13,t)*(1-step(.38,.84,t));
-      if(e.feeling==='break'||e.feeling==='wound'||e.feeling==='parried'){
-        p.nod+=k*(t<.3?-14:13)*sin(pi*step(t<.3?0:.3,t<.3?.3:.84,t));
-        p.hdx-=k*1.45;p.jaw=.82*k;
-        p.face=t<.21?'pain,0,0':e.feeling==='break'?'tired,0,1':'mad,0,0';
-      }else if(!s.w){
-        const proud=e.feeling==='hit';
-        p.nod+=(proud?-9:9)*k;p.face=proud?'keen,0,1':'doubt,0,0';
-      }
-    }else if(!s.hot&&e.state==='move'){
-      const watch=step(.32,.54,e.t)*(1-step(.69,.94,e.t));
-      p.nod+=watch*16;p.hdx+=watch;
-    }
-  }
-  const stormDive=keyframes('sgStormDive',thunder,[
-    [0,{}],[.12,{ln:-4,hx:-1,nod:-9,wa:-111,ax:-4,ay:-7,bx:9,by:-3,op2:.8}],
-    [.34,{ln:-3,nod:-18,wa:-86,ax:8,ay:-12,bx:13,by:-9,op2:1,jaw:.46}],
-    [.45,{ln:8,hx:3,hy:4,nod:18,wa:-42,ax:13,ay:5,bx:9,by:13,op2:1,f1x:9}],
-    [.56,{ln:6,hy:4,nod:9,wa:-32,ax:12,ay:4,bx:10,by:11,op2:.69,f1x:9}],
-    [.78,{ln:-6,nod:-21,wa:-89,ax:8,ay:-11,bx:13,by:-8,op2:1,jaw:.83}],
-    [.855,{ln:8,hy:6,nod:15,wa:-46,ax:11,ay:5,bx:5,by:16,op2:1,f1x:8}],
-    [1,{ln:5,hy:5,nod:21,wa:-36,ax:9,ay:5,bx:5,by:15,f1x:7}]
-  ]);
-  Object.assign(lords.thunder,{
-    cast:[keyframes('sgStormCall',thunder,[
-      [0,{}],[.41,{ln:-4,hx:-2,nod:-9,wa:-65,ax:11,ay:-4,bx:9,by:4,op2:.85}],
-      [.84,{ln:-6,hx:-1,nod:-22,wa:-79,ax:12,ay:-11,bx:16,by:-6,op2:1,jaw:.73}],
-      [1,{ln:7,hy:4,nod:18,wa:-50,ax:11,ay:5,bx:5,by:15,op2:1,f1x:8}],
-      [1.32,{ln:6,hy:5,nod:7,wa:-58,ax:10,ay:4,bx:6,by:15,op2:.8,f1x:8}],
-      [2,{}]
-    ]),.84,1,1.38],
-    shot:[keyframes('sgStormHand',thunder,[
-      [0,{}],[.31,{ln:-4,hx:-2,nod:-7,wa:-103,ax:1,ay:-9,bx:7,by:-5,op2:.4}],
-      [.73,{ln:-5,hx:-4,hy:3,tw:.2,nod:4,wa:-114,ax:-7,ay:-6,bx:10,by:0,bb:5,op2:.21,f2x:-7}],
-      [.85,{ln:6,hx:3,hy:2,tw:-.9,nod:1,wa:-101,ax:-12,ay:5,bx:17,by:-1,bb:1,op2:1,f1x:10,f2x:-7}],
-      [1.32,{ln:5,hx:4,hy:4,tw:-.8,nod:4,wa:-116,ax:-10,ay:7,bx:15,by:3,op2:.75,f1x:10,f2x:-7}],
-      [1.99,{}]
-    ]),.73,.85,1.28],
-    rush:[keyframes('sgStormSpear',thunder,[
-      [0,{}],[.38,{hx:-3,hy:3,ln:3,tw:-.33,ax:1,ay:5,wa:-8,bx:12,by:4,op2:.84,f2x:-6}],
-      [.72,{hx:-5,hy:6,ln:6,tw:-.81,ax:-8,ay:7,wa:-2,bx:13,by:4,op2:.7,f1x:8,f2x:-8}],
-      [.86,{hx:7,hy:3,ln:7,tw:.9,ax:16,ay:4,wa:4,bx:-9,by:1,f1x:14,f2x:-6,f2y:-4,f2p:-.9}],
-      [1.21,{hx:8,hy:5,ln:7,tw:.76,ax:16,ay:5,wa:7,bx:-9,by:6,f1x:14,f2x:-5,f2p:-.44}],
-      [1.8,{}]
-    ]),.72,.86,1.24],
-    leap:[keyframes('sgStormCrash',thunder,[
-      [0,{}],[.44,{ln:-3,hx:-3,hy:3,tw:-.61,ax:0,ay:-9,wa:-110,bx:10,by:5,f1x:8,f2x:-8}],
-      [.83,{ln:5,hx:-3,hy:6,tw:-.75,nod:-9,ax:-8,ay:-11,wa:-136,bx:12,by:6,op2:1,f1x:8,f2x:-9}],
-      [.94,{ln:-4,hx:0,hy:1,tw:.55,nod:22,ax:11,ay:-14,wa:-75,bx:-11,by:-3,op2:1,f1x:12,f1y:-6,f2x:-9,f2y:-4,f2p:-.6}],
-      [1.05,{ln:9,hx:14,hy:4,tw:1,ax:20,ay:6,wa:18,bx:3,by:5,two:1,nod:16,f1x:16,f2x:-2,f2p:-.6}],
-      [1.37,{ln:8,hx:9,hy:7,tw:1,ax:19,ay:6,wa:18,bx:3,by:5,two:1,nod:7,f1x:16,f2x:-2,f2p:-.6}],
-      [2,{}]
-    ]),.83,1.05,1.4],
-    pose(e,r,s,p) {
-      const {going,w,hit,u,act,hot}=s;
-      p.arm9=stormBolt;p.charge=s.light;
-      if(e.state==='tide'){
-        Object.assign(p,sample(stormDive,u));
-        s.light=p.charge=step(.05,.34,u)*(1-step(.42,.51,u))+step(.54,.79,u)*(1-step(.85,.96,u));
-      }else if(e.state==='kneel'){
-        const k=step(0,.14,u)*(1-step(.7,1,u));
-        p.hy+=8*k;p.nod+=23*k;p.ln+=5*k;p.wa=lerp(p.wa,-28,k);
-        p.by+=9*k;p.ay+=2*k;
-      }else if(e.state==='change'){
-        Object.assign(p,sample(alight,u));
-        const duck=step(.16,.33,u)*(1-step(.52,.67,u))*unit((212-V.h)/43);
-        p.hy+=clamp((184-V.h)*.14,0,3.5)*duck;
-        p.wa=lerp(p.wa,-162,duck);
-        p.ax-=6*duck;p.ay+=5*duck;
-        p.stepping=u<.82; p.face=u<.16?'wow,0,1':'mad,0,0';
-      }else if(!hot){
-        const rear=w?step(.05,.94,u):hit?1-step(.045,.29,u):0;
-        const dive=hit?step(.06,.285,u):s.cool?1-step(.12,.98,u):0;
-        const y=sin(r.time*2.7),shot=act==='shot',rush=act==='rush',leap=act==='leap';
-        const hurt=s.hurt;
-        if(going&&act==='cast'){
-          const q=w?step(0,.29,u):s.cool?1-step(.52,1,u):1;
-          p.hx*=.27;p.hy=ride.hy+.35*p.hy;
-          Object.assign(p,{f1x:ride.f1x,f1y:-2,f2x:-1,f2y:-5});
-          for(const k in ride)p[k]=lerp(ride[k],p[k]??ride[k],q);
-        }else{
-          Object.assign(p,ride);
-          p.hx+=-rear+1.9*dive;
-          p.ln+=-5*rear+(rush?8:shot?4:6)*dive-5*hurt;
-          p.hy+=.37*y+1.61*dive;
-          p.nod+=-13*rear+7*dive-23*hurt;
-          p.wa+=-rear*(leap?67:rush?36:20)+dive*(shot?-28:leap?27:rush?59:18)+2*y;
-          p.ax+=(leap?-14:3)*rear+(shot?-16:rush?6:1)*dive;
-          p.ay+=-9*rear+3*dive;
-          p.op2=shot?rear+dive:.24*dive;
-          p.bx+=3*dive;p.by-=2.2*dive;
-          p.f1x+=1.3*y+3*rear-3*dive;
-          p.smear=null;
-        }
-        p.stepping=true;
-      }else if(going){
-        if(act==='shot'||act==='cast'){
-          const wave=act==='cast';
-          p.smear=null;
-          p.gk=hit?step(.025,.25,u)*(1-step(.35,.8,u)):0;
-          p.g2x=wave?16:27;p.g2y=wave?-6:-31;
-          p.hx+=(wave?2.8:5.8)*p.gk;p.hy+=(wave?3:-2.3)*p.gk;
-          if(wave){p.up2=p.gk;p.op2-=.57*p.gk;}
-        }
-        if(act==='leap'||act==='rush')p.stepping=hit&&u<.6;
-        if(!s.ranged&&(hit||s.cool)){
-          const jump=act==='leap';
-          p.gk=hit?step(jump?.16:.085,.285,u):1-step(0,.37,u);
-          p.g1x=jump?36:20;p.g1y=jump?-18:-20;
-          p.ln=lerp(p.ln,jump?12:6,p.gk);p.hx=lerp(p.hx,jump?10:4,p.gk);
-          p.hy=lerp(p.hy,jump?4.5:2,p.gk);
-          p.wa=lerp(p.wa,jump?10:5,p.gk);
-          p.two=lerp(p.two||0,act==='rush'?0:.88,p.gk);
-        }
-      }
-      if(hit&&act==='leap'){
-        // В седле отводит древко к хвосту, пешим заносит за дальнее плечо.
-        const air=unit(-(e.lift||0)/59),tuck=air*unit((224-V.h)/36);
-        if(hot){
-          p.hy+=clamp((185-V.h)/3,0,7)*tuck;
-          p.ay+=3*air+8*tuck;
-          p.ax-=12*air;
-          p.wa=lerp(p.wa,-167,.69*air+.24*tuck);
-        }else{
-          p.ax-=6*air;
-          p.ay+=3*air+3*tuck;
-          p.wa=lerp(p.wa,-169,air*.66+tuck*.26);
-        }
-      }
-      // При соскоке рука проходит над седлом. Когда древко встаёт
-      // вертикально, наклоняем его в глубину, не меняя хват и момент удара.
-      if(e.state==='change'||!hot){
-        const {H1,wa,W,k}=rigOf(0,0,p,r.a.L),up=-W.len*sin(wa);
-        const room=V.gy+(G.cam.h||0)+r.a.y+H1[1]-10;
-        if(up>0&&up>room){
-          p.ay+=Math.min(10,up-room)/k;
-          const wrist=rigOf(0,0,p,r.a.L).H1[1]-H1[1];
-          p.wl=clamp((room+wrist)/up,.25,1);
-        }
-      }
-      if(!hot||e.state==='change')p.wl=Math.min(p.wl??1,.74);
-      riderGlance(e,r,s,p);
-      const pain=sin(pi*r.backfire);
-      if(pain>.02){
-        p.ln-=pain*4.5; p.nod-=pain*21; p.jaw=.61*pain;
-        p.face='pain,0,0';
-      }
-    },
-  });
-  lords.thunder.front=(e,r,s)=>{
-    const q=r.backfire;
-    if(q>0){
-      const u=1-q;
-      const origin=r.mouth||r.off, via=r.dragonEye||r.hand;
-      const spark=(a,b,h)=>[lerp(a[0],b[0],h),lerp(a[1],b[1],h)];
-      const bolt=u<.26?spark(origin,via,step(0,.26,u)):spark(via,r.tip,step(.26,.66,u));
-      g.save();g.globalAlpha*=1-step(.6,1,u);
-      if(!G.calm) {
-        discharge(origin,u<.26?bolt:via,r.time,8);
-        if(u>.26)discharge(via,bolt,r.time,11);
-      }
-      orb(...bolt,22,'#fff5b0',.79);sparkle(...bolt,'#fffbe4',6);
-      g.restore();
-    }
-    if(e.state==='change'&&s.u>=.705&&s.u<.93) {
-      const h=step(.705,.93,s.u);
-      g.save();g.globalAlpha*=1-h;
-      for(const d of [-1,1])discharge([0,-3],[d*(18+43*h),-2],r.time,13);
-      g.restore();
-    }
-    if(s.hot&&s.going&&s.ranged){
-      orb(...r.off,20,'#bcedff',s.light*.82);
-      if(s.light>.62&&!G.calm)discharge(r.hand,r.off,r.time,9);
-    }
-    if (!s.light || G.calm || s.die) return;
-    const {tip,hand,time:t}=r;
-    if (s.light>.45) {
-      g.save(); g.globalAlpha*=s.light;
-      const a=r.a.wa;
-      for(const f of [-1,1]) {
-        const j=(4+2*sin(t*19+f))*f;
-        const end=[lerp(hand[0],tip[0],.35)-sin(a)*j,lerp(hand[1],tip[1],.35)+cos(a)*j];
-        discharge(tip,end,t+f*.23,10);
-      }
-      g.restore();
-    }
-    orb(...tip,26,'#88bdff',.44*s.light);
-  };
-
   /* Камень здоровья пропускает залп с башни, бросок Града и замах
      над головой. Сверяем уже спроецированные точки. */
   draw.stoneView=(x,y,stone,dt)=>{
@@ -5306,11 +4899,8 @@ const sagaLordArt = (() => {
         }
       }
     }
-    if(r?.time===G.ft&&r.name==='thunder'){
-      const points=r.surfHead||(r.mouth&&[r.mouth,r.dragonEye]);
-      if(points)for(const [u,v] of points)
-        cover=Math.max(cover,maskAt(r.screenX+r.face*u-x,r.screenY+v-y,17));
-    }
+    if(b.wy?.on&&b.wy.eye)for(const [u,h] of [b.wy.eye,b.wy.mouth])
+      cover=Math.max(cover,maskAt(u-V.ex-x,V.gy+V.eh-h-y,17));
     // На низком экране прыжок над лунной волной проходит прямо за
     // шкалой. Проверяем ещё и шлем героя, а на размене — обоих близнецов.
     if(P.air){
@@ -5330,6 +4920,6 @@ const sagaLordArt = (() => {
 
   draw.actor=e=>rigs.get(e)?.a;
   /* для своих приёмов каждого владыки: таблица, сборка движений, кисти и живой рисунок */
-  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{pennon,orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,windFlash,sickle,harvestTool,spiderFold,volume,id3,detail,bulk,D}});
+  Object.assign(draw,{lords,keyframes,rig:e=>rigs.get(e),tools:{pennon,orb,dot,stroke,sparkle,wisps,step,unit,ease,glintAt,discharge,windFlash,sickle,harvestTool,spiderFold,volume,id3,detail,bulk,D}});
   return draw;
 })();

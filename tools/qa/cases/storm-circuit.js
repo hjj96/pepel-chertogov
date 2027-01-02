@@ -1,30 +1,40 @@
-/* Возвращённая с прыжка первая молния гасит соседние метки ряда.
-   Молнии вне ряда и проходящий под ними рыцарь живут по своим часам. */
+/* Ряд из трёх молний зовут одну за другой по следу рыцаря. Возвращённая
+   гасит остаток ряда, чужая метка живёт по своим часам. Без ответа змей
+   выносится из-за края: стоящего сносит, перекатом он проходит мимо. */
 G.taken.jump=G.taken.parry=G.taken['guide-storm']=1;
-await testPlace("storm",2593);G.god=false;P.inv=0;
+G.fires.fill(true);G.lv={hp:9,st:5,str:8};
+await testPlace("storm",2593);
 const s=northR(),f=G.foes.find(v=>v.saga==='thunder');
 G.foes=[f];testStep(16);use('Войти');
-check('Змей вышел',waitFor(()=>G.inBoss&&f.state==='move'));
-northWound(f,rn(f.hp*.56));check('Пеший',waitFor(()=>f.landed&&f.state==='move'));
+check('Змей вышел',waitFor(()=>G.inBoss&&f.state==='move',420));
 const mid=(ARENA.x0+ARENA.x1)/2;
-function strike(){
-  hereAt(mid-24);P.st=maxSt();P.inv=0;
-  Object.assign(f,{x:P.x+124,face:-1,phase:2,beat:0,poise:f.poiseMax});
-  f.pick();
-  const a=s.marks.filter(m=>m.chain);
-  check('Три зубца',a.length===3&&a.every(q=>q.chain===a[0].chain)&&a.filter(m=>m.nextX).length===2);
-  return a;
-}
-const old=strike(),hp=P.hp;
-testStep(23);f.breakGuard();
-check('Удар сорван на замахе',old.every(q=>q.done&&q.earth));
-testStep(106);check('Рыцарь цел',hp===P.hp&&!s.marks.length);
-const row=strike(),other=northOmen('storm',ARENA.x1-50,3,14,{src:f,dmg:2});
-check('Замах',waitFor(()=>row[0].delay-row[0].t<.35,77));stillShot('storm-link');
-press('jump');testStep(8);press('light');
-check('Молния вернулась',waitFor(()=>s.bolts.some(q=>q.returned),22));
-check('Разрыв',row[0].reflectedY!=null&&row.slice(1).every(q=>q.done&&q.earth)&&!other.done);
-testStep(9);stillShot('storm-split');
-check('Слышит щелчок',s.speech?.key==='ground');
-testStep(41);stillShot('storm-answer');
-check('Осталась чужая метка',!other.done&&s.marks.includes(other)&&P.hp===hp&&f.reboundUntil);
+const fresh=()=>{pSet('move');P.vx=0;P.hp=P.chip=maxHp();P.st=maxSt();P.inv=0;G.god=false;};
+const soar=x=>{f.poise=f.poiseMax;f.begin('move',1);for(let i=0;i<60;i++){f.cd=9;P.inv=9;testStep();}s.marks=[];s.bolts=[];fresh();hereAt(x);duelGo(f,'soar');f.surge=9;check('Ушёл в небо',waitFor(()=>f.state==='soar',120));};
+/* стоит на месте: все три метки под ним, первая бьёт */
+soar(mid);let all=new Set(),order=[];
+waitFor(()=>{for(const m of s.marks)if(m.chain&&!all.has(m)){all.add(m);order.push(G.t);}return all.size===3;},300);
+const row=[...all];
+check('Три молнии одного ряда',row.length===3&&row.every(m=>m.chain===row[0].chain&&m.src===f));
+check('Одна за другой',order[1]-order[0]>.3&&order[2]-order[1]>.3);
+testShot('storm-row');
+check('Стоящего достало',waitFor(()=>P.hp<maxHp(),90));
+/* уходит от молний шагом, потом перекатом сквозь бросок из-за края */
+soar(mid-90);{const hp=P.hp;I.kr=true;
+ check('Сверкнула первая',waitFor(()=>s.marks.length,300));
+ check('Идёт из-за края',waitFor(()=>{if(P.x>ARENA.x1-70)I.kr=false;return f.dive?.s==='rush';},400));I.kr=false;
+ check('Молнии мимо идущего',P.hp===hp);
+ const w=f.serpent;check('Близко',waitFor(()=>(P.x-w.x)*w.dir<104,200));
+ P.face=-w.dir;pSet('move');I.press('roll');testStep();I.release('roll');testStep(34);
+ check('Перекатом сквозь змея',P.hp===hp&&f.state==='soar');}
+check('Вернулся на место',waitFor(()=>f.state==='move',200));
+/* стоящего из-за края сносит */
+soar(mid);waitFor(()=>f.dive?.s==='edge',400);fresh();{const hp=P.hp;check('Стоящего снесло',waitFor(()=>P.hp<hp,160));}
+waitFor(()=>f.state==='move',260);
+/* вторая молния ряда возвращена: третья гаснет, чужая остаётся */
+soar(mid);const other=northOmen('storm',ARENA.x1-50,6,14,{src:f,dmg:2});P.inv=9;
+all=new Set();check('Вторая метка',waitFor(()=>{for(const m of s.marks)if(m.chain)all.add(m);return all.size===2;},300));
+{const m=[...all][1];waitFor(()=>m.delay-m.t<.35,90);fresh();P.inv=0;hereAt(m.x);const hp=P.hp;press('jump');testStep(8);press('light');
+ check('Вторая вернулась',waitFor(()=>s.bolts.some(q=>q.returned),30));
+ testStep(4);stillShot('storm-split');
+ check('Третьей не будет',waitFor(()=>f.state==='stun',160)&&!s.marks.some(q=>q.chain&&!q.done)&&P.hp>=hp);
+ check('Чужая метка осталась',!other.done&&s.marks.includes(other));}

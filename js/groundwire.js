@@ -196,7 +196,6 @@ function wireStep(s,dt,active){
   for(const a of s.burns)a.t+=dt;
   if(s.burns[0]?.t>9)s.burns.shift();
   const outside=active&&x>341&&x<2338&&(x<1112||x>1566)&&P.state!=='ladder'&&!G.inBoss;
-  thunderCloud(s,dt);
   const prev=s.gust,t=(s.time+1.6)%7.8;
   const wind=outside&&!nearPit(x,78)&&x>520&&!s.rods.some(q=>wireOn(q.i)&&Math.abs(q.x-x)<78);
   const scale=wind?smooth((t-4.1)/1.34)*(1-smooth((t-5.8)/1.2)):0;

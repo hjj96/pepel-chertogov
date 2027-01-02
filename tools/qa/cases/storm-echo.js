@@ -1,57 +1,35 @@
+/* Молнию с седла отбивают в прыжке: цепь рвётся, змей падает к ногам.
+   Кто помнит колыбельную гнезда, тому первая молния отвечает дважды. */
 G.taken.jump=G.taken.parry=G.taken['guide-storm']=G.taken.stormVoice=1;
-G.fires.fill(true);G.lv={hp:7,st:5,str:4};
-await testPlace("storm",2593);G.god=true;P.inv=0;
+G.fires.fill(true);G.lv={hp:9,st:5,str:8};
+await testPlace("storm",2593);
 const s=northR(),f=G.foes.find(q=>q.boss);G.foes=[f];testStep(16);
-use('Войти');check("хозяин",waitFor(()=>G.inBoss));
-check('над тучей',waitFor(()=>f.state==='move'&&f.aero===1,237));
-check('грозовая песня готова',!s.once.echo);
-const shot=(face,phase)=>{
-  f.face=face;f.action='shot';f.begin('attack',.51);f.anim=.295;f.t=f.anim*f.dur;
-  const b=thunderShot(f),x=f.x+face*(phase===1?45:27),y=f.y-(phase===1?27:31);
-  check('точка выстрела '+phase+' '+face,b.x===x&&b.y===y);
-  stillShot('storm-shot-'+phase+'-'+face);s.bolts=[];
-};
-const edges=phase=>{
-  for(const x of [ARENA.x0,ARENA.x0+9,ARENA.x0+73,ARENA.x1-69,ARENA.x1-10,ARENA.x1]){
-    s.marks=[];f.targetX=x;f.dur=.87;thunderAim(f);
-    const a=s.marks;
-    check('разряды на краю '+x,a.length===phase+1&&a.every((z,i)=>z.x>=ARENA.x0+7&&z.x<=ARENA.x1-7&&a.slice(i+1).every(q=>Math.abs(q.x-z.x)>=50)));
-  }
-  s.marks=[];
-};
-const echo=()=>northBolt(null,'storm',P.x,P.y-37,0,0,130,{friend:true,target:f,returned:true});
-const cast=()=>{
-  f.action="cast";f.face=f.toP();f.targetX=P.x;f.begin('wind',1.03);thunderAim(f);
-  check('прицел',waitFor(()=>s.marks[0].delay-s.marks[0].t<.35,77));
-  press('jump');testStep(8);press('light');
-  check('возврат',waitFor(()=>s.bolts.some(q=>q.returned),22));
-};
-hereAt(f.x-134);edges(f.phase);
-for(const d of [-1,1])shot(d,1);
-f.face=-1;
-const start=f.hp;
-cast();testStep(110);
-console.log('разряд',f.hp,start,f.state);
-check('двойная отдача',s.once.echo&&start-f.hp===318&&f.reboundUntil);
-s.marks=[];s.bolts=[];
-const next=f.hp;hereAt(f.x-141);
-cast();testStep(94);
-check('затем одна',next-f.hp===159);
-s.marks=[];s.bolts=[];
-f.begin('move',1);f.face=-1;f.bankWait=0;hereAt(f.x+102);
-check('разворот',f.state==='bank');
-const bolt=echo(),prior=f.hp;
-check('нырок',waitFor(()=>f.anim>.48,55));
-check('под тучей',f.y>91&&f.immune()&&f.fly&&!bolt.dead&&bolt.y<=0);stillShot('storm-dive');
-check('вынырнул',waitFor(()=>!f.immune()&&!f.fly));
-check('ответный гром настиг',waitFor(()=>bolt.dead&&f.hp<prior,17));stillShot('storm-emerge');
-northWound(f,f.hp-f.hpMax*.47);const hp2=f.hp;
-check('спешивается',f.state==='change'&&f.phase===2&&f.immune());
-const late=echo();
-check('змей в туче',waitFor(()=>f.anim>.65));
-check('ответ ждёт',f.hp===hp2&&!late.dead&&s.bolts.includes(late));
-check('уязвим от касания',waitFor(()=>f.landed&&!f.immune(),16));
-check('возврат сразу прошёл',waitFor(()=>f.hp===hp2-130&&late.dead,12));stillShot('storm-land');
-check('снова готов',waitFor(()=>f.state==='move'));
-edges(2);
-for(const d of [-1,1])shot(d,2);
+use('Войти');check('Змей поднялся',waitFor(()=>G.inBoss&&f.state==='move',420));
+check('Грозовая песня готова',!s.once.echo);
+const w=f.serpent,mid=(ARENA.x0+ARENA.x1)/2,fresh=()=>{pSet('move');P.vx=0;P.hp=P.chip=maxHp();P.st=maxSt();P.inv=0;G.god=false;};
+/* три молнии из дальних облаков */
+const sky=()=>{s.marks=[];s.bolts=[];fresh();hereAt(mid);f.begin('move',1);duelGo(f,'soar');f.surge=9;check('Ушёл к дальним облакам',waitFor(()=>f.state==='soar',120));check('Первая метка',waitFor(()=>s.marks.some(m=>m.chain),300));return s.marks.find(m=>m.chain);};
+const back=m=>{const hp=P.hp;waitFor(()=>m.delay-m.t<.35,77);hereAt(m.x);press('jump');testStep(8);press('light');check('Молния вернулась',waitFor(()=>s.bolts.some(q=>q.returned),22));check('Рыцарь цел',P.hp>=hp);};
+let m=sky();stillShot('storm-sky-marks');
+let hp=f.hp;back(m);testStep(8);stillShot('storm-split');
+check('Двойной ответ',waitFor(()=>s.once.echo,90)&&waitFor(()=>hp-f.hp>250,160));
+check('Ряд молний погас',!s.marks.some(q=>q.chain===m.chain&&!q.done));
+check('Змей рухнул к ногам',waitFor(()=>f.state==='stun',160)&&waitFor(()=>!f.crashing&&w.on&&w.h<46&&w.h>12,160));
+testStep(20);testShot('storm-fallen');
+{fresh();const q=f.hp;hereAt(clamp(w.x+w.dir*72,ARENA.x0+6,ARENA.x1-6));P.face=Math.sign(w.x-P.x);press('light');testStep(20);check('Открыт для удара',f.hp<q);}
+check('Поднял голову',waitFor(()=>f.state!=='stun',200));
+/* во второй раз отвечает одна */
+const calm=()=>{f.poise=f.poiseMax;f.begin('move',1);for(let i=0;i<60;i++){f.cd=9;testStep();}};
+calm();m=sky();hp=f.hp;back(m);check('Теперь один ответ',waitFor(()=>f.state==='stun',160)&&hp-f.hp>100&&hp-f.hp<240);
+/* отбитое с седла копьё-молния: щит возвращает её богу */
+calm();fresh();hereAt(mid);s.bolts=[];f.begin('move',1);duelGo(f,'bolt');f.surge=9;
+check('Метнул с седла',waitFor(()=>s.bolts.length,120));
+{const b=s.bolts[0];check('От седока',Math.abs(b.x-w.seat[0])<60&&b.y<-50);}
+/* под тучей его не достать; рубится только то, что ещё видно над ней */
+calm();fresh();P.inv=99;hereAt(mid);f.begin('move',1);duelGo(f,'dive');f.surge=9;
+check('Нырнул',waitFor(()=>f.state==='deep'&&f.dive.s==='hunt',160));
+{const clear=()=>{for(const d of [-1,1])for(let x=mid-250;x<mid+250;x+=20)if(x>ARENA.x0+20&&x<ARENA.x1-20&&!w.near(x)&&!w.near(x+d*50)&&!w.near(x+d*90)&&Math.abs(w.x-x)>130)return[x,d];return null;};
+const c=clear();check('Есть чистая туча',!!c);hereAt(c[0]);P.face=c[1];const q=f.hp;pSet('move');press('light');testStep(12);check('Под тучей клинок не берёт',f.hp===q);}
+/* смена половины: первая половина бросает всё */
+calm();m=sky();northWound(f,rn(f.hp-f.hpMax*.5)+3);check('Метки погасли',f.phase===2&&!s.marks.some(q=>q.src===f&&!q.done));
+check('Бог на земле',waitFor(()=>f.landed&&f.state==='move',200));
