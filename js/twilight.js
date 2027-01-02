@@ -1,18 +1,16 @@
 'use strict';
-/* Двое в одном круге. Право начать замах передаётся напарнику.
-   Оценка берётся на момент касания цели, с учётом времени полёта.
-   Брат и сестра успевают оба замахнуться, но не вынуждают одновременно
-   прыгать и делать перекат. Часы не отнимают уже завоёванное добивание. */
-const TWIN_BEAT=9,TWIN_TURN=1.1;
+/* Двор солнца и луны: часы, переход через небо, огненная дуга и ледяная волна,
+   чаши со знаками и камни жизни. Сами приёмы близнецов и их распорядок — в twolights.js. */
+const TWIN_TURN=1.1;
 function twinsWake(){
   const s=northR();
   const pair=G.foes.filter(f=>f.dual&&!f.dead).sort((a,b)=>a.x-b.x);
   const day=northTaleDone('twins')?1:0;
   Object.assign(s,{pair,dialTurn:0,day:0,turn:day,track:day,turnT:0,readyTurn:0,wheel:0,
-    skyfire:[],half:null,rewardAt:null,rewardTurn:null,cue:0,breath:.5,leader:day?'mani':'sol',shade:0});
+    skyfire:[],half:null,rewardAt:null,rewardTurn:null,leader:day?'mani':'sol',duo:null,hunt:0,eclipse:0});
   for(const [i,f] of pair.entries()){
     if(day)f.x=2*LAND.axis-f.home;
-    f.cd=0;f.face=f.toP();f.beat=0;f.hot=0;f.sequence=0;f.flash=0;
+    f.cd=0;f.face=f.toP();f.beat=0;f.hot=0;f.flash=0;f.spell=null;f.inheritedCast=false;
     f.res.fire=i===0?.12:1.26;f.res.ice=i===0?1.26:.12;
     f.y=ground(f.x);
   }
@@ -20,100 +18,12 @@ function twinsWake(){
 }
 function twinsAlive(s){return (s.pair||[]).filter(f=>!f.dead);}
 function twinsOther(f){return northR().pair?.find(q=>q!==f&&!q.dead);}
-function twinsLeft(f){
-  return (f.saga==='mani')===!!(northR().turn%2);
-}
-function twinsLimit(f,x){
-  // За отливом средней плиты остаётся полшага для двоих.
-  const a=LAND.axis,left=twinsLeft(f),b=twinsOther(f);
-  return northArenaX(!b?x:left?Math.min(x,a-27):Math.max(x,a+27),29);
-}
-function twinsDecide(f,dt){
-  const s=northR(),hot=f.phase===2,d=f.dist(),b=twinsOther(f);
-  f.cd-=dt;f.face=f.toP();f.y=ground(f.x);f.lift=0;
-  const mine=hot||s.leader===f.saga;
-  if(mine&&f.cd<=0&&s.breath<=0&&s.day<TWIN_BEAT-1.08&&
-      (!b||!['wind','attack'].includes(b.state)||b.hit)){
-    twinsPick(f);return;
-  }
-  // Перед разменом шаг назад освобождает круг. Дальний боец держится
-  // под своей стелой, пока ближний не закончит выпад.
-  const side=twinsLeft(f)?-1:1;
-  let dest=P.x-f.face*(mine?51:118);
-  if(!hot&&s.readyTurn)dest=LAND.axis+side*136;
-  else if(!hot&&!mine&&d>223)dest=P.x-f.face*185;
-  else if(!mine&&d<44)dest=f.x;
-  else if(mine&&d>70&&d<95)dest=P.x-f.face*63;
-  const target=twinsLimit(f,dest),speed=f.speed*(hot?1.24:mine?1:.8);
-  f.vx=clamp(4.2*(target-f.x),-speed,speed);
-  if(Math.abs(f.vx)<2)f.vx=0;
-  f.x=twinsLimit(f,f.x+f.vx*dt);
-}
-function twinsPick(f){
-  const s=northR(),d=f.dist(),i=f.beat++,hot=f.phase===2,sun=f.saga==='sol';
-  const knife=hot?i%4===2||i%4===3:i%3===1;
-  const long=d>156||(!hot&&Math.abs(twinsLimit(f,P.x)-P.x)>70);
-  let move;
-  if(!i&&!hot)move='cast';
-  else if(!knife&&d>53||long&&!hot)move=sun?'cast':i%2?'shot':'cast';
-  else if(d<80)move=i%4===3?'leap':'swing';
-  else if(hot&&long&&d<301&&d<V.w*.67)move='leap';
-  else if(d<161)move='rush';
-  else move='cast';
-  f.action=move;
-  const cast=move==='cast'||move==='shot';
-  f.inheritedCast=hot&&cast&&!!(f.sequence++%2===0);
-  f.spell=cast?(sun!==f.inheritedCast?'fire':'ice'):null;
-  f.face=f.toP();f.targetX=P.x;f.fromX=f.x;f.crossLeft=0;
-  f.unblock=cast||move==='leap'||sun&&move==='rush';
-  const hold={swing:.56,rush:.68,leap:.83,cast:.94,shot:.78}[move];
-  f.begin('wind',hold*(hot?.91:1)+(f.inheritedCast?.09:0));
-  const b=twinsOther(f);
-  s.leader=b?b.saga:f.saga;s.breath=f.dur+.19;
-}
-function twinsDuration(f){return f.action==='leap'?.92:f.action==='rush'?.67:f.spell?.52:.47;}
-function twinsRecover(f){return (f.action==='leap'?.7:f.spell?.46:.49)*(f.phase===2?.82:1);}
-function twinsGlint(f){
-  const fire=f.spell==='fire',ice=f.spell==='ice';
-  FX.glint(f.x+f.face*(ice?16:21),f.y-(ice?9:fire?28:23),f.unblock);
-  const g=G.glints.at(-1);if(g&&ice)g.red='cold';
-  if(f.spell)snd(ice?'gem3':'gem1',f.x,.58);
-}
-function twinsTravel(f,dt){
-  const k=clamp(f.anim/.295,0,1),dir=f.face;
-  if(f.action==='rush'){
-    const dx=clamp((f.targetX-f.fromX)*dir-43,17,116);
-    f.x=twinsLimit(f,f.fromX+dir*dx*smooth(k));
-  }else if(f.action==='leap'){
-    const dx=clamp((f.targetX-f.fromX)*dir-31,-24,252);
-    f.x=twinsLimit(f,f.fromX+dir*dx*smooth(k));
-    f.lift=-Math.sin(Math.PI*k)*(39+Math.max(0,dx)*.082);f.fly=f.lift<-18;
-  }else if(f.action==='swing'&&f.anim<.3&&f.dist()>41){
-    f.x=twinsLimit(f,f.x+dir*68*dt);
-  }
-  f.y=ground(f.x)+f.lift;
-}
-function twinsRelease(f){
-  const s=northR(),d=f.face,id=f.saga,sun=id==='sol',hot=f.phase===2;
-  if(!f.spell){
-    const leap=f.action==='leap',kind=sun?'fire':'ice';
-    s.breath=Math.max(s.breath,hot?.36:.28);
-    f.swingHit(leap?25:hot?24:20,leap?85:76,{kind,back:leap?18:7,stam:leap?40:32,push:leap?142:91});
-    if(leap){
-      const x=f.x+40*d;FX.dust(x,12,15,68);kick(0,2);shake(2.4);snd('slam',x,.76);
-      if(sun)FX.embers(x,-5,9,59);else FX.sparks(x,-4,d,8,MERIDIAN.moon.slice(2));
-    }
-    return;
-  }
-  const fire=f.spell==='fire';
-  // В чужой руке вспышка поднимается из второго обруча.
-  const x=f.x+d*(fire?24:16),y=f.y-(fire?20:3);
-  const speed=(fire?225:205)*(hot?1.12:1);
-  const flight=Math.max(0,(P.x-x)*d)/speed;
-  s.breath=Math.max(s.breath,Math.min(1.37,Math.max(.24,flight-.18)));
-  const q={src:f,kind:f.spell,age:0,x,x0:x,y,y0:y,dir:d,speed,hit:false,
-    high:fire,reach:clamp((f.targetX-x)*d,97,420),dmg:hot?27:22};
-  s.skyfire.push(q);
+/* Дуга слетает с гарды Соль, волна — из-под ладони Мани. В чужой руке — с другой высоты. */
+function twinsCast(f,kind=f.spell,x0){
+  const s=northR(),d=f.face,hot=f.phase===2,fire=kind==='fire';
+  const x=x0??f.x+d*(fire?24:16),y=f.y-(fire?20:3);
+  s.skyfire.push({src:f,kind,age:0,x,x0:x,y,y0:y,dir:d,speed:(fire?225:205)*(hot?1.1:1),hit:false,
+    high:fire,reach:clamp((f.targetX-x)*d,97,420),dmg:rn((hot?24:21)*(DUEL[f.saga]?.power??1))});
   lamp(x,y,60,fire?'#ff8b38':'#a2dbff',.29);
   snd(fire?'flame':'iceBrk',x,.71);
 }
@@ -139,7 +49,7 @@ function twinsStepAside(s,q,r){
     s.half={kind:q.kind,at:G.time,hp:P.hp};return;
   }
   s.half=null;s.rewardAt=G.time;s.rewardTurn=s.turn;
-  s.breath=Math.max(s.breath,1.08);
+  DUEL.sol.ease(s,1.08);
   P.st=Math.min(maxSt(),P.st+30);might(MIGHT.parry);
   snd('gem3',P.x,.63);lamp(P.x,P.y-12,44,'#ffd899',.32);
   lordSpeak(q.src,'double');
@@ -204,9 +114,9 @@ LANDS.twins.broke=twinsBlock;
 function twinsInherit(dead,f){
   const s=northR(),sun=f.saga==='sol';
   s.turnT=0;s.readyTurn=0;s.track=s.turn;s.day=0;s.skyfire=[];s.marks=[];s.bolts=[];
-  s.wheel=0;s.leader=f.saga;s.breath=.19;
+  s.wheel=0;s.leader=f.saga;
   s.rite={dead,f};s.half=null;s.rewardAt=null;
-  f.inherits=dead.saga;f.phase=2;f.hot=1;f.beat=0;f.sequence=0;f.poise=f.poiseMax;
+  f.inherits=dead.saga;f.phase=2;f.hot=1;f.beat=0;f.poise=f.poiseMax;f.spell=null;
   f.face=Math.sign(dead.x-f.x)||f.face;f.begin('change',1.95);
   f.cd=.45;
   f.title=sun?'Соль, наследница ночи':'Мани, наследник дня';
@@ -214,10 +124,11 @@ function twinsInherit(dead,f){
   f.barHp=Math.max(f.hp,f.barHp);
   P.inv=Math.max(P.inv,.3);
   snd('hall',dead.x,.91);FX.ring(dead.x,dead.y-27,47,dead.eyeC,.41);freeze(.12);
+  DUEL.sol.heir(s,dead,f);
 }
 function twinsVictory(f){
   const s=northR();
-  s.skyfire=[];s.rite=null;s.sigil=null;s.breath=0;s.turnT=0;s.readyTurn=0;
+  s.skyfire=[];s.rite=null;s.sigil=null;s.turnT=0;s.readyTurn=0;
   G.taken['slain-sol']=G.taken['slain-mani']=1;
   G.taken.lastTwin=f.saga;
   for(const v of s.pair||[])v.camTo=null;
@@ -226,12 +137,14 @@ function twinsCrossStart(s,live){
   s.turnT=.001;s.skyfire=[];s.half=null;
   const next=live.find(f=>f.saga===(s.turn%2?'sol':'mani'));
   if(next)lordSpeak(next,'turn');
+  // Меняются местами. Между ними остаётся не меньше трёх шагов,
+  // и у стены обоим хватает места для замаха.
+  const [a,b]=live,half=clamp(Math.abs(a.x-b.x)/2,52,124);
+  const mid=clamp((a.x+b.x)/2,ARENA.x0+34+half,ARENA.x1-40-half),left=a.x<b.x;
   for(const f of live){
-    const side=twinsLeft(f)?1:-1;
     f.fromX=f.x;
-    const d=clamp(Math.abs(f.x-LAND.axis),91,191);
-    f.toX=LAND.axis+side*d;
-    f.face=side;f.crossLeft=1;f.begin('cross',TWIN_TURN);
+    f.toX=mid+((f===a)===left?half:-half);
+    f.face=Math.sign(f.toX-f.x)||1;f.crossLeft=1;f.begin('cross',TWIN_TURN);
     FX.dust(f.x,7,10,31);
   }
   snd('hall',LAND.axis,.86);
@@ -250,13 +163,13 @@ function twinsCrossStep(s,live,dt){
     f.lift=-Math.sin(Math.PI*k)*h;f.y=ground(f.x)+f.lift;
     if(!G.calm&&Math.random()<dt*29)part(f.x,f.y-26,-.1*f.vx,rnd(-9,33),.32,pick(f.saga==='sol'?C.ember:MERIDIAN.moon.slice(2)),{g:29,floor:false,glow:true});
     if(k>=1){
-      f.face=f.toP();f.begin('move',1);f.cd=.28;
+      f.face=f.toP();f.lift=0;f.fly=false;f.begin('move',1);f.cd=.28;
       FX.dust(f.x,6,9,32);
     }
   }
   if(k>=1){
-    s.turn++;s.day=0;s.turnT=0;s.readyTurn=0;s.wheel=0;s.cue=0;
-    s.leader=s.turn%2?'mani':'sol';s.breath=.32;
+    s.turn++;s.day=0;s.turnT=0;s.readyTurn=0;s.wheel=0;
+    s.leader=s.turn%2?'mani':'sol';DUEL.sol.dawn(s);
     snd('tapIron',LAND.axis,.77);
   }
 }
@@ -296,18 +209,8 @@ function twinsStep(s,dt){
     s.rite=null;
   }
   if(s.turnT>0){twinsCrossStep(s,live,dt);return;}
-  s.breath=Math.max(0,s.breath-dt);
   twinsMissiles(s,dt);
-  if(live.length<2){s.day=0;return;}
-  s.day=Math.min(TWIN_BEAT,s.day+dt);
-  s.wheel=s.day/TWIN_BEAT;
-  s.readyTurn=smooth((s.day-TWIN_BEAT+1.36)/1.36);
-  if(s.day>=TWIN_BEAT-1.1&&!s.cue){
-    s.cue=1;snd('gem1',LAND.axis,.63);
-  }
-  const free=live.every(f=>f.state==='move'||f.state==='recover'&&f.anim>.72);
-  if(s.day>=TWIN_BEAT&&free&&P.state!=='riposte'&&
-      !s.skyfire.some(q=>!q.passed&&(P.x-q.x)*q.dir>0))twinsCrossStart(s,live);
+  DUEL.sol.hour(s,live,dt);
 }
 
 /* Выстрелы вырастают из светящейся гарды Соль и из следа ладони

@@ -130,7 +130,7 @@ const sagaLordArt = (() => {
       if (!('H2' in was)) delete KGPOS.H2;
       Object.assign(KGPOS,was); for (let i=0;i<3;i++) KGSOCK[i]=slots[i];
     } else if (e.saga==='mani') {
-      const old=MOON.phase; MOON.phase=.28+light*.64+.05*sin(time*.8); a.paint(p,key); MOON.phase=old;
+      const old=MOON.phase; MOON.phase=r.moon??.28+light*.64+.05*sin(time*.8); a.paint(p,key); MOON.phase=old;
     } else if (e.saga==='spinner') {
       const was=SPN.a; a.paint(p,key); SPN.a=was;
     } else a.paint(p,key);
@@ -153,6 +153,7 @@ const sagaLordArt = (() => {
     const pos=q=>q && [x+q[0],y+q[1]];
     r.eye=a.eyes.length?pos(a.eyes):null; r.head=pos(a.head);
     r.hand=pos(a.hand); r.off=pos(a.hand2); r.tip=pos(a.tip) || r.hand;
+    if(a.L.squat&&r.tip)r.tip[1]=Math.min(r.tip[1],-2-e.y+(a.floor?a.floor(e.x+face*r.tip[0]):ground(e.x+face*r.tip[0]))); /* свет на острие не уходит под плиты */
   }
 
   /* Все координаты ниже в системе самого владыки. Знак поворота применяем
@@ -4119,10 +4120,10 @@ const sagaLordArt = (() => {
     const dawn=e.saga==='sol', t=r.time, h=s.light, a=unit((e.fade??1)*(1-s.die));
     if (!a) return;
     const [x,y]=r.head, X=x+1,Y=y-6, col=dawn?'#ffb45c':'#96c9fd';
-    const a0=r.a.wa,length=r.a.lastP.wl;
+    const a0=r.a.wa,length=r.a.bladeK; /* свет идёт по клинку той длины, какой он виден */
     if(!dawn){
       /* Огонёк сидит на изогнутом острие, а не на оси эфеса. */
-      r.tip=[r.tip[0]+14*sin(a0),r.tip[1]-14*cos(a0)];
+      r.tip=[r.tip[0]+14*length*sin(a0),Math.min(-2,r.tip[1]-14*length*cos(a0))];
     }
     if(s.ranged&&s.going&&r.ice){
       const [u,v]=r.off;

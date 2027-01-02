@@ -182,6 +182,10 @@ function laid(deg, y, len, hw, floor, low, hb = 2.5) {
   const c = Math.cos(deg * RAD), fl = floor + low(c * len); if (c < 0) hw = Math.min(hw, hb); if (y + Math.sin(deg * RAD) * len + Math.abs(c) * hw <= fl) return deg;
   const m = (Math.asin(clamp((fl - y) / Math.hypot(len, hw), -.5, 1)) - Math.atan2(hw, len)) / RAD; return lerpAng(deg, c >= 0 ? m : 180 - m, smooth(Math.abs(c) / .5));
 }
+/* клинок не протыкает пол: на низком развороте он виден короче, словно проносится перед ногами */
+function shortBlade(O, h, a, w, wk, X, Y, low) {
+  const s = Math.sin(a), room = Y + 1.5 + low(h[0] + Math.cos(a) * O.len * wk - X) - h[1] - Math.abs(Math.cos(a)) * (O.hw || 0) * wk; return s > .1 && s * O.len * wk * w > room ? clamp(room / (s * O.len * wk), .34, w) : w;
+}
 const flat = () => 0;
 /* суставы стоят в четвертях пикселя и никогда — ровно на границе: часть тела едет плавно, а толщина её не мигает */
 const qz = v => (Math.floor(v * 4) + .5) / 4, qz4 = qz;
@@ -225,7 +229,7 @@ function rigOf(X, Y, p, L) {
   const W = p.arm9 || (L.fx?.tool ? L.fx.tool(p, L) : L.weapon && WEAPON[L.weapon]), armed = W && !p.bare, wk = L.wk || 1, fl = p.flat || 0, fa = (p.wa + rot) * RAD, fc = Math.cos(fa), fs = Math.sin(fa) * (1 - fl * .74), wl0 = clamp((p.wl ?? 1) * (fl > .01 ? Math.hypot(fc, fs) : 1), .2, 1), aim = fl > .01 ? Math.atan2(fs, fc) / RAD : p.wa + rot, low = lowY, gk = p.gk || 0, held = (T, x, y) => gk && x !== undefined ? [lerp(T[0], X + x, gk), lerp(T[1], Y + y, gk)] : T, [E1, H1] = arm(S1, held(at(cx + p.ax * k, cy + p.ay * k), p.g1x, p.g1y), p.ab);
   /* угол оружия идёт мелкой ступенью: чем оно длиннее, тем мельче */
   const st = fine ? .05 : k > 1.6 ? .75 : 1.5, wa = rn((armed ? laid(aim, H1[1], W.len * wk * wl0, (W.hw || .5) * wk, Y + 1.5 + (p.dig || 0) * k, low, W.hb) : p.wa + rot) / st) * st * RAD, two = armed ? clamp(p.two || 0, 0, 1) : 0;
-  let wl = wl0; if (armed && W.squat) { const s = Math.sin(wa), room = Y + 1.5 + low(H1[0] + Math.cos(wa) * W.len * wk - X) - H1[1] - Math.abs(Math.cos(wa)) * W.hw * wk; if (s > .1 && s * W.len * wk * wl > room) wl = clamp(room / (s * W.len * wk), .34, wl); }
+  let wl = armed && (W.squat || L.squat) ? shortBlade(W, H1, wa, wl0, wk, X, Y, low) : wl0;
   let T2 = held(at(cx + p.bx * k, cy + p.by * k), p.g2x, p.g2y);
   if (two > 0) { const c = Math.cos(wa) * wk * wl, s = Math.sin(wa) * wk * wl, [g0, g1, g] = GRIP[L.weapon] || GRIP.sword; let best = g, bd = 1e9; for (let u = g0; u <= g1; u += .5) { const d = Math.max(0, Math.hypot(H1[0] + c * u - S2[0], H1[1] + s * u - S2[1]) - span) * 12 + Math.abs(u - g); if (d < bd) { bd = d; best = u; } } T2 = [lerp(T2[0], H1[0] + c * best, two), lerp(T2[1], H1[1] + s * best, two)]; }
   const [E2, H2] = arm(S2, T2, two > .5 ? 1 : p.bb);
@@ -260,8 +264,8 @@ function drawHuman(b, X, Y, p, L, sim) {
     const s = rn(4 * k), x = rn(h[0] - s / 2), y = rn(h[1] - s / 2); b.rect(x, y, s, s, sk[far ? 1 : 2]); b.rect(x, y + s - 1, s, 1, sk[far ? 0 : 1]); if (!far) b.rect(x, y, 1, s, sk[1]); };
   /* всё, что ниже земли, скрыто в ней */
   const under = (H, a, len, hw = 0) => { const x1 = H[0] + Math.cos(a) * len, y1 = H[1] + Math.sin(a) * len, m = 8 + hw; if (y1 + hw > Y) for (let x = Math.max(0, rn(Math.min(H[0], x1) - m)), n = Math.min(b.w, rn(Math.max(H[0], x1) + m + 1)); x < n; x++) for (let y = Math.max(0, rn(Y + 2 + lowY(x - X))); y < b.h; y++) b.d[y * b.w + x] = 0; };
-  const offA = L.off && !p.noShield && !p.item ? rn(laid((p.oa ?? lerp(p.wa, -30, .5)) + rot, H2[1], WEAPON[L.off].len * wk, WEAPON[L.off].hw || .5, Y + 1, lowY) / st) * st * RAD : undefined;
-  const shieldAt = () => { if (L.shield?.gun && !L.off) { if (p.noShield || p.slung || p.item) return; L.shield.gun(b, H2, E2, p, L, smooth(two)); if (two < .5) hand(H2, true, 0, E2); return; } if (offA !== undefined) { const O = WEAPON[L.off]; if (p.smear2 && !p.ring) ribbon(b, p.smear2, H2[0] + .5, H2[1] + .5, offA, O.len * wk); spin(b, bladeOf(L, O), H2[0] + .5, H2[1] + .5, O.px, O.py, offA, wk); under(H2, offA, O.len * wk, (O.hw || 0) * wk); return; } if (L.shield && !p.noShield && !p.slung && !p.item) { const t = smooth(two); drawShield(b, lerp(H2[0] + .5, lerp(E2[0], H2[0], .4), t), lerp(H2[1] + .5, lerp(E2[1], H2[1], .4), t), (L.shield.r || 8.5) * k * (1 - t * .1), rn(clamp(lerp(p.sf, .4, t), .3, 1) * 8) / 8, L); } };
+  const offA = L.off && !p.noShield && !p.item ? rn(laid((p.oa ?? lerp(p.wa, -30, .5)) + rot, H2[1], WEAPON[L.off].len * wk, WEAPON[L.off].hw || .5, Y + 1, lowY) / st) * st * RAD : undefined; const offL = offA !== undefined && L.squat ? shortBlade(WEAPON[L.off], H2, offA, 1, wk, X, Y, lowY) : 1;
+  const shieldAt = () => { if (L.shield?.gun && !L.off) { if (p.noShield || p.slung || p.item) return; L.shield.gun(b, H2, E2, p, L, smooth(two)); if (two < .5) hand(H2, true, 0, E2); return; } if (offA !== undefined) { const O = WEAPON[L.off]; if (p.smear2 && !p.ring) ribbon(b, p.smear2, H2[0] + .5, H2[1] + .5, offA, O.len * wk, offL); spin(b, bladeOf(L, O), H2[0] + .5, H2[1] + .5, O.px, O.py, offA, wk, null, offL); under(H2, offA, O.len * wk * offL, (O.hw || 0) * wk); return; } if (L.shield && !p.noShield && !p.slung && !p.item) { const t = smooth(two); drawShield(b, lerp(H2[0] + .5, lerp(E2[0], H2[0], .4), t), lerp(H2[1] + .5, lerp(E2[1], H2[1], .4), t), (L.shield.r || 8.5) * k * (1 - t * .1), rn(clamp(lerp(p.sf, .4, t), .3, 1) * 8) / 8, L); } };
   const offhand = () => {
     if (two > .5) { hand(H2, true, 0, E2, true); return; } if (k > 1.6 && L.off && !p.noShield) { shieldAt(); hand(H2, true, 0, E2); wisps('chain'); return; } hand(H2, true, L.shield && !p.noShield || L.weapon === 'bow' && !p.bare || L.off || p.item ? 0 : p.op2 || 0, E2);
     if (p.item === 'horn' || p.item === 'hornc') spin(b, WEAPON[p.item], H2[0], H2[1], 6, 4, (p.ia || 0) * RAD);
@@ -315,7 +319,7 @@ function drawHuman(b, X, Y, p, L, sim) {
   if (p.ring) halo(b, cx, cy + p.ring.y, p.ring, p.ring.c || L.weapon, false);
   /* глаз, закрытый рукой или щитом, не светит */
   for (let i = eyes.length - 2; i >= 0; i -= 2) if (!litEye(b.get(eyes[i], eyes[i + 1]))) eyes.splice(i, 2);
-  return { eyes, tip, neck, crest, tails, hand: H1, hand2: H2, oa: offA, wa, wl, head: gc, heart: L.heart && J([lerp(hx, cx, L.heart[1]) + w * (L.heart[0] + tw * .25), lerp(hy, cy, L.heart[1])]), bone: { head: [gc, gc], body: [J([cx, cy + 2]), J([hx, hy])], arm1: [E1, H1, S1], arm2: [E2, H2, S2], leg1: [J(l1.a), J(l1.e), J(l1.m)], leg2: [J(l2.a), J(l2.e), J(l2.m)] } };
+  return { eyes, tip, neck, crest, tails, hand: H1, hand2: H2, oa: offA, ol: offL, wa, wl, head: gc, heart: L.heart && J([lerp(hx, cx, L.heart[1]) + w * (L.heart[0] + tw * .25), lerp(hy, cy, L.heart[1])]), bone: { head: [gc, gc], body: [J([cx, cy + 2]), J([hx, hy])], arm1: [E1, H1, S1], arm2: [E2, H2, S2], leg1: [J(l1.a), J(l1.e), J(l1.m)], leg2: [J(l2.a), J(l2.e), J(l2.m)] } };
 }
 /* Лук в дальней руке: плечи гнутся вместе с тетивой. p.draw — натяжение, p.arrow — стрела: 1 в руке, под углом p.aa, 2 на тетиве */
 const BOW = ramp('#2e1a0c #5e3a1c #8f5d2c #c08c4c'), SHAFT = ramp('#6e5a34 #b9a273 #e4d9b2'), FLETCH = [hex('#a8402c'), hex('#d8cfae')], ARROWHEAD = ramp('#5a625f #dfe4d6');

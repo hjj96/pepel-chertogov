@@ -166,15 +166,21 @@ function twilightView(ex,eh,w,gy){
       for(let y=gy-415;y>0;y-=300)for(let i=-shift;i<w;i+=620)ctx.drawImage(points,i,y-300);
     }
     // В тени оба светила ещё различимы. Облачный мост скрывает только нижний край светила.
-    for(let j=0;j<2;j++){
-      const x=j?2*mid-orbX:orbX;
-      const loft=rn((j?-1:1)*19*Math.sin(Math.PI*cycle));
-      const y=orbY+loft+(j?-4:7);
-      ctx.drawImage(a[j].disc,x-64,y-64);
+    // Остался один: светило павшего плывёт к живому и закрывает его.
+    const E=smooth(l.eclipse||0),live=(l.hunt||l.gulp?.hunt||1)-1,fly=l.fly??1;
+    const spot=j=>[j?2*mid-orbX:orbX,orbY+rn((j?-1:1)*19*Math.sin(Math.PI*cycle))+(j?-4:7)];
+    const [lx,ly]=spot(live);
+    if(E>.01){ctx.fillStyle='rgba(7,6,18,'+.46*E+')';ctx.fillRect(0,0,w,h);}
+    if(!(l.gulp&&l.gulp.t>l.gulp.bite&&l.gulp.t<l.gulp.spit))for(const j of [0,1]){
+      const [x0,y0]=spot(j),z=j===live?0:E,u=easeOut(fly),bx=lx,by=ly+4;
+      const x=fly<1?lerp(bx,x0,u):lerp(x0,lx,z),y=fly<1?lerp(by,y0,u)-44*Math.sin(Math.PI*u):lerp(y0,ly,z);
+      if(E<.98||live===1&&j===0)ctx.drawImage(a[j].disc,rn(x)-64,rn(y)-64);
     }
+    if(E>.01||l.gulp)DUEL.sol?.heaven?.(ctx,lx,ly,n,E,w,gy);
     for(let i=0;i<3;i++){
       const rate=[.083,.185,.446][i],q=imgs.pack[i];
       ctx.drawImage(q,rn(-ex*rate),rn(gy-q.base+rate*eh));
+      if(i===1&&l.gulp)DUEL.sol.beast(ctx,lx,ly,w);
     }
   }
   // Небо сходится к границе с перспективным сдвигом. По мостовой

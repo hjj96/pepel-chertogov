@@ -31,12 +31,17 @@ for(const [deadId,gift] of [['sol','moon'],['mani','sun']]){
   }
   hereAt(B.x>890?746:1052);
   const spell=gift==='moon'?'fire':'ice';
-  check('Наследник готовит чужое заклинание',waitFor(()=>B.state==='wind'&&B.spell===spell&&B.anim>.66,301));
+  /* свет павшего упал и торчит из камня; наследник шлёт обе стихии подряд */
+  check('светило павшего в камне',waitFor(()=>s.things.some(q=>q.tag==='relic'&&q.rest),200));
+  check('наследник на ногах',waitFor(()=>B.state==='move',300));Object.assign(s.duo,{wolf:99,hour2:99});
+  B.begin('move',1);duelGo(B,'storm');
+  check('Наследник готовит оба заклинания',waitFor(()=>B.state==='wind'&&B.anim>.66,90));
   stillShot('twins-'+gift+'-wind');
   check('отвечает стихией павшего',waitFor(()=>s.skyfire.some(q=>q.kind===spell),100));
   stillShot('twins-'+gift+'-release');
   testStep(16);stillShot('twins-'+gift+'-legacy');
   fight(B);testStep(243);
+  check('конец с волком: надпись ждёт',waitFor(()=>!G.inBoss,420));testStep(60);
   check('обе печати сняты',G.won.twins&&!G.inBoss&&T['slain-sol']&&T['slain-mani']&&T.lastTwin===B.saga);
   check('единственный трофей '+gift,owns(gift)&&!owns(other));stillShot('twins-'+gift+'-win');
   hereAt(387);use('солнечные часы');testStep(6);check('вложи меч',!northTaleDone('twins'));

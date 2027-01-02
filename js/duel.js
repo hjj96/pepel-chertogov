@@ -80,7 +80,7 @@ function duelStep(f, dt) {
 function duelWind(f, W, m, dt) {
   if (f.wait > 0 && f.anim >= m.hang[0]) { f.wait -= dt; f.t = m.hang[0] * f.dur; f.anim = m.hang[0]; }
   if (f.anim < (m.lock ?? .62) && !m.fixed) { if (!W.slow) f.face = f.toP(); f.targetX = P.x; }
-  if (m.step && f.anim < .8) { const d = f.dist(), v = m.step * clamp((d - (m.stop ?? f.reach * .55)) / 30, 0, 1); f.x = northArenaX(f.x + f.face * v * dt, lordMargin(f.saga, f.r + 4)); }
+  if (m.step && f.anim < .8) { const d = f.dist(), v = m.step * clamp((d - (m.stop ?? f.reach * .55)) / 30, 0, 1); f.x = northArenaX(f.x + f.face * duelMate(f, v * dt), lordMargin(f.saga, f.r + 4)); }
   m.winding?.(f, f.anim, dt); if (f.state !== 'wind') return;
   f.y = ground(f.x) + f.lift;
   if (!f.g1 && !(f.wait > 0) && f.anim >= f.glintU) { f.g1 = true; if (!m.dim) { snd(f.unblock ? 'glintRed' : 'glint', f.x); if (!W.ownGlint) { const q = m.spark?.(f) || W.spark?.(f) || [f.x + f.face * 16, f.y - f.mid]; FX.glint(q[0], q[1], f.unblock); f.warning = G.glints.at(-1); } } }
@@ -89,9 +89,12 @@ function duelWind(f, W, m, dt) {
     f.begin('attack', typeof m.act === 'function' ? m.act(f) : m.act ?? .5); f.struck = 0; f.rang = -1; if (!m.mute) snd(f.unblock ? 'swing2' : 'swing', f.x); m.go?.(f);
   }
 }
+/* близнец на пути — стена: ни шаг, ни рывок не проходят сквозь него */
+function duelMate(f, px) { const o = px > 0 && f.dual ? twinsOther(f) : null, e = o && !o.fly ? (o.x - f.x) * f.face : 0; return e > 0 ? Math.min(px, Math.max(0, e - 32)) : px; }
 /* рывок не проходит сквозь рыцаря, если не сказано иначе */
 function duelSlide(f, px, m) {
   const d = (P.x - f.x) * f.face, room = d - f.r - (m.gap ?? 15); if (px > 0 && d > 0 && !m.through && Math.abs(P.y - f.y) < f.tall) px = Math.min(px, Math.max(0, room));
+  if (!m.through) px = duelMate(f, px);
   f.x = northArenaX(f.x + f.face * px, lordMargin(f.saga, f.r + 4));
 }
 function duelSwing(f, W, m, dt) {
@@ -127,7 +130,7 @@ function duelRoam(f, W, dt) {
   if (f.puff > 0) { f.puff -= dt; duelPuff(f); } else if (P.st < 12 && hot && f.cd > 0) f.cd -= dt * .7; /* рука рыцаря опустилась */
   duelThirst(f, W, d, dt); if (f.state !== 'move') return;
   if (f.cd <= 0 && !W.hush?.(f)) { const key = duelPick(f, W, d) || (f.cd < -1.1 || d > 210 ? W.far?.(f, d) : null); if (key) { duelGo(f, key); return; } }
-  const [a, b] = W.keep[hot], v = f.speed * (hot ? W.haste ?? 1.12 : 1); let want;
+  const [a, b] = duelVal(W.keep[hot], f), v = f.speed * (hot ? W.haste ?? 1.12 : 1); let want;
   if (f.puff > .2) want = d < a + 10 ? -.34 : 0;
   else { want = d > b ? clamp((d - b) / 14, .2, 1) : d < a ? -clamp((a - d) / 12, .2, .7) : .34 * Math.sin(f.duelT * 1.9 + f.beat); if (f.cd < 0 && d > a) want = Math.max(want, .8); }
   f.vx = lerp(f.vx || 0, v * f.face * want, 1 - Math.exp(-11 * dt)); f.x = northArenaX(f.x + f.vx * dt, lordMargin(f.saga, f.r + 4)); f.y = ground(f.x) + f.lift;

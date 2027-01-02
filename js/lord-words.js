@@ -93,14 +93,40 @@ const LORD_WORDS={
     meet:['Брат, ниже!','Ниже!'],
     turn:['Мне рассвет!','Свет!'],
     loss:['Кто же сменит меня, брат?','Брат…'],
-    double:['Мимо обоих…','Мимо.']
+    double:['Мимо обоих…','Мимо.'],
+    noon:['Брат, посторонись!','Зенит!'],
+    eclipse:['Полдень. За двоих.','Гори!'],
+    spent:['Не грейся об меня!','Кыш!'],
+    foiled:['Брат, вставай!','Брат!'],
+    ball:['Лови, братец!','Лови!'],
+    catch:['Моё!','Моё!'],
+    drop:['Ай, холодный!','Ай!'],
+    fault:['Эй! Это не тебе!','Отдай!'],
+    cut:['Ножницы!','Режь!'],
+    paper:['А он — бумага!','Бумага!'],
+    wolf:['Опять этот пёс…','Сколль!'],
+    bitten:['Уйди, псина!','Псина!'],
+    sip:['Пьёт! Мани, гляди!','Пьёт!']
   },
   mani:{
     again:['Уже утро?','Утро?'],
     meet:['Сестра, жги!','Жги!'],
     turn:['Мне закат.','Ночь.'],
     loss:['Соль… Ещё один рассвет.','Соль…'],
-    double:['Он знает шаг.','Ушёл.']
+    double:['Он знает шаг.','Ушёл.'],
+    night:['Сестра, не свети.','Темно.'],
+    eclipse:['Полночь. За двоих.','Мрак.'],
+    scorch:['Спину припекло!','Спина!'],
+    foiled:['Сестра!','Сестра!'],
+    ball:['Держи, сестра.','Держи.'],
+    catch:['Есть.','Есть.'],
+    drop:['Горячо!','Жжёт!'],
+    fault:['Он играет с нами.','Отбил…'],
+    cut:['Ножницы.','Режь.'],
+    paper:['А он — бумага.','Бумага'],
+    wolf:['Рано, Хати.','Хати…'],
+    bitten:['Хати, фу!','Фу!'],
+    sip:['Пьёт. Пока темно.','Пьёт.']
   },
   thunder:{
     again:['Брат, узнал его?','Узнал?'],
@@ -120,12 +146,14 @@ const LORD_WORDS={
 };
 // У близнецов общий ритм. Новая строка может сменить обычную при
 // переломе боя, но поздняя насмешка не перебьёт прощание.
+// Второй отвечает первому, не дожидаясь тишины.
+const LORD_ANSWER={bite:'tide',catch:'ball',paper:'cut',scorch:'noon',spent:'night',foiled:'noon'};
 function lordSpeak(f,key){
   const words=LORD_WORDS[f.saga]?.[key],s=northR();
   if(!words||!G.inBoss||!s||f.dead||P.state==='die'||!f.aware||f.spoken?.has(key))return false;
   const prev=s.speech,age=G.time-(prev?.at??-99);
   const rank=key==='loss'?4:key==='tide'?3:['meet','again','turn','parried','alone'].includes(key)?1:2;
-  const answer=key==='bite'&&prev?.key==='tide';
+  const answer=!!prev&&LORD_ANSWER[key]===prev.key;
   const quiet=rank===4 ? 0 : rank===3 ? .74 : answer||rank>(prev?.rank||0) ? 1.06 : rank===2 ? 2.45 : 6;
   if(prev&&!prev.f.dead&&age<quiet)return false;
   (f.spoken??=new Set()).add(key);

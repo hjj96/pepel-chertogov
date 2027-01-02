@@ -10,8 +10,8 @@ const NORTH_DUELS={
   siege:[2000,37,122,108,34,175,2160,'head:great'],
   cook:[2300,23,106,98,56,140,1880,'ladle'],
   skadi:[1880,12,49,59,103,124,2240,'feet:ice'],
-  sol:[810,11,44,76,80,74,2380,'sun'],
-  mani:[810,11,44,76,74,74,2380,'moon'],
+  sol:[1240,11,44,76,80,92,2380,'sun'],
+  mani:[1240,11,44,76,74,92,2380,'moon'],
   thunder:[1700,32,78,85,62,136,3200,'bolt'],
   surt:[2140,28,98,124,39,155,3600,'shield:ember'],
   lordking:[2080,13,56,86,87,126,5000,null]
@@ -259,7 +259,7 @@ class SagaLord extends Champion{
     for(const f of G.foes)if(!f.dead&&f!==this&&f.minion)f.gone=f.dead=true;
     clearField();G.shots=[];G.slow=.75;shake(6);freeze(.21);snd('hitBig');AU.music(null);
     this.victor=true;northCoin(rn(this.souls*MOD.embers));
-    if(this.loot&&!owns(this.loot))gain(this.loot,1,6);
+    if(this.loot&&!owns(this.loot))gain(this.loot,1,6+(DUEL[this.saga]?.encore||0));
     if(this.dual)twinsVictory(this);
     if(this.saga==='lordking')G.taken.lastKing=1;
     if(this.saga==='siege')this.unseatTower();
@@ -287,7 +287,6 @@ class SagaLord extends Champion{
   }
   towerStep(dt){return siegeTick(this,dt);}
   pick(){
-    if(this.dual){twinsPick(this);return;}
     const id=this.saga,d=this.dist(),moves=NORTH_ORDER[id],hot=this.phase>=2;
     let key=moves[this.beat%moves.length];
     if(id==='lordking'&&this.beat%3===2){
@@ -354,7 +353,6 @@ class SagaLord extends Champion{
     northBolt(this,kind,this.x+d*16,ground(this.x)-6,d*speed,0,dmg,{low:true,unblock:true});
   }
   release(){
-    if(this.dual){twinsRelease(this);return;}
     const a=this.action,id=this.saga,x=this.x,hot=this.phase>=2;
     const c=hot?1.13:1;
     const shot=(k,v,n,i=0)=>northAtP(this,k,v,n,i);
@@ -404,7 +402,6 @@ class SagaLord extends Champion{
     if(id==='lordking'&&hot)lashKing(this);
   }
   travel(dt){
-    if(this.dual){twinsTravel(this,dt);return;}
     const id=this.saga, a=this.action,u=this.anim, d=this.face;
     if(a==='rush'){
       const ship=id==='ferryman',stride=ship?295:id==='thunder'?165:id==='lordking'?154:126;
@@ -430,7 +427,6 @@ class SagaLord extends Champion{
     this.y=ground(this.x)+this.lift;
   }
   decide(dt){
-    if(this.dual){twinsDecide(this,dt);return;}
     const id=this.saga,d=this.dist(),v=this.speed*(this.phase>=2?1.09:1);
     this.face=this.toP();this.cd-=dt;
     this.lift=0;
@@ -456,13 +452,13 @@ class SagaLord extends Champion{
       if(!this.lift)this.dropping=false;
     }
     if(this.dead){
-      if(this.victor&&this.t>=1.47&&!this.announced){
+      if(this.victor&&this.t>=1.47+(DUEL[this.saga]?.encore||0)&&!this.announced){
         this.announced=true;G.inBoss=false;
         northBanner((this.dual?'СОЛЬ И МАНИ':SAGA_TITLES[this.saga].toUpperCase())+' · ПОБЕДА',3.3,'win');
         snd('win');AU.music(LAND.music);saveGame();
         if(this.saga==='lordking')northTell('У трона решится судьба Чертога.',7);
       }
-      if(this.t>this.dur)this.gone=true;
+      if(this.t>this.dur&&(this.announced||!this.victor))this.gone=true;
       return;
     }
     if(!G.inBoss||P.state==='die')return;
@@ -482,21 +478,20 @@ class SagaLord extends Champion{
     if(duelStep(this,dt))return;
     if(this.state==='move'){this.poise=Math.min(this.poiseMax,this.poise+dt*11);this.decide(dt);return;}
     if(this.state==='wind'){
-      if(this.anim<.39&&(this.dual||this.action!=='cast')){this.face=this.toP();this.targetX=P.x;}
+      if(this.anim<.39&&this.action!=='cast'){this.face=this.toP();this.targetX=P.x;}
       if(!this.g1&&this.anim>=.48){this.g1=true;
         if(this.saga==='noon'||this.saga==='ferryman'||this.saga==='spinner'){
           /* В самом рисунке уже есть блик на косе, клыке или нити. */
           snd(this.unblock?'glintRed':'glint',this.x);
         }else{
-          if(this.dual)twinsGlint(this);
-          else FX.glint(this.x+this.face*16,this.y-this.mid,this.unblock);
+          FX.glint(this.x+this.face*16,this.y-this.mid,this.unblock);
           this.warning=G.glints.at(-1);
         }
       }
       if(this.anim>=1){
         this.aimX=northArenaX(this.targetX-this.face*(this.r+18));
         this.fromX=this.x;this.rammed=false;
-        this.begin('attack',this.dual?twinsDuration(this):this.saga==='ferryman'&&this.action==='rush'?1.1:this.action==='leap'?.78:.51);
+        this.begin('attack',this.saga==='ferryman'&&this.action==='rush'?1.1:this.action==='leap'?.78:.51);
         snd(this.unblock?'swing2':'swing',this.x);
       }
       return;
@@ -505,12 +500,12 @@ class SagaLord extends Champion{
       this.travel(dt);
       const scoop=this.saga==='cook'&&this.action==='cast';
       if(!this.hit&&this.anim>=(scoop?.11:.295)){this.hit=true;this.release();if(this.state!=='attack')return;}
-      if(this.anim>=1){this.y=ground(this.x);this.begin('recover',this.dual?twinsRecover(this):scoop&&this.scooped?1.31:this.action==='shot'?.28:this.phase>=2?.35:.51);}
+      if(this.anim>=1){this.y=ground(this.x);this.begin('recover',scoop&&this.scooped?1.31:this.action==='shot'?.28:this.phase>=2?.35:.51);}
       return;
     }
     if(this.anim>=1){
       if(this.state==='recover'){
-        this.cd=this.saga==='lordking'?.18:this.dual?.58:.34;
+        this.cd=this.saga==='lordking'?.18:.34;
         if(this.phase>=2)this.cd*=.76;
       }
       this.begin('move',1);this.y=ground(this.x);

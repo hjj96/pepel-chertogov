@@ -187,7 +187,7 @@ class Actor {
   }
   /* путь хвата в мире, по нему тянется след лезвия */
   trailIn(p) { const at = A => A.map(q => [this.rx + (q[0] - this.x) * this.face + .5, this.ry + q[1] - this.y + .5, this.face > 0 ? q[2] : Math.PI - q[2], q[3], q[4]]); if (p.smear) p.smear.pts = at(this.arc); else this.arc = this.arc.slice(-1); if (p.smear2) p.smear2.pts = at(this.arcL || []); else if (this.arcL) this.arcL = this.arcL.slice(-1); }
-  trailOut(m) { const put = (A, h, a, l) => { if (A.length && A[A.length - 1][3] >= G.ft) A.pop(); A.push([this.wx(h[0]), this.wy(h[1]), this.face > 0 ? a : Math.PI - a, G.ft, l]); if (A.length > 14) A.shift(); }; if (m.wa !== undefined) put(this.arc, m.hand, m.wa, m.wl); if (m.oa !== undefined) put(this.arcL || (this.arcL = []), m.hand2, m.oa, 1); }
+  trailOut(m) { const put = (A, h, a, l) => { if (A.length && A[A.length - 1][3] >= G.ft) A.pop(); A.push([this.wx(h[0]), this.wy(h[1]), this.face > 0 ? a : Math.PI - a, G.ft, l]); if (A.length > 14) A.shift(); }; if (m.wa !== undefined) put(this.arc, m.hand, m.wa, m.wl); if (m.oa !== undefined) put(this.arcL || (this.arcL = []), m.hand2, m.oa, m.ol ?? 1); }
   paint(p, key) {
     p = this.flow(p, key || this.state + (this.atk ? this.atk.anim : '') + (GAIT[this.state] && Math.abs(this.vx) > 5 ? 'w' : ''), flowPose, (BLEND[this.state] || .1) * (this.slow || 1)); const j = this.joltNow(); if (j) p = joltPose(p, j, this.jc); if (this.itch > 0) p = itchPose(p, this.itch);
     /* разворот: на миг тело встаёт прямо, ноги сходятся */
@@ -202,7 +202,7 @@ class Actor {
     this.trailIn(p); this.rigging?.(p); /* цепь и шар висят в мире, а рисуются вместе с телом */ const draw = this.L.draw || drawHuman, m = draw(this.buf.clear(), this.rx, this.ry, p, this.L, sim);
     this.steelRig = m.bone; /* грудь и локоть с уже решённым сгибом, до отражения */
     if (back < 0) { this.buf.mirror(ox); for (const n of ['tip', 'hand', 'hand2', 'neck', 'crest', 'head']) m[n] = mir(m[n]); m.eyes = []; m.wa = Math.PI - m.wa; }
-    if (back < 0) m.tails = m.tails.map(mir); this.neck = m.neck; this.crest = m.crest; this.roots = m.tails; this.tip = m.tip; this.tip2 = m.hand2 && this.L.off ? [m.hand2[0] + Math.cos(m.oa) * WEAPON[this.L.off].len * (this.L.wk || 1), m.hand2[1] + Math.sin(m.oa) * WEAPON[this.L.off].len * (this.L.wk || 1)] : null; this.hand = m.hand; this.hand2 = m.hand2; this.head = m.head; if (m.heart) this.heartAt = m.heart; this.eyes = p.rear ? [] : m.eyes; this.wa = m.wa; this.trailOut(m); this.finish();
+    if (back < 0) m.tails = m.tails.map(mir); this.neck = m.neck; this.crest = m.crest; this.roots = m.tails; this.tip = m.tip; this.tip2 = m.hand2 && this.L.off ? [m.hand2[0] + Math.cos(m.oa) * WEAPON[this.L.off].len * (this.L.wk || 1) * (m.ol ?? 1), m.hand2[1] + Math.sin(m.oa) * WEAPON[this.L.off].len * (this.L.wk || 1) * (m.ol ?? 1)] : null; this.hand = m.hand; this.hand2 = m.hand2; this.head = m.head; if (m.heart) this.heartAt = m.heart; this.eyes = p.rear ? [] : m.eyes; this.wa = m.wa; this.bladeK = m.wl ?? 1; this.trailOut(m); this.finish();
     this.stand(p, this.L.k || 1, 5.4, ['f1x', 'f2x'], sim, (b, y, q, s) => draw(b, ox, y, q, this.L, s));
   }
   /* контур и вспышка */

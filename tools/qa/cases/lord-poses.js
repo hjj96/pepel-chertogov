@@ -4,9 +4,9 @@ const cases={
   surt:{look:'sgSurt',area:[386,252,190,228],
     rows:[['swing'],['rush',0,-1],['cast'],['shot'],['leap'],['change'],['kneel'],['frost']]},
   mani:{look:'mani',area:[210,142,95,126],
-    rows:[['cast'],['shot',0,-1],['swing'],['rush'],['leap'],['cross'],['change'],['inherited']]},
+    rows:[['cast'],['two',0,-1],['swing'],['three',0,-1],['path'],['drop'],['tide'],['cross'],['change'],['inherited']]},
   sol:{look:'sol',area:[210,142,95,126],
-    rows:[['cast'],['swing',0,-1],['rush'],['leap'],['cross'],['change'],['inherited']]},
+    rows:[['cast'],['swing',0,-1],['back'],['lunge',0,-1],['rise'],['zenith'],['cross'],['change'],['inherited']]},
   jailer:{look:'sgJailer',area:[230,133,103,116],
     rows:[['shackle'],['cast',0,-1],['keys'],['back',0,-1],['low'],['round'],['butt'],['kneel'],['change']]},
   siege:{look:'sgSiege',area:[296,201,146,181],rows:[['swing'],['tusk',0,-1],['cast'],['stomp'],['tramp',0,-1],['leap'],
@@ -104,16 +104,16 @@ for(const [saga,{look,area:[w,h,x,y],rows}] of Object.entries(cases)){
         const x=bones.tip[0]+14*Math.sin(bones.angle),y=bones.tip[1]-14*Math.cos(bones.angle);
         if(action==='swing'&&y>1)throw Error('Серп Мани задел пол');
         if(i===4){
-          if(['swing','rush','leap'].includes(action))check('Дальность лунного серпа',
-            Math.abs(x-(action==='leap'?86:76))<4&&y>-24&&y<0&&!!pose.moonTrail);
+          if(['swing','two','three','path','drop','tide'].includes(action))check('Дальность лунного серпа · '+action+' '+rn(x)+','+rn(y),
+            x>72&&x<97&&y>-32&&y<0&&!!pose.moonTrail);
           if(action==='cross')check('Мани пролетает без удара',!pose.moonTrail&&pose.stepping);
         }
       }
       if(saga==='sol'&&i===4){
-        if(['swing','rush','leap'].includes(action)){
+        if(['swing','lunge','rise','zenith'].includes(action)){
           const [x,y]=bones.tip;
-          check('Дальность солнечного меча · '+action,
-            Math.abs(x-(action==='leap'?85:76))<1.6&&y<0&&y>-22);
+          check('Дальность солнечного меча · '+action+' '+rn(x)+','+rn(y),
+            x>72&&x<97&&y<0&&y>-26);
         }
         if(action==='cross')check('Соль пролетает без удара',!pose.smear&&pose.stepping);
       }

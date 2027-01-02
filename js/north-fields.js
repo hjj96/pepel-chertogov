@@ -1,6 +1,6 @@
 'use strict';
 /* Действия на дороге, не входящие в арсенал героя. */
-const sagaMoonLeft=()=>LAND.id==='twins'&&((northR()?.day||0)%18>=9);
+const sagaMoonLeft=()=>LAND.id==='twins'&&(northR()?.turn||0)%2===1;
 function northBanner(s,dur=2.8,c='area'){
   if(P.state==='die')return;
   const a=s.split(' '),j=Math.ceil(a.length/2);
